@@ -209,6 +209,42 @@ class HairTestState {
       photos[label]!.isNotEmpty;
 
   HairPhotoAnalysis? getAnalysis(String label) => photoAnalysis[label];
+
+  static const List<String> requiredPhotoLabels = [
+    'Front Hairline',
+    'Crown / Top',
+    'Side Profile / Temples',
+  ];
+
+  bool isPhotoConfirmed(String label, [List<String> aliases = const []]) {
+    final allKeys = [label, ...aliases];
+    for (final k in allKeys) {
+      if (hasPhoto(k)) {
+        final analysis = photoAnalysis[k];
+        if (analysis != null && analysis.isHair) return true;
+      }
+    }
+    return false;
+  }
+
+  bool get areAllPhotosConfirmed {
+    final frontConfirmed = isPhotoConfirmed(
+      'Front Hairline',
+      const ['photo_front', 'front'],
+    );
+    final topConfirmed = isPhotoConfirmed(
+      'Crown / Top',
+      const ['photo_top', 'top', 'crown'],
+    );
+    final sideConfirmed = isPhotoConfirmed(
+      'Side Profile / Temples',
+      const ['photo_left', 'left', 'side'],
+    );
+    return frontConfirmed && topConfirmed && sideConfirmed;
+  }
+
+  bool get isAnalyzingPhoto =>
+      photoAnalysis.values.any((a) => a.isAnalyzing);
   bool get hasNonHairPhoto =>
       photoAnalysis.values.any((a) => a.status == HairDetectionStatus.notHair);
   bool get hasPersonMismatchPhoto => photoAnalysis.values.any(

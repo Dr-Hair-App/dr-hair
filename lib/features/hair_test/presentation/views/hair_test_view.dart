@@ -22,15 +22,41 @@ import '../widgets/ai_analysis_loading_overlay.dart';
 
 export 'assessment_report_view.dart';
 
-class HairTestView extends StatelessWidget {
+class HairTestView extends StatefulWidget {
   final HairTestCubit? cubit;
 
   const HairTestView({super.key, this.cubit});
 
   @override
+  State<HairTestView> createState() => _HairTestViewState();
+}
+
+class _HairTestViewState extends State<HairTestView> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.cubit == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final cubit = context.read<HairTestCubit?>();
+          if (cubit != null &&
+              !cubit.state.isSubmitted &&
+              !cubit.state.isCompleted &&
+              cubit.state.currentStep == 0) {
+            cubit.loadSavedState();
+          }
+        }
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (cubit != null) {
-      return BlocProvider.value(value: cubit!, child: const _HairTestContent());
+    if (widget.cubit != null) {
+      return BlocProvider.value(
+        value: widget.cubit!,
+        child: const _HairTestContent(),
+      );
     }
     final existingCubit = context.read<HairTestCubit?>();
     if (existingCubit != null) {
@@ -241,6 +267,8 @@ class _HairTestContent extends StatelessWidget {
                   totalWidth - currentBackWidth - currentGap;
               final double backOpacity = animValue.clamp(0.0, 1.0);
               final double slideOffset = -20.0 * (1.0 - animValue);
+              final isPhotoStep = state.currentStep == state.totalSteps - 1;
+              final canSubmit = !isPhotoStep || state.areAllPhotosConfirmed;
 
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -283,83 +311,15 @@ class _HairTestContent extends StatelessWidget {
                       height: 50,
                       text: state.isSubmitting
                           ? 'Submitting…'
-                          : state.currentStep == state.totalSteps - 1
+                          : isPhotoStep
                           ? 'Submit'
                           : 'Continue',
                       variant: AppButtonVariant.filled,
                       width: currentContinueWidth,
-                      onPressed: state.isSubmitting
+                      onPressed: (state.isSubmitting || !canSubmit)
                           ? null
                           : () async {
                               final auth = context.read<AuthCubit?>()?.state;
-                              if (state.currentStep == state.totalSteps - 1 &&
-                                  (state.hasPhotoNeedingReview ||
-                                      state.hasUnverifiedPhoto)) {
-                                final proceed = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(18),
-                                    ),
-                                    title: Row(
-                                      children: [
-                                        Icon(
-                                          LucideIcons.alertTriangle,
-                                          color: Color(0xFFDC2626),
-                                          size: 20,
-                                        ),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          state.hasUnverifiedPhoto
-                                              ? 'Photo check incomplete'
-                                              : 'Photo needs another look',
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    content: Text(
-                                      state.hasUnverifiedPhoto
-                                          ? 'We could not check one or more photos. You can retry now, or continue and let your clinician review them.'
-                                          : 'One or more photos do not show a clear scalp view. Retake them for a better assessment, or continue and let your clinician review them.',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                    actions: [
-                                      AppButton(
-                                        height: 38,
-                                        text: state.hasUnverifiedPhoto
-                                            ? 'Review photos'
-                                            : 'Retake photos',
-                                        variant: AppButtonVariant.outlined,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                        ),
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(false),
-                                      ),
-                                      AppButton(
-                                        height: 38,
-                                        text: 'Proceed Anyway',
-                                        variant: AppButtonVariant.filled,
-                                        backgroundColor: AppColors.primary,
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                        ),
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(true),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (proceed != true) return;
-                              }
-
                               if (!context.mounted) return;
                               unawaited(
                                 context.read<HairTestCubit>().nextStep(
@@ -496,7 +456,7 @@ class _HairTestContent extends StatelessWidget {
             const Text(
               'Add clear, close-up photos. AI will check that each image shows your scalp.',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 color: AppColors.secondaryDark,
                 height: 1.35,
               ),
@@ -512,11 +472,7 @@ class _HairTestContent extends StatelessWidget {
                 ),
                 child: const Row(
                   children: [
-                    Icon(
-                      LucideIcons.userX,
-                      color: Color(0xFFDC2626),
-                      size: 18,
-                    ),
+                    Icon(LucideIcons.userX, color: Color(0xFFDC2626), size: 18),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -595,34 +551,47 @@ class _HairTestContent extends StatelessWidget {
               state,
             ),
             const SizedBox(height: 16),
-            Center(
-              child: TextButton.icon(
-                icon: const Icon(
-                  LucideIcons.sparkles,
-                  size: 16,
-                  color: AppColors.primary,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              decoration: BoxDecoration(
+                color: state.areAllPhotosConfirmed
+                    ? const Color(0xFFF0FDF4)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: state.areAllPhotosConfirmed
+                      ? const Color(0xFF86EFAC)
+                      : const Color(0xFFE2E8F0),
                 ),
-                label: const Text(
-                  'Continue without photos',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    state.areAllPhotosConfirmed
+                        ? LucideIcons.circleCheck
+                        : LucideIcons.camera,
+                    size: 16,
+                    color: state.areAllPhotosConfirmed
+                        ? const Color(0xFF16A34A)
+                        : AppColors.secondaryDark,
                   ),
-                ),
-                onPressed: state.isSubmitting
-                    ? null
-                    : () {
-                        final auth = context.read<AuthCubit?>()?.state;
-                        unawaited(
-                          cubit.skipPhotosAndSubmit(
-                            sessionToken: auth?.sessionToken,
-                            patientName: auth?.user?.name,
-                            patientAge: auth?.user?.age,
-                            patientGender: auth?.user?.gender,
-                          ),
-                        );
-                      },
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      state.areAllPhotosConfirmed
+                          ? 'All 3 scalp photos confirmed. You can now submit.'
+                          : 'Upload & confirm all 3 scalp photos to enable submission.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: state.areAllPhotosConfirmed
+                            ? const Color(0xFF15803D)
+                            : AppColors.secondaryDark,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

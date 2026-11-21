@@ -980,11 +980,17 @@ class HairTestCubit extends Cubit<HairTestState> {
         }
         return null;
       case 9:
+        if (value.isAnalyzingPhoto) {
+          return 'Please wait for photo verification to finish.';
+        }
         if (value.hasPersonMismatchPhoto) {
           return 'Photos appear to be of different people. Please ensure all 3 photos belong to the same person.';
         }
         if (value.hasNonHairPhoto) {
           return 'One or more photos do not clearly show the scalp. Please retake them to continue.';
+        }
+        if (!value.areAllPhotosConfirmed) {
+          return 'Please upload and confirm all 3 scalp photos to submit.';
         }
         return null;
       default:
@@ -1009,6 +1015,7 @@ class HairTestCubit extends Cubit<HairTestState> {
   }
 
   Future<void> markAssessmentSkipped() async {
+    _saveDraft();
     await _cache.put('has_skipped_hair_test', true);
   }
 
