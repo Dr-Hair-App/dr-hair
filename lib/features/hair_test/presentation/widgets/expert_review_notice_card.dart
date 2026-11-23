@@ -480,30 +480,32 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                     ),
                   );
 
-                  Widget primaryBtn() => ElevatedButton.icon(
-                    onPressed: widget.onPressed,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: palette.accent,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                  Widget primaryBtn() => SizedBox(
+                    child: ElevatedButton.icon(
+                      onPressed: widget.onPressed,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: palette.accent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        minimumSize: const Size(44, 36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      minimumSize: const Size(44, 36),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(LucideIcons.arrowRight, size: 14),
-                    label: Text(
-                      widget.actionLabel!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      iconAlignment: IconAlignment.end,
+                      icon: const Icon(LucideIcons.arrowRight, size: 14),
+                      label: Text(
+                        widget.actionLabel!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   );
@@ -513,9 +515,14 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          primaryBtn(),
+                          Center(
+                            child: SizedBox(width: 200, child: primaryBtn()),
+                          ),
                           const SizedBox(height: 6),
-                          secondaryBtn(),
+                          SizedBox(
+                            width: double.infinity,
+                            child: secondaryBtn(),
+                          ),
                         ],
                       );
                     }

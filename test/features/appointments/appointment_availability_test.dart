@@ -30,7 +30,7 @@ class _AvailabilityApi extends PatientAppointmentApi {
 
 void main() {
   testWidgets(
-    'appointment picker disables server-booked slots and allows open slots',
+    'appointment picker smartly assigns next available slot when earliest slot is booked',
     (tester) async {
       var date = DateTime.now().add(const Duration(days: 2));
       while (date.weekday == DateTime.sunday) {
@@ -44,6 +44,7 @@ void main() {
           home: Scaffold(
             body: AppointmentDatePickerBottomSheet(
               initialDate: date,
+              initialSlot: '10:30 AM',
               api: _AvailabilityApi('${dateKey}T10:00'),
             ),
           ),
@@ -52,22 +53,112 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView), const Offset(0, -420));
       await tester.pumpAndSettle();
-      // debugDumpApp();
 
-      expect(find.text('10:00 AM'), findsOneWidget);
-      expect(find.text('10:30 AM'), findsOneWidget);
-
-      await tester.tap(find.text('10:00 AM'));
-      await tester.pumpAndSettle();
-      expect(find.text('Choose time slot'), findsOneWidget);
-
-      await tester.tap(find.text('10:30 AM'));
-      await tester.pumpAndSettle();
-      final openSlotChip = find.ancestor(
-        of: find.text('10:30 AM'),
-        matching: find.byType(ChoiceChip),
+      expect(find.text('AUTO-ALLOTTED OPD TIMING'), findsOneWidget);
+      expect(
+        find.textContaining('10:30 AM · Assigned by clinic schedule'),
+        findsOneWidget,
       );
-      expect(tester.widget<ChoiceChip>(openSlotChip).selected, isTrue);
+      expect(find.text('Consultation Purpose (Optional)'), findsOneWidget);
+      expect(find.text('Consultation'), findsOneWidget);
+      expect(find.text('Confirm Slot'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'appointment picker automatically assigns earliest open slot for selected date and allows reason selection',
+    (tester) async {
+      AppointmentDatePickerBottomSheet.clearAvailabilityCache();
+      var date = DateTime.now().add(const Duration(days: 2));
+      while (date.weekday == DateTime.sunday) {
+        date = date.add(const Duration(days: 1));
+      }
+
+      String? selectedReason;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppointmentDatePickerBottomSheet(
+              api: _AvailabilityApi(''),
+              onReasonSelected: (r) => selectedReason = r,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(date.day.toString()));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -420));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AUTO-ALLOTTED OPD TIMING'), findsOneWidget);
+      expect(
+        find.textContaining('10:00 AM · Assigned by clinic schedule'),
+        findsOneWidget,
+      );
+
+      // Select consultation service chip
+      await tester.tap(find.text('Consultation'));
+      await tester.pumpAndSettle();
+      expect(selectedReason, 'Consultation');
+
+      expect(find.text('Confirm Slot'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'appointment picker marks dates exceeding daily limit as Full and shows alert',
+    (tester) async {
+      AppointmentDatePickerBottomSheet.clearAvailabilityCache();
+      var date = DateTime.now().add(const Duration(days: 2));
+      while (date.weekday == DateTime.sunday) {
+        date = date.add(const Duration(days: 1));
+      }
+      final dateKey =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+      final api = _AvailabilityWithLimitApi(dateKey);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppointmentDatePickerBottomSheet(
+              api: api,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Full'), findsWidgets);
+    },
+  );
+}
+
+class _AvailabilityWithLimitApi extends PatientAppointmentApi {
+  final String limitReachedDate;
+
+  _AvailabilityWithLimitApi(this.limitReachedDate);
+
+  @override
+  Future<Map<String, dynamic>> getAvailability({
+    required DateTime from,
+    required DateTime to,
+  }) async => {
+    'timezone': 'Asia/Kolkata',
+    'is_configured': true,
+    'booking_window_days': 90,
+    'slot_interval_minutes': 30,
+    'appointment_duration_minutes': 30,
+    'appointment_services': ['Consultation'],
+    'weekly_closed_weekdays': [7],
+    'max_daily_appointments': 5,
+    'sessions': [
+      {'label': 'Morning Session', 'opens_at': '10:00', 'closes_at': '11:00'},
+    ],
+    'closed_dates': [
+      {'date': limitReachedDate, 'reason': 'Daily appointment limit reached'},
+    ],
+    'booked_slots': [],
+  };
 }

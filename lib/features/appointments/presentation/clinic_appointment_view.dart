@@ -13,7 +13,6 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/storage/app_local_cache.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_text_form_field.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../auth/presentation/views/complete_profile_view.dart';
@@ -173,9 +172,17 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
     final picked = await AppointmentDatePickerBottomSheet.show(
       context,
       initialDate: _startsAt,
+      initialReason: _reasonController.text.trim(),
       api: context.read<ClinicAppointmentCubit>().api,
       onScheduleLoaded: (config) {
         if (mounted) setState(() => _clinicConfig = config);
+      },
+      onReasonSelected: (reason) {
+        if (mounted) {
+          setState(() {
+            _reasonController.text = reason;
+          });
+        }
       },
     );
     if (picked == null || !mounted) return;
@@ -955,18 +962,39 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                               duration: motionDuration,
                               switchInCurve: Curves.easeOutCubic,
                               switchOutCurve: Curves.easeInCubic,
-                              child: Text(
-                                _startsAt == null
-                                    ? 'Choose a date and time'
-                                    : _dateLabel(_startsAt!),
-                                key: ValueKey(_startsAt?.toIso8601String()),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: _startsAt == null
-                                      ? AppColors.textMuted
-                                      : AppColors.primaryDark,
+                              child: Column(
+                                key: ValueKey(
+                                  '${_startsAt?.toIso8601String()}_${_reasonController.text}',
                                 ),
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _startsAt == null
+                                        ? 'Choose a date and time'
+                                        : _dateLabel(_startsAt!),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: _startsAt == null
+                                          ? AppColors.textMuted
+                                          : AppColors.primaryDark,
+                                    ),
+                                  ),
+                                  if (_startsAt != null &&
+                                      _reasonController.text.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Purpose: ${_reasonController.text.trim()}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
@@ -1011,111 +1039,6 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                     ],
                   ),
                 ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // 2. Select Consultation Service / Reason
-              const Text(
-                'Consultation Purpose',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Quick selectable service chips
-              if (_clinicConfig['appointment_services'] is List &&
-                  (_clinicConfig['appointment_services'] as List).isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: (_clinicConfig['appointment_services'] as List)
-                      .map((s) => s.toString())
-                      .map((serviceName) {
-                        final isSelected =
-                            _reasonController.text.trim() == serviceName.trim();
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              if (isSelected) {
-                                _reasonController.clear();
-                              } else {
-                                _reasonController.text = serviceName;
-                              }
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: AnimatedContainer(
-                            duration: motionDuration,
-                            curve: Curves.easeOutCubic,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : const Color(0xFFCBD5E1),
-                                width: isSelected ? 1.5 : 1,
-                              ),
-                              boxShadow: [
-                                if (isSelected)
-                                  const BoxShadow(
-                                    color: Color(0x180F766E),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (isSelected) ...[
-                                  const Icon(
-                                    LucideIcons.check,
-                                    size: 12,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 5),
-                                ],
-                                Text(
-                                  serviceName,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : AppColors.primaryDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      })
-                      .toList(),
-                ),
-
-              const SizedBox(height: 10),
-
-              // Optional Description / Reason Input Field
-              AppTextFormField(
-                controller: _reasonController,
-                maxLines: 2,
-                labelText: 'Additional notes / symptoms (Optional)',
-                hintText:
-                    'e.g. Hair fall at crown, scalp itchiness, post-treatment follow-up...',
-                prefixIcon: const Icon(LucideIcons.fileText, size: 18),
               ),
 
               const SizedBox(height: 24),

@@ -357,9 +357,12 @@ void main() {
         await tester.tap(find.text('${targetDate.day}').first);
         await tester.pumpAndSettle();
 
-        // Tap sitting slot '11:00 AM' and confirm
-        await tester.tap(find.text('11:00 AM'));
-        await tester.pumpAndSettle();
+        // Tap sitting slot if present, otherwise auto-allotted timing is confirmed
+        final slotFinder = find.text('11:00 AM');
+        if (slotFinder.evaluate().isNotEmpty) {
+          await tester.tap(slotFinder);
+          await tester.pumpAndSettle();
+        }
         await tester.tap(find.text('Confirm Slot'));
         await tester.pumpAndSettle();
 

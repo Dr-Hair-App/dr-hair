@@ -1,24 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../data/patient_appointment_api.dart';
 
 class AppointmentDatePickerBottomSheet extends StatefulWidget {
   final DateTime? initialDate;
   final String? initialSlot;
+  final String? initialReason;
   final PatientAppointmentApi? api;
   final ValueChanged<Map<String, dynamic>>? onScheduleLoaded;
+  final ValueChanged<String>? onReasonSelected;
 
   const AppointmentDatePickerBottomSheet({
     super.key,
     this.initialDate,
     this.initialSlot,
+    this.initialReason,
     this.api,
     this.onScheduleLoaded,
+    this.onReasonSelected,
   });
 
   static final Map<String, _AvailabilityCacheEntry> _availabilityCache = {};
@@ -29,23 +36,25 @@ class AppointmentDatePickerBottomSheet extends StatefulWidget {
     _availabilityCache.clear();
   }
 
-  /// Static helper to open the reusable bottom sheet
+  /// Static helper to open the reusable bottom sheet with Apple-style motion.
   static Future<DateTime?> show(
     BuildContext context, {
     DateTime? initialDate,
     String? initialSlot,
+    String? initialReason,
     PatientAppointmentApi? api,
     ValueChanged<Map<String, dynamic>>? onScheduleLoaded,
+    ValueChanged<String>? onReasonSelected,
   }) {
-    return showModalBottomSheet<DateTime>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => AppointmentDatePickerBottomSheet(
+    return showAppleBottomSheet<DateTime>(
+      context,
+      builder: (sheetContext) => AppointmentDatePickerBottomSheet(
         initialDate: initialDate,
         initialSlot: initialSlot,
+        initialReason: initialReason,
         api: api,
         onScheduleLoaded: onScheduleLoaded,
+        onReasonSelected: onReasonSelected,
       ),
     );
   }
@@ -60,8 +69,10 @@ class _AppointmentDatePickerBottomSheetState
   late DateTime _focusedMonth;
   DateTime? _selectedDate;
   String? _selectedSlot;
+  late final TextEditingController _reasonController;
   late final PatientAppointmentApi _api;
   bool _isLoadingAvailability = true;
+  bool _isConfirming = false;
   String? _availabilityError;
   int _bookingWindowDays = 0;
   int _slotIntervalMinutes = 0;
@@ -69,16 +80,20 @@ class _AppointmentDatePickerBottomSheetState
   String _timezone = '';
   Set<int> _closedWeekdays = {};
   Set<String> _closedDates = {};
+  Map<String, String> _closedDateReasons = {};
   Set<String> _bookedSlots = {};
   List<Map<String, dynamic>> _sessions = const [];
+  List<String> _appointmentServices = const [];
   String _clinicName = '';
   String _doctorName = '';
+  int _maxDailyAppointments = 0;
 
   @override
   void initState() {
     super.initState();
     tz_data.initializeTimeZones();
     _api = widget.api ?? PatientAppointmentApi();
+    _reasonController = TextEditingController(text: widget.initialReason ?? '');
     final now = DateTime.now();
     _focusedMonth = DateTime(now.year, now.month);
 
@@ -91,6 +106,12 @@ class _AppointmentDatePickerBottomSheetState
       _selectedSlot = widget.initialSlot;
     }
     _loadAvailability();
+  }
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
   }
 
   String _dateKey(DateTime date) =>
@@ -216,6 +237,7 @@ class _AppointmentDatePickerBottomSheetState
     final rawClosedDates = response['closed_dates'] as List;
     final rawBookedSlots = response['booked_slots'] as List;
     final rawWeekdays = response['weekly_closed_weekdays'] as List;
+    final rawServices = response['appointment_services'] as List?;
     final sessions = rawSessions
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
@@ -244,13 +266,21 @@ class _AppointmentDatePickerBottomSheetState
           _focusedMonth = DateTime(now.year, now.month);
         }
       } catch (_) {
-        // Keep the device-local calendar if the server returns an unsupported timezone.
+        // Keep device-local time if timezone unsupported
       }
       _closedWeekdays = rawWeekdays
           .whereType<num>()
           .map((day) => day.toInt())
           .toSet();
       _sessions = sessions;
+      _appointmentServices = rawServices != null && rawServices.isNotEmpty
+          ? rawServices.map((s) => s.toString()).toList()
+          : const [
+              'General hair & scalp consultation',
+              'PRP / GFC Hair Therapy Assessment',
+              'Trichoscopy Diagnostic Scan',
+              'Hair Loss & Scalp Density Check',
+            ];
       _clinicName = response['clinic_name']?.toString() ?? '';
       _doctorName = response['doctor_name']?.toString() ?? '';
       _closedDates = rawClosedDates
@@ -258,15 +288,32 @@ class _AppointmentDatePickerBottomSheetState
           .map((item) => item['date']?.toString() ?? '')
           .where((date) => date.isNotEmpty)
           .toSet();
+      _closedDateReasons = {
+        for (final item in rawClosedDates.whereType<Map>())
+          if (item['date']?.toString().isNotEmpty == true)
+            item['date'].toString(): item['reason']?.toString() ?? 'Closed',
+      };
+      _maxDailyAppointments =
+          (response['max_daily_appointments'] as num?)?.toInt() ?? 0;
       _bookedSlots = rawBookedSlots.map((item) => item.toString()).toSet();
       _isLoadingAvailability = false;
       _availabilityError = null;
+
       if (_selectedDate == null || !_isDateSelectable(_selectedDate!)) {
         _selectedDate = _firstSelectableDateInMonth(month);
-        _selectedSlot = null;
-      } else if (_selectedSlot != null &&
-          _isSlotUnavailable(_selectedDate!, _selectedSlot!)) {
-        _selectedSlot = null;
+      }
+      if (_selectedDate != null) {
+        final available = _slotsForDate(_selectedDate!);
+        if (widget.initialSlot != null &&
+            available.contains(widget.initialSlot)) {
+          _selectedSlot = widget.initialSlot;
+        } else if (widget.initialDate == null &&
+            (_selectedSlot == null || !available.contains(_selectedSlot))) {
+          _selectedSlot = available.isNotEmpty ? available.first : null;
+        } else if (_selectedSlot != null &&
+            _isSlotUnavailable(_selectedDate!, _selectedSlot!)) {
+          _selectedSlot = null;
+        }
       }
     });
     widget.onScheduleLoaded?.call(Map<String, dynamic>.from(response));
@@ -348,57 +395,71 @@ class _AppointmentDatePickerBottomSheetState
       .where((slot) => !_isSlotUnavailable(date, slot))
       .toList();
 
-  int? _minutesFromClock(String? value) {
-    if (value == null || !RegExp(r'^\d{2}:\d{2}$').hasMatch(value)) return null;
-    final parts = value.split(':').map(int.parse).toList();
-    if (parts[0] > 23 || parts[1] > 59) return null;
-    return parts[0] * 60 + parts[1];
+  bool _isSlotPast(DateTime date, String slot) {
+    final now = _clinicNow;
+    if (date.year != now.year ||
+        date.month != now.month ||
+        date.day != now.day) {
+      return false;
+    }
+    final slotMinutes = _minutesFromFormattedSlot(slot);
+    final nowMinutes = now.hour * 60 + now.minute;
+    return slotMinutes <= nowMinutes;
+  }
+
+  int? _minutesFromClock(String? clock) {
+    if (clock == null || !clock.contains(':')) return null;
+    final parts = clock.split(':');
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    return hour * 60 + minute;
+  }
+
+  int _minutesFromFormattedSlot(String slot) {
+    final parts = slot.split(' ');
+    final time = parts.first.split(':');
+    var hour = int.parse(time[0]);
+    final minute = int.parse(time[1]);
+    if (parts.length > 1 && parts[1] == 'PM' && hour != 12) hour += 12;
+    if (parts.length > 1 && parts[1] == 'AM' && hour == 12) hour = 0;
+    return hour * 60 + minute;
   }
 
   String _formatSlot(int minutes) {
     final hour24 = minutes ~/ 60;
+    final min = minutes % 60;
+    final period = hour24 >= 12 ? 'PM' : 'AM';
     final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
-    final minute = (minutes % 60).toString().padLeft(2, '0');
-    return '$hour12:$minute ${hour24 < 12 ? 'AM' : 'PM'}';
+    return '${hour12.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')} $period';
   }
 
-  DateTime _combineDateAndTime(DateTime date, String slotStr) {
-    final parts = slotStr.split(' ');
-    final timeParts = parts[0].split(':');
-    int hour = int.parse(timeParts[0]);
-    final minute = int.parse(timeParts[1]);
-    if (parts[1] == 'PM' && hour != 12) hour += 12;
-    if (parts[1] == 'AM' && hour == 12) hour = 0;
+  DateTime _combineDateAndTime(DateTime date, String slot) {
+    final parts = slot.split(' ');
+    final time = parts.first.split(':');
+    var hour = int.parse(time[0]);
+    final minute = int.parse(time[1]);
+    if (parts.length > 1 && parts[1] == 'PM' && hour != 12) hour += 12;
+    if (parts.length > 1 && parts[1] == 'AM' && hour == 12) hour = 0;
     try {
-      return tz.TZDateTime(
-        tz.getLocation(_timezone),
+      final loc = tz.getLocation(_timezone);
+      final tzTime = tz.TZDateTime(
+        loc,
         date.year,
         date.month,
         date.day,
         hour,
         minute,
       );
+      return tzTime.toLocal();
     } catch (_) {
       return DateTime(date.year, date.month, date.day, hour, minute);
     }
   }
 
-  bool _isSlotPast(DateTime date, String slotStr) {
-    final slotTime = _combineDateAndTime(date, slotStr);
-    return slotTime.isBefore(_clinicNow);
-  }
-
   void _nextMonth() {
-    final today = _clinicNow;
-    final lastBookableDate = today.add(Duration(days: _bookingWindowDays));
-    final nextMonth = DateTime(_focusedMonth.year, _focusedMonth.month + 1);
-    if (nextMonth.isAfter(
-      DateTime(lastBookableDate.year, lastBookableDate.month),
-    )) {
-      return;
-    }
     setState(() {
-      _focusedMonth = nextMonth;
+      _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month + 1);
       _selectedDate = null;
       _selectedSlot = null;
     });
@@ -408,7 +469,7 @@ class _AppointmentDatePickerBottomSheetState
   void _prevMonth() {
     final now = _clinicNow;
     if (_focusedMonth.year == now.year && _focusedMonth.month <= now.month) {
-      return; // Cannot go prior to current month
+      return;
     }
     setState(() {
       _focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month - 1);
@@ -422,18 +483,24 @@ class _AppointmentDatePickerBottomSheetState
     final selectedDate = _selectedDate;
     final selectedSlot = _selectedSlot;
     if (selectedDate == null || selectedSlot == null) return;
-    await _loadAvailability();
+    setState(() => _isConfirming = true);
+    await _loadAvailability(showLoading: false);
     if (!mounted) return;
     if (_availabilityError != null ||
         !_isDateSelectable(selectedDate) ||
         _isSlotUnavailable(selectedDate, selectedSlot)) {
-      setState(() => _selectedSlot = null);
+      setState(() {
+        _isConfirming = false;
+        _selectedSlot = null;
+      });
       AppToast.showError(
         context,
-        'That slot is no longer available. Choose another time.',
+        'That clinic slot is no longer available. Please select another date.',
       );
       return;
     }
+    setState(() => _isConfirming = false);
+    widget.onReasonSelected?.call(_reasonController.text.trim());
     Navigator.of(context).pop(_combineDateAndTime(selectedDate, selectedSlot));
   }
 
@@ -454,7 +521,7 @@ class _AppointmentDatePickerBottomSheetState
       ),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -474,30 +541,32 @@ class _AppointmentDatePickerBottomSheetState
 
           // Header
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Select Clinic Visit Slot',
                         style: TextStyle(
-                          fontSize: 17,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: AppColors.primaryDark,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        [
-                          _doctorName,
-                          _clinicName,
-                        ].where((item) => item.isNotEmpty).join(' · '),
-                        style: TextStyle(
+                        _doctorName.isEmpty
+                            ? (_clinicName.isEmpty
+                                  ? 'Dr. Hair & Cosmodent Clinic'
+                                  : _clinicName)
+                            : '$_doctorName · ${_clinicName.isEmpty ? "Dr. Hair" : _clinicName}',
+                        style: const TextStyle(
                           fontSize: 11,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.secondaryDark,
                         ),
                         maxLines: 1,
@@ -520,81 +589,76 @@ class _AppointmentDatePickerBottomSheetState
 
           const Divider(height: 1, thickness: 1, color: AppColors.border),
 
-          // Scrollable Calendar & Slots Body
+          // Scrollable Calendar Body
           Flexible(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-              children: [
-                // Month Header Bar
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _monthName(_focusedMonth),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: canGoPrev ? _prevMonth : null,
-                          icon: Icon(
-                            LucideIcons.chevronLeft,
-                            size: 18,
-                            color: canGoPrev
-                                ? AppColors.primary
-                                : AppColors.textMuted,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: canGoNext ? _nextMonth : null,
-                          icon: const Icon(
-                            LucideIcons.chevronRight,
-                            size: 18,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 6),
-
-                // Weekday Header
-                _buildWeekdayHeader(),
-
-                const SizedBox(height: 6),
-
-                // Calendar Days Grid
-                _buildDaysGrid(),
-
-                const SizedBox(height: 12),
-
-                // Legend / Notifications
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _availabilityError != null
-                        ? const Color(0xFFFFF7ED)
-                        : AppColors.primary5,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
+            child: Skeletonizer(
+              enabled: _isLoadingAvailability,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+                children: [
+                  // Month Header Bar
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      if (_isLoadingAvailability)
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      else
+                      Text(
+                        _monthName(_focusedMonth),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: canGoPrev ? _prevMonth : null,
+                            icon: Icon(
+                              LucideIcons.chevronLeft,
+                              size: 18,
+                              color: canGoPrev
+                                  ? AppColors.primary
+                                  : AppColors.textMuted,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: canGoNext ? _nextMonth : null,
+                            icon: const Icon(
+                              LucideIcons.chevronRight,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  // Weekday Header
+                  _buildWeekdayHeader(),
+
+                  const SizedBox(height: 6),
+
+                  // Circular Days Grid
+                  _buildDaysGrid(),
+
+                  const SizedBox(height: 12),
+
+                  // Legend / Availability status
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _availabilityError != null
+                          ? const Color(0xFFFFF7ED)
+                          : AppColors.primary5,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
                         Icon(
                           _availabilityError != null
                               ? LucideIcons.circleAlert
@@ -604,93 +668,274 @@ class _AppointmentDatePickerBottomSheetState
                               : AppColors.primary,
                           size: 14,
                         ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _availabilityError ??
-                              (_isLoadingAvailability
-                                  ? 'Loading clinic availability…'
-                                  : 'Availability shown in $_timezone time · up to $_bookingWindowDays days ahead'),
-                          style: TextStyle(
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _availabilityError ??
+                                (_isLoadingAvailability
+                                    ? 'Loading clinic availability…'
+                                    : 'Showing slots in $_timezone · $_bookingWindowDays days ahead${_maxDailyAppointments > 0 ? " · Max $_maxDailyAppointments visits/day" : ""}'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _availabilityError != null
+                                  ? const Color(0xFF92400E)
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        if (_availabilityError != null)
+                          TextButton(
+                            onPressed: _loadAvailability,
+                            child: const Text('Retry'),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Auto-Allotted Timing & Consultation Reason Section
+                  if (_selectedDate != null) ...[
+                    // Auto-Allotted Timing Banner
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary5,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.15),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              LucideIcons.calendarClock,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Text(
+                                      'AUTO-ALLOTTED OPD TIMING',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFDCFCE7),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Text(
+                                        'Smart Assigned',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF15803D),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _selectedSlot != null
+                                      ? '$_selectedSlot · Assigned by clinic schedule'
+                                      : 'No open slots on this date',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: _selectedSlot != null
+                                        ? AppColors.primaryDark
+                                        : AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Consultation Purpose (Optional)
+                    const Text(
+                      'Consultation Purpose (Optional)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Select a clinical purpose or specify symptoms.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Dynamic service chips
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _appointmentServices.map((service) {
+                        final isSelected =
+                            _reasonController.text.trim() == service.trim();
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              if (isSelected) {
+                                _reasonController.clear();
+                              } else {
+                                _reasonController.text = service;
+                              }
+                            });
+                            widget.onReasonSelected?.call(
+                              _reasonController.text.trim(),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : const Color(0xFFE2E8F0),
+                                width: isSelected ? 1.5 : 1,
+                              ),
+                              boxShadow: [
+                                if (isSelected)
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.15,
+                                    ),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isSelected) ...[
+                                  const Icon(
+                                    LucideIcons.check,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Text(
+                                  service,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.primaryDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // Additional symptoms / notes input
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: TextField(
+                        controller: _reasonController,
+                        maxLines: 2,
+                        onChanged: (val) =>
+                            widget.onReasonSelected?.call(val.trim()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryDark,
+                        ),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: 'Additional notes or symptoms (e.g. hair thinning, scalp itching)...',
+                          hintStyle: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _availabilityError != null
-                                ? const Color(0xFF92400E)
-                                : AppColors.primary,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMuted,
+                          ),
+                          icon: Icon(
+                            LucideIcons.fileText,
+                            size: 16,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
-                      if (_availabilityError != null)
-                        TextButton(
-                          onPressed: _loadAvailability,
-                          child: const Text('Retry'),
-                        ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
-                // Slots Section (Visible when date is picked)
-                if (_selectedDate != null) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _doctorName.isEmpty
-                            ? 'Available clinic slots'
-                            : '$_doctorName · Available slots',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                      Text(
-                        _selectedDateFormatted(),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  if (_isLoadingAvailability)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 22),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_availabilityError != null)
-                    const Text('Refresh availability to see appointment times.')
-                  else if (_slotsForDate(_selectedDate!).isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        'No times are available on this date. Choose another day.',
-                      ),
-                    )
-                  else ...[
-                    for (var index = 0; index < _sessions.length; index++) ...[
-                      _buildSlotCategory(
-                        '${_sessions[index]['label'] ?? 'Clinic Session'} (${_sessions[index]['opens_at']} – ${_sessions[index]['closes_at']})',
-                        _slotsForSession(_sessions[index]),
-                      ),
-                      if (index < _sessions.length - 1)
-                        const SizedBox(height: 14),
-                    ],
+                    ),
                   ],
                 ],
-              ],
+              ),
             ),
           ),
 
-          // Bottom Confirmation Bar
+          // Bottom Confirmation Bar with AppButton
           Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              12 + MediaQuery.of(context).viewInsets.bottom,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(top: BorderSide(color: AppColors.border)),
@@ -702,57 +947,53 @@ class _AppointmentDatePickerBottomSheetState
                 ),
               ],
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Selected Appointment Slot',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textSecondary,
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Selected Appointment',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _selectedSlotSummary(),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primaryDark,
+                        const SizedBox(height: 2),
+                        Text(
+                          _selectedSlotSummary(),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  onPressed:
-                      (_selectedDate != null &&
-                          _selectedSlot != null &&
-                          !_isLoadingAvailability &&
-                          _availabilityError == null)
-                      ? _confirmSlot
-                      : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                  const SizedBox(width: 12),
+                  AppButton(
+                    text: 'Confirm Slot',
+                    isLoading: _isConfirming,
+                    isDisabled:
+                        _selectedDate == null ||
+                        _selectedSlot == null ||
+                        _isLoadingAvailability ||
+                        _availabilityError != null,
+                    onPressed: _confirmSlot,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 22,
                       vertical: 12,
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
-                    'Confirm Slot',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -764,11 +1005,6 @@ class _AppointmentDatePickerBottomSheetState
     if (_selectedDate == null) return 'Select a date';
     if (_selectedSlot == null) return 'Choose time slot';
     return '${MaterialLocalizations.of(context).formatMediumDate(_selectedDate!)} · $_selectedSlot';
-  }
-
-  String _selectedDateFormatted() {
-    if (_selectedDate == null) return '';
-    return MaterialLocalizations.of(context).formatMediumDate(_selectedDate!);
   }
 
   String _monthName(DateTime month) {
@@ -790,11 +1026,13 @@ class _AppointmentDatePickerBottomSheetState
   }
 
   Widget _buildWeekdayHeader() {
-    const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     return Row(
-      children: List.generate(weekdays.length, (index) {
-        final day = weekdays[index];
-        final isClosed = _closedWeekdays.contains(index + 1);
+      children: days.asMap().entries.map((entry) {
+        final dayNumber = entry.key + 1;
+        final isClosed = _closedWeekdays.contains(dayNumber);
+        final day = entry.value;
+
         return Expanded(
           child: Center(
             child: Text(
@@ -819,9 +1057,7 @@ class _AppointmentDatePickerBottomSheetState
     final firstDayOfMonth = DateTime(year, month, 1);
     final daysInMonth = DateTime(year, month + 1, 0).day;
 
-    // In Dart weekday: Mon=1, Sun=7. We want Mon at index 0.
     final leadingEmpty = firstDayOfMonth.weekday - 1;
-
     final totalCells = leadingEmpty + daysInMonth;
     final rows = (totalCells / 7).ceil();
 
@@ -839,7 +1075,16 @@ class _AppointmentDatePickerBottomSheetState
               final cellDate = DateTime(year, month, dayIndex);
               final isSunday = _isWeeklyClosed(cellDate);
               final isHoliday = _isHoliday(cellDate);
+              final isLimitReached =
+                  isHoliday &&
+                  _closedDateReasons[_dateKey(cellDate)] ==
+                      'Daily appointment limit reached';
               final isDisabled = !_isDateSelectable(cellDate);
+              final today = _clinicNow;
+              final isToday =
+                  today.year == cellDate.year &&
+                  today.month == cellDate.month &&
+                  today.day == cellDate.day;
 
               final isSelected =
                   _selectedDate != null &&
@@ -856,85 +1101,130 @@ class _AppointmentDatePickerBottomSheetState
                               context,
                               'The clinic is closed on this day.',
                             );
+                          } else if (isLimitReached) {
+                            AppToast.showInfo(
+                              context,
+                              'This date has reached the maximum daily appointment limit.',
+                            );
                           } else if (isHoliday) {
                             AppToast.showInfo(
                               context,
                               'Selected date is an official clinic holiday.',
+                            );
+                          } else {
+                            AppToast.showInfo(
+                              context,
+                              'No appointment slots available on this date.',
                             );
                           }
                         }
                       : () {
                           setState(() {
                             _selectedDate = cellDate;
-                            _selectedSlot = null; // reset slot for new date
+                            final available = _slotsForDate(cellDate);
+                            _selectedSlot = available.isNotEmpty
+                                ? available.first
+                                : null;
                           });
                         },
-                  child: Container(
-                    height: 42,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.primary
-                          : isSunday
-                          ? const Color(0xFFFEF2F2)
-                          : isHoliday
-                          ? const Color(0xFFFFFBEB)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      border: isSelected
-                          ? Border.all(color: AppColors.primary, width: 1.5)
-                          : isSunday
-                          ? Border.all(
-                              color: const Color(0xFFFCA5A5)
-                                  .withValues(alpha: 0.4),
-                            )
-                          : isHoliday
-                          ? Border.all(
-                              color: const Color(0xFFFCD34D)
-                                  .withValues(alpha: 0.5),
-                            )
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          dayIndex.toString(),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: isSelected
-                                ? Colors.white
-                                : isDisabled
-                                ? isSunday
-                                      ? const Color(0xFFEF4444)
-                                      : isHoliday
-                                      ? const Color(0xFFD97706)
-                                      : AppColors.textMuted
-                                : AppColors.primaryDark,
-                          ),
-                        ),
-                        if (isSunday)
-                          const Text(
-                            'Off',
+                  child: Center(
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected
+                            ? AppColors.primary
+                            : isSunday
+                            ? const Color(0xFFFEF2F2)
+                            : isLimitReached
+                            ? const Color(0xFFFFF7ED)
+                            : isHoliday
+                            ? const Color(0xFFFFFBEB)
+                            : isToday
+                            ? AppColors.primary5
+                            : Colors.transparent,
+                        border: isSelected
+                            ? Border.all(color: AppColors.primary, width: 2)
+                            : isSunday
+                            ? Border.all(
+                                color: const Color(0xFFFCA5A5)
+                                    .withValues(alpha: 0.4),
+                              )
+                            : isLimitReached
+                            ? Border.all(
+                                color: const Color(0xFFFDBA74)
+                                    .withValues(alpha: 0.6),
+                              )
+                            : isHoliday
+                            ? Border.all(
+                                color: const Color(0xFFFCD34D)
+                                    .withValues(alpha: 0.5),
+                              )
+                            : isToday
+                            ? Border.all(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.35,
+                                ),
+                              )
+                            : null,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            dayIndex.toString(),
                             style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFEF4444),
-                            ),
-                          )
-                        else if (isHoliday)
-                          const Text(
-                            'Holiday',
-                            style: TextStyle(
-                              fontSize: 7,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFD97706),
+                              fontSize: 12,
+                              height: 1.1,
+                              fontWeight: isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: isSelected
+                                  ? Colors.white
+                                  : isDisabled
+                                  ? isSunday
+                                        ? const Color(0xFFEF4444)
+                                        : isLimitReached
+                                        ? const Color(0xFFEA580C)
+                                        : isHoliday
+                                        ? const Color(0xFFD97706)
+                                        : AppColors.textMuted
+                                  : AppColors.primaryDark,
                             ),
                           ),
-                      ],
+                          if (isSunday)
+                            const Text(
+                              'Off',
+                              style: TextStyle(
+                                fontSize: 7,
+                                height: 1.0,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFEF4444),
+                              ),
+                            )
+                          else if (isLimitReached)
+                            const Text(
+                              'Full',
+                              style: TextStyle(
+                                fontSize: 7,
+                                height: 1.0,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFEA580C),
+                              ),
+                            )
+                          else if (isHoliday)
+                            const Text(
+                              'Holiday',
+                              style: TextStyle(
+                                fontSize: 7,
+                                height: 1.0,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFD97706),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -943,72 +1233,6 @@ class _AppointmentDatePickerBottomSheetState
           ),
         );
       }),
-    );
-  }
-
-  Widget _buildSlotCategory(String title, List<String> slots) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: AppColors.secondaryDark,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: slots.map((slot) {
-            final isUnavailable =
-                _selectedDate != null &&
-                _isSlotUnavailable(_selectedDate!, slot);
-            final isSelected = _selectedSlot == slot;
-
-            return ChoiceChip(
-              label: Text(
-                slot,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isUnavailable
-                      ? AppColors.textMuted
-                      : isSelected
-                      ? Colors.white
-                      : AppColors.primaryDark,
-                ),
-              ),
-              selected: isSelected,
-              selectedColor: AppColors.primary,
-              backgroundColor: const Color(0xFFF8FAFC),
-              disabledColor: const Color(0xFFF1F5F9),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: BorderSide(
-                  color: isSelected
-                      ? AppColors.primary
-                      : isUnavailable
-                      ? const Color(0xFFE2E8F0)
-                      : AppColors.border,
-                ),
-              ),
-              onSelected:
-                  isUnavailable ||
-                      _isLoadingAvailability ||
-                      _availabilityError != null
-                  ? null
-                  : (selected) {
-                      setState(() {
-                        _selectedSlot = selected ? slot : null;
-                      });
-                    },
-            );
-          }).toList(),
-        ),
-      ],
     );
   }
 }
