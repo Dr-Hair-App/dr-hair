@@ -1,14 +1,103 @@
+import 'package:dio/dio.dart';
+import 'package:dr_hair/core/storage/app_local_cache.dart';
 import 'package:dr_hair/features/shop/presentation/viewmodels/product_details_cubit.dart';
 import 'package:dr_hair/features/shop/presentation/viewmodels/product_details_state.dart';
 import 'package:dr_hair/features/shop/presentation/views/product_details_view.dart';
+import 'package:dr_hair/features/shop/domain/repositories/product_repository.dart';
+import 'package:dr_hair/features/shop/data/models/category_model.dart';
+import 'package:dr_hair/features/shop/data/datasources/commerce_remote_data_source.dart';
+import 'package:dr_hair/features/shop/data/services/pincode_delivery_service.dart';
 import 'package:dr_hair/features/shop/presentation/viewmodels/cart_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../helpers/product_test_fixtures.dart';
+
+class _ProductDetailsRepository implements ProductRepository {
+  final ProductItem? product;
+  final Object? failure;
+  bool? lastForceRefresh;
+  int requests = 0;
+
+  _ProductDetailsRepository({this.product, this.failure});
+
+  @override
+  Future<({List<ProductItem> items, bool hasMore, int total})> getProducts({
+    String? category,
+    String? rootCause,
+    String? query,
+    int page = 1,
+    int limit = 16,
+  }) async => (items: <ProductItem>[], hasMore: false, total: 0);
+
+  @override
+  Future<ProductItem?> getProductById(
+    String id, {
+    bool forceRefresh = false,
+  }) async {
+    requests++;
+    lastForceRefresh = forceRefresh;
+    if (failure != null) throw failure!;
+    return product;
+  }
+
+  @override
+  Future<List<CategoryItem>> getCategories({String? type}) async => const [];
+}
+
+class _FakeSharePlatform extends SharePlatform {
+  ShareParams? lastParams;
+
+  @override
+  Future<ShareResult> share(ShareParams params) async {
+    lastParams = params;
+    return const ShareResult('shared', ShareResultStatus.success);
+  }
+}
+
+class _FakeCommerceRemoteDataSource extends CommerceRemoteDataSource {
+  final bool shouldFail;
+  int quoteCalls = 0;
+
+  _FakeCommerceRemoteDataSource({this.shouldFail = false}) : super(dio: Dio());
+
+  @override
+  Future<Map<String, dynamic>> getShippingQuote({
+    String? token,
+    String? addressId,
+    required String deliveryPincode,
+    required List<Map<String, dynamic>> items,
+    required String paymentGateway,
+  }) async {
+    quoteCalls++;
+    if (shouldFail) {
+      final requestOptions = RequestOptions(path: '/shipping/quote');
+      throw DioException(
+        requestOptions: requestOptions,
+        response: Response<dynamic>(
+          requestOptions: requestOptions,
+          statusCode: 503,
+          data: {
+            'error': {
+              'code': 'SHIPROCKET_NOT_CONFIGURED',
+              'message': 'internal configuration detail',
+            },
+          },
+        ),
+      );
+    }
+    return {
+      'courier': 'Test Courier',
+      'shipping_fee': 79,
+      'destination_pincode': deliveryPincode,
+      'estimated_delivery': '3 days',
+    };
+  }
+}
 
 class _CartAwareMaterialApp extends StatelessWidget {
   final Widget home;
@@ -103,6 +192,69 @@ void main() {
       expect(cubit.state.product.name, 'Follicle Booster Serum');
     });
 
+    test(
+      'route hydration fetches full product details despite a list item',
+      () async {
+        final detailedProduct = ProductItem(
+          id: ProductTestFixtures.follicleSerum.id,
+          name: ProductTestFixtures.follicleSerum.name,
+          subtitle: 'Fresh detail response',
+          category: ProductTestFixtures.follicleSerum.category,
+          rating: 4.8,
+          reviewsCount: 12,
+          inStock: true,
+          images: const [],
+          supplyPlans: const [],
+          benefits: const [],
+          ingredients: const [],
+          usageSteps: const [],
+          clinicalMetrics: const [],
+        );
+        final repository = _ProductDetailsRepository(product: detailedProduct);
+        final detailCubit = ProductDetailsCubit(
+          initialProduct: ProductTestFixtures.follicleSerum,
+          repository: repository,
+          fetchProductDetails: true,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(repository.requests, 1);
+        expect(repository.lastForceRefresh, true);
+        expect(detailCubit.state.product.subtitle, 'Fresh detail response');
+        await detailCubit.close();
+      },
+    );
+
+    test(
+      'missing detail is not found while transport failure is retryable',
+      () async {
+        final notFoundCubit = ProductDetailsCubit(
+          productId: 'missing-product',
+          repository: _ProductDetailsRepository(),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(notFoundCubit.state.isNotFound, true);
+        expect(notFoundCubit.state.hasLoadError, false);
+        await notFoundCubit.close();
+
+        final repository = _ProductDetailsRepository(
+          failure: StateError('offline'),
+        );
+        final offlineCubit = ProductDetailsCubit(
+          productId: 'offline-product',
+          repository: repository,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(offlineCubit.state.isNotFound, false);
+        expect(offlineCubit.state.hasLoadError, true);
+
+        await offlineCubit.retryLoad();
+        expect(repository.requests, 2);
+        expect(repository.lastForceRefresh, true);
+        await offlineCubit.close();
+      },
+    );
+
     test('selectSupplyPlan updates selected plan and prices', () {
       cubit.selectSupplyPlan(0); // 1 Month plan
       expect(cubit.state.selectedSupplyIndex, 0);
@@ -187,7 +339,7 @@ void main() {
 
         // Verify product titles and tags
         expect(find.text('Follicle Booster Serum'), findsOneWidget);
-        expect(find.text('Choose Your Regrowth Plan'), findsOneWidget);
+        expect(find.text('Choose a supply plan'), findsOneWidget);
 
         // Verify supply plans
         expect(find.text('1 Month'), findsOneWidget);
@@ -554,6 +706,236 @@ void main() {
         await tester.tap(find.text('Ingredients'));
         await tester.pumpAndSettle();
         expect(find.text('Ingredients'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'empty product sections explain when catalog details are missing',
+      (tester) async {
+        final product = ProductItem(
+          id: 'empty-info-product',
+          name: 'Catalog Test Product',
+          subtitle: '',
+          category: 'Care',
+          rating: 0,
+          reviewsCount: 0,
+          inStock: true,
+          images: const [],
+          supplyPlans: const [
+            ProductSupplyPlan(
+              title: '1 Month',
+              subtitle: '',
+              price: 499,
+              mrp: 499,
+            ),
+          ],
+          benefits: const [],
+          ingredients: const [],
+          usageSteps: const [],
+          clinicalMetrics: const [],
+        );
+        final cubit = ProductDetailsCubit(initialProduct: product);
+        await tester.pumpWidget(
+          _CartAwareMaterialApp(home: ProductDetailsView(cubit: cubit)),
+        );
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -1200),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Benefit details are not available for this product yet.'),
+          findsOneWidget,
+        );
+        cubit.selectTab(1);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Ingredient details are not available for this product yet.',
+          ),
+          findsOneWidget,
+        );
+        cubit.selectTab(2);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Usage instructions are not available for this product yet.',
+          ),
+          findsOneWidget,
+        );
+        cubit.selectTab(3);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Clinical results are not available for this product yet.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'placeholder ingredient purpose and unitless concentration are hidden',
+      (tester) async {
+        final product = ProductItem(
+          id: 'placeholder-info-product',
+          name: 'Catalog Test Product',
+          subtitle: '',
+          category: 'Care',
+          rating: 0,
+          reviewsCount: 0,
+          inStock: true,
+          images: const [],
+          supplyPlans: const [
+            ProductSupplyPlan(
+              title: '1 Month',
+              subtitle: '',
+              price: 499,
+              mrp: 499,
+            ),
+          ],
+          benefits: const [],
+          ingredients: const [
+            ProductIngredientItem(
+              name: 'Biotin',
+              concentration: '2',
+              purpose: 'jdjdjd',
+            ),
+          ],
+          usageSteps: const [],
+          clinicalMetrics: const [],
+        );
+        final cubit = ProductDetailsCubit(initialProduct: product);
+        cubit.selectTab(1);
+        await tester.pumpWidget(
+          _CartAwareMaterialApp(home: ProductDetailsView(cubit: cubit)),
+        );
+        await tester.drag(
+          find.byType(CustomScrollView),
+          const Offset(0, -1200),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Biotin'), findsOneWidget);
+        expect(find.text('jdjdjd'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('ingredient-concentration-2')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('product page does not show unverified catalog claims', (
+      tester,
+    ) async {
+      final cubit = ProductDetailsCubit(
+        initialProduct: ProductTestFixtures.follicleSerum,
+      );
+      await tester.pumpWidget(
+        _CartAwareMaterialApp(home: ProductDetailsView(cubit: cubit)),
+      );
+
+      expect(find.textContaining('Demo catalog'), findsNothing);
+      expect(find.textContaining('Doctor Recommended'), findsNothing);
+      expect(find.textContaining('Doctor Approved'), findsNothing);
+      expect(find.textContaining('Vegan'), findsNothing);
+      expect(find.textContaining('90-Day Results Guarantee'), findsNothing);
+      expect(
+        find.textContaining('Authentic Formulation Guaranteed'),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+      'share control sends product information to the native share sheet',
+      (tester) async {
+        final originalPlatform = SharePlatform.instance;
+        final fakePlatform = _FakeSharePlatform();
+        SharePlatform.instance = fakePlatform;
+        addTearDown(() => SharePlatform.instance = originalPlatform);
+
+        final cubit = ProductDetailsCubit(
+          initialProduct: ProductTestFixtures.follicleSerum,
+        );
+        await tester.pumpWidget(
+          _CartAwareMaterialApp(home: ProductDetailsView(cubit: cubit)),
+        );
+
+        await tester.tap(find.bySemanticsLabel('Share product'));
+        await tester.pumpAndSettle();
+
+        expect(fakePlatform.lastParams, isNotNull);
+        expect(fakePlatform.lastParams!.subject, 'Follicle Booster Serum');
+        expect(
+          fakePlatform.lastParams!.text,
+          contains('Follicle Booster Serum'),
+        );
+        expect(fakePlatform.lastParams!.text, contains('Starting at ₹'));
+        expect(
+          fakePlatform.lastParams!.text,
+          contains('https://drhairindia.com'),
+        );
+      },
+    );
+
+    testWidgets(
+      'failed shipping quote does not save PIN and shows a safe message',
+      (tester) async {
+        await AppLocalCache.instance.clearAll();
+        final commerce = _FakeCommerceRemoteDataSource(shouldFail: true);
+        final cubit = ProductDetailsCubit(
+          initialProduct: ProductTestFixtures.follicleSerum,
+        );
+        await tester.pumpWidget(
+          _CartAwareMaterialApp(
+            home: ProductDetailsView(
+              cubit: cubit,
+              commerceDataSource: commerce,
+            ),
+          ),
+        );
+        await tester.ensureVisible(find.text('Delivery & Availability'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, '222222');
+        await tester.tap(find.text('Check'));
+        await tester.pumpAndSettle();
+
+        expect(commerce.quoteCalls, 1);
+        expect(PincodeDeliveryService.getSavedPincode(), isNull);
+        expect(
+          find.text(
+            'Delivery estimates are temporarily unavailable. Please try again later or contact support.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('internal configuration detail'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'successful shipping quote remembers PIN and displays courier',
+      (tester) async {
+        await AppLocalCache.instance.clearAll();
+        final commerce = _FakeCommerceRemoteDataSource();
+        final cubit = ProductDetailsCubit(
+          initialProduct: ProductTestFixtures.follicleSerum,
+        );
+        await tester.pumpWidget(
+          _CartAwareMaterialApp(
+            home: ProductDetailsView(
+              cubit: cubit,
+              commerceDataSource: commerce,
+            ),
+          ),
+        );
+        await tester.ensureVisible(find.text('Delivery & Availability'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, '333333');
+        await tester.tap(find.text('Check'));
+        await tester.pumpAndSettle();
+
+        expect(commerce.quoteCalls, 1);
+        expect(PincodeDeliveryService.getSavedPincode(), '333333');
+        expect(find.textContaining('Test Courier'), findsOneWidget);
       },
     );
   });

@@ -150,7 +150,7 @@ class _ShellBottomNavBarState extends State<ShellBottomNavBar> {
                   child: Builder(
                     builder: (context) {
                       final int slotCount = widget.isVideosEnabled ? 4 : 3;
-                      const double maxTabWidth = 70.0;
+                      const double maxTabWidth = 62.0;
                       final double maxPillWidth =
                           (slotCount * maxTabWidth) + 8.0;
 
@@ -206,7 +206,7 @@ class _ShellBottomNavBarState extends State<ShellBottomNavBar> {
     required Duration motionDuration,
     required int targetSlotIndex,
     required bool isPillIndicatorVisible,
-    double maxTabWidth = 70.0,
+    double maxTabWidth = 65.0,
   }) {
     final int slotCount = widget.isVideosEnabled ? 4 : 3;
     final double maxPillWidth = (slotCount * maxTabWidth) + 8.0;

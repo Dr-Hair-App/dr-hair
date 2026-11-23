@@ -46,10 +46,24 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
   late bool _isRequestingAi;
   bool _isAddingRoutine = false;
   AssessmentLanguage _currentLanguage = AssessmentLanguage.english;
+  int _selectedAiTab = 0;
+  final GlobalKey _viewportKey = GlobalKey();
+  final GlobalKey _tabsKey = GlobalKey();
+  late final ScrollController _scrollController;
+  bool _showStickyTabs = false;
+
+  @override
+  void didUpdateWidget(covariant AssessmentReportView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.aiAssessment?.nextStepType == 'doctor_appointment') {
+      _selectedAiTab = 0;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _scrollController = ScrollController();
     _isRequestingAi =
         widget.state.aiAssessment == null &&
         widget.state.referenceNo?.isNotEmpty == true &&
@@ -64,6 +78,12 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
         if (mounted) setState(() => _isRequestingAi = false);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _retryAiAssessment() async {
@@ -222,11 +242,10 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                 .toList() ??
             const <ProductItem>[];
 
-        final isReviewed =
-            state.assessmentStatus == 'reviewed' ||
-            state.doctorCarePlan != null;
+        final isReviewed = state.assessmentStatus == 'reviewed';
         final isUnderReview = state.assessmentStatus == 'under_review';
         final aiUnavailable = aiAssessment == null || !aiAssessment.isAvailable;
+        final hasAi = !aiUnavailable;
         final bool isCritical =
             !aiUnavailable &&
             (aiAssessment.isCritical ||
@@ -295,539 +314,704 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                   cubit?.refreshAiAssessmentStatus() ?? Future.value(),
                 ]);
               },
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPadding,
-                  12,
-                  horizontalPadding,
-                  32,
-                ),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 880),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 1. Expert Clinical Review Status Notice Card
-                        ExpertReviewNoticeCard(
-                          state: state,
-                          isReviewed: isReviewed,
-                          isUnderReview: isUnderReview,
-                          language: _currentLanguage,
-                          layout: ExpertReviewCardLayout.detailed,
-                          showProgress: true,
-                          showReviewer: true,
-                          secondaryActionLabel: AssessmentTranslations.t(
-                            'review_action_request',
-                            _currentLanguage,
-                          ),
-                          onSecondaryPressed:
-                              !isReviewed &&
-                                  (aiUnavailable ||
-                                      aiAssessment.requiresClinician ||
-                                      isUnderReview ||
-                                      state.isSubmitting)
-                              ? () => _requestDoctorReviewOnWhatsApp(state)
-                              : null,
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // 2. Main Diagnosis Overview Card
-                        AssessmentOverviewCard(
-                          state: state,
-                          language: _currentLanguage,
-                          onLanguageChanged: (lang) =>
-                              setState(() => _currentLanguage = lang),
-                        ),
-
-                        // Clinician fallback banner if AI is not available
-                        if (aiUnavailable) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: const Color(0xFFBFDBFE),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.stethoscope,
-                                      color: Color(0xFF1D4ED8),
-                                      size: 20,
-                                    ),
-                                    SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'The Assistant cannot safely prepare guidance for this assessment. Please contact the clinic for your next step.',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          height: 1.45,
-                                          color: Color(0xFF1E3A8A),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+              child: Stack(
+                key: _viewportKey,
+                children: [
+                  NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      final tabsBox =
+                          _tabsKey.currentContext?.findRenderObject()
+                              as RenderBox?;
+                      final viewportBox =
+                          _viewportKey.currentContext?.findRenderObject()
+                              as RenderBox?;
+                      if (tabsBox != null &&
+                          tabsBox.hasSize &&
+                          viewportBox != null &&
+                          viewportBox.hasSize) {
+                        final offset = tabsBox.localToGlobal(
+                          Offset.zero,
+                          ancestor: viewportBox,
+                        );
+                        final shouldShow = offset.dy <= 0;
+                        if (shouldShow != _showStickyTabs) {
+                          setState(() => _showStickyTabs = shouldShow);
+                        }
+                      }
+                      return false;
+                    },
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(0, 12, 0, 32),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 880),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // 1. Expert Clinical Review Status Notice Card
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPadding,
                                 ),
-                                if (!isCritical) ...[
-                                  const SizedBox(height: 10),
-                                  AppButton(
-                                    height: 45,
-                                    width: 180,
-                                    textStyle: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    onPressed: _contactDoctorOnWhatsApp,
-                                    icon: Icon(
-                                      LucideIcons.messageCircle,
-                                      color: Colors.white,
-                                      size: 15,
-                                    ),
-                                    text: 'Contact the clinic',
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        // 3. AI Clinical Trichology & Recommendations
-                        if (state.aiAssessment != null &&
-                            state.aiAssessment!.isAvailable) ...[
-                          const SizedBox(height: 20),
-                          AiAssessmentCards(
-                            aiAssessment: state.aiAssessment!,
-                            assessmentReferenceNo: state.referenceNo,
-                            language: _currentLanguage,
-                            onRefresh: _retryAiAssessment,
-                            isRefreshing: _isRequestingAi,
-                            onGenerateDietPlan: () async {
-                              await context
-                                  .read<HairTestCubit>()
-                                  .generatePersonalizedDietPlan();
-                            },
-                            isGeneratingDietPlan: state.isGeneratingDietPlan,
-                            dietPlanError: state.dietPlanError,
-                            onGenerateRoutine: () async {
-                              await context
-                                  .read<HairTestCubit>()
-                                  .generatePersonalizedRoutine();
-                            },
-                            isGeneratingRoutine: state.isGeneratingRoutine,
-                            routineError: state.routineError,
-                          ),
-                          const SizedBox(height: 20),
-                          AssessmentRecommendationCard(
-                            state: state,
-                            aiAssessment: state.aiAssessment!,
-                            recommendedProducts: recommendedProducts,
-                            onConnectWhatsApp: () =>
-                                _contactDoctorOnWhatsApp(state),
-                            onAddToCart: (product) {
-                              final cartCubit = context.read<CartCubit?>();
-                              if (cartCubit != null) {
-                                if (product.supplyPlans.isEmpty) {
-                                  context.push(
-                                    RouteNames.productPath(product.id),
-                                  );
-                                  return;
-                                }
-                                final plan = product.supplyPlans.first;
-                                cartCubit.addProduct(
-                                  product: product,
-                                  plan: plan,
-                                  quantity: 1,
-                                );
-                                if (context.mounted) {
-                                  AppToast.showSuccess(
-                                    context,
-                                    '${product.name} added to cart',
-                                  );
-                                }
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 20),
-                          AssessmentProductUsageRemindersCard(
-                            aiAssessment: state.aiAssessment!,
-                            recommendedProducts: recommendedProducts,
-                            language: _currentLanguage,
-                          ),
-                          const SizedBox(height: 20),
-                          const SizedBox(height: 14),
-                          // This local PDF is an AI summary, not a signed
-                          // clinical document.
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDFA),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFF99F6E4),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF0F766E),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    LucideIcons.fileText,
-                                    color: Colors.white,
-                                    size: 18,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                const Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Assessment Summary (PDF)',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF134E4A),
-                                        ),
+                                child: ExpertReviewNoticeCard(
+                                  state: state,
+                                  isReviewed: isReviewed,
+                                  isUnderReview: isUnderReview,
+                                  language: _currentLanguage,
+                                  layout: ExpertReviewCardLayout.detailed,
+                                  showProgress: true,
+                                  showReviewer: true,
+                                  secondaryActionLabel:
+                                      AssessmentTranslations.t(
+                                        'review_action_request',
+                                        _currentLanguage,
                                       ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'AI-generated summary for your records. Not a signed clinical report.',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF0F766E),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                AppButton(
-                                  height: 34,
-                                  text: 'PDF',
-                                  icon: const Icon(
-                                    LucideIcons.download,
-                                    size: 13,
-                                    color: Color(0xFF0F766E),
-                                  ),
-                                  variant: AppButtonVariant.outlined,
-                                  foregroundColor: const Color(0xFF0F766E),
-                                  borderColor: const Color(0xFF0F766E),
-                                  borderRadius: BorderRadius.circular(8),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  onPressed: () =>
-                                      AssessmentPdfGenerator.downloadOrPrint(
-                                        widget.state,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ] else if (state.referenceNo != null &&
-                            state.referenceNo!.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    LucideIcons.sparkles,
-                                    color: AppColors.primary,
-                                    size: 16,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                const Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Assessment Analysis',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF0F172A),
-                                        ),
-                                      ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'AI screening summary, possible factors, and daily care ideas.',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: Color(0xFF64748B),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _isRequestingAi
-                                    ? const SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: AppColors.primary,
-                                        ),
-                                      )
-                                    : AppButton(
-                                        onPressed:
-                                            state.aiAssessmentStatus ==
-                                                    'failed' ||
-                                                state.aiAssessmentStatus ==
-                                                    'unavailable'
-                                            ? _retryAiAssessment
-                                            : _checkAiAssessmentStatus,
-                                        height: 45,
-                                        child: Text(
-                                          state.aiAssessmentStatus ==
-                                                      'failed' ||
-                                                  state.aiAssessmentStatus ==
-                                                      'unavailable'
-                                              ? 'Try again'
-                                              : 'Check status',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                              ],
-                            ),
-                          ),
-                        ],
-
-                        // 4. Doctor's Prescribed Regimen (if reviewed by doctor)
-                        if (state.doctorCarePlan != null) ...[
-                          const SizedBox(height: 20),
-                          DoctorClinicalCarePlanCard(
-                            carePlan: state.doctorCarePlan!,
-                            language: _currentLanguage,
-                          ),
-                        ],
-
-                        // 5. Doctor's Clinical Reports Section (if available)
-                        if (state.clinicalReports.isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          DoctorClinicalDocumentsCard(
-                            reports: state.clinicalReports,
-                            language: _currentLanguage,
-                          ),
-                        ],
-
-                        // 6. Prominently & Elegantly Displayed Scalp Photos with Zoom
-                        const SizedBox(height: 20),
-                        ScalpPhotosGalleryCard(
-                          state: state,
-                          aiAssessment: state.aiAssessment,
-                          language: _currentLanguage,
-                        ),
-
-                        // Clinician consultation suggestion if recommended
-                        if (aiRecommendsDoctor &&
-                            (state.aiAssessment == null ||
-                                !state.aiAssessment!.isAvailable)) ...[
-                          const SizedBox(height: 20),
-                          DoctorConsultationActionCard(
-                            isHero: true,
-                            reason: state.aiAssessment?.nextStepReason,
-                            language: _currentLanguage,
-                          ),
-                        ],
-
-                        const SizedBox(height: 20),
-
-                        // 7. What You Shared & Disclaimer
-                        AssessmentLifestyleSummaryCard(
-                          state: state,
-                          language: _currentLanguage,
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // 8. Next steps & routine setup
-                        if (!isCritical) ...[
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.primary100),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AssessmentTranslations.t(
-                                    'your_next_steps',
-                                    _currentLanguage,
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primaryDark,
-                                  ),
-                                ),
-                                // const SizedBox(height: 6),
-                                Text(
-                                  careRoutineSteps.isNotEmpty
-                                      ? AssessmentTranslations.t(
-                                          'next_steps_desc',
-                                          _currentLanguage,
+                                  onSecondaryPressed:
+                                      !isReviewed &&
+                                          (aiUnavailable ||
+                                              aiAssessment.requiresClinician ||
+                                              isUnderReview ||
+                                              state.isSubmitting)
+                                      ? () => _requestDoctorReviewOnWhatsApp(
+                                          state,
                                         )
-                                      : 'Track your daily care habits and note changes over time.',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    height: 1.4,
-                                    color: AppColors.secondaryDark,
-                                  ),
+                                      : null,
                                 ),
-                                if (careRoutineSteps.isNotEmpty) ...[
-                                  const SizedBox(height: 16),
-                                  for (final step in careRoutineSteps.take(3))
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 10,
+                              ),
+
+                              const SizedBox(height: 16),
+
+                              // 2. Main Diagnosis Overview Card
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPadding,
+                                ),
+                                child: AssessmentOverviewCard(
+                                  state: state,
+                                  language: _currentLanguage,
+                                  onLanguageChanged: (lang) =>
+                                      setState(() => _currentLanguage = lang),
+                                ),
+                              ),
+
+                              // Clinician fallback banner if AI is not available
+                              if (aiUnavailable) ...[
+                                const SizedBox(height: 16),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: const Color(0xFFBFDBFE),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 55,
-                                            height: 24,
-                                            alignment: Alignment.center,
-                                            decoration: const BoxDecoration(
-                                              color: AppColors.primary5,
-                                              shape: BoxShape.circle,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Icon(
+                                              LucideIcons.stethoscope,
+                                              color: Color(0xFF1D4ED8),
+                                              size: 20,
                                             ),
-                                            child: Text(
-                                              step.step,
-                                              style: const TextStyle(
-                                                color: AppColors.primary,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
+                                            SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                'The Assistant cannot safely prepare guidance for this assessment. Please contact the clinic for your next step.',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  height: 1.45,
+                                                  color: Color(0xFF1E3A8A),
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              step.instruction,
-                                              style: const TextStyle(
-                                                color: AppColors.primaryDark,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                              ),
+                                          ],
+                                        ),
+                                        if (!isCritical) ...[
+                                          const SizedBox(height: 10),
+                                          AppButton(
+                                            height: 45,
+                                            width: 180,
+                                            textStyle: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
                                             ),
+                                            onPressed: _contactDoctorOnWhatsApp,
+                                            icon: Icon(
+                                              LucideIcons.messageCircle,
+                                              color: Colors.white,
+                                              size: 15,
+                                            ),
+                                            text: 'Contact the clinic',
                                           ),
                                         ],
-                                      ),
+                                      ],
                                     ),
-                                ],
-                                const SizedBox(height: 16),
-                                AppButton(
-                                  height: 45,
-                                  text: careRoutineSteps.isNotEmpty
-                                      ? (_isAddingRoutine
-                                            ? 'Adding routine…'
-                                            : 'Add care plan to my routine')
-                                      : 'Open my routine tracker',
-                                  variant: AppButtonVariant.filled,
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  onPressed: _isAddingRoutine
-                                      ? null
-                                      : () => _saveAssessmentRoutine(
-                                          context,
-                                          careRoutineSteps,
-                                        ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 3,
-                                      child: TextButton(
-                                        onPressed: () =>
-                                            context.push(RouteNames.reminders),
-                                        child: const Text('Set a reminder'),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 4,
-                                      child: TextButton(
-                                        onPressed: () => context.push(
-                                          RouteNames.progress,
-                                          extra: true,
-                                        ),
-                                        child: const Text('Add progress photo'),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ],
-                            ),
+
+                              // 3. AI Clinical Trichology & Recommendations
+                              if (state.aiAssessment != null &&
+                                  state.aiAssessment!.isAvailable) ...[
+                                const SizedBox(height: 20),
+                                AiAssessmentCards(
+                                  aiAssessment: state.aiAssessment!,
+                                  assessmentReferenceNo: state.referenceNo,
+                                  language: _currentLanguage,
+                                  horizontalPadding: horizontalPadding,
+                                  tabsKey: _tabsKey,
+                                  selectedTab: _selectedAiTab,
+                                  onTabChanged: (tab) =>
+                                      setState(() => _selectedAiTab = tab),
+                                  onRefresh: _retryAiAssessment,
+                                  isRefreshing: _isRequestingAi,
+                                  onGenerateDietPlan: () async {
+                                    await context
+                                        .read<HairTestCubit>()
+                                        .generatePersonalizedDietPlan();
+                                  },
+                                  isGeneratingDietPlan:
+                                      state.isGeneratingDietPlan,
+                                  dietPlanError: state.dietPlanError,
+                                  onGenerateRoutine: () async {
+                                    await context
+                                        .read<HairTestCubit>()
+                                        .generatePersonalizedRoutine();
+                                  },
+                                  isGeneratingRoutine:
+                                      state.isGeneratingRoutine,
+                                  routineError: state.routineError,
+                                ),
+                                const SizedBox(height: 20),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: AssessmentRecommendationCard(
+                                    state: state,
+                                    aiAssessment: state.aiAssessment!,
+                                    recommendedProducts: recommendedProducts,
+                                    onConnectWhatsApp: () =>
+                                        _contactDoctorOnWhatsApp(state),
+                                    onAddToCart: (product) {
+                                      final cartCubit = context
+                                          .read<CartCubit?>();
+                                      if (cartCubit != null) {
+                                        if (product.supplyPlans.isEmpty) {
+                                          context.push(
+                                            RouteNames.productPath(product.id),
+                                          );
+                                          return;
+                                        }
+                                        final plan = product.supplyPlans.first;
+                                        cartCubit.addProduct(
+                                          product: product,
+                                          plan: plan,
+                                          quantity: 1,
+                                        );
+                                        if (context.mounted) {
+                                          AppToast.showSuccess(
+                                            context,
+                                            '${product.name} added to cart',
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: AssessmentProductUsageRemindersCard(
+                                    aiAssessment: state.aiAssessment!,
+                                    recommendedProducts: recommendedProducts,
+                                    language: _currentLanguage,
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                const SizedBox(height: 14),
+                                // This local PDF is an AI summary, not a signed
+                                // clinical document.
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF0FDFA),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: const Color(0xFF99F6E4),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFF0F766E),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            LucideIcons.fileText,
+                                            color: Colors.white,
+                                            size: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        const Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Assessment Summary (PDF)',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFF134E4A),
+                                                ),
+                                              ),
+                                              SizedBox(height: 2),
+                                              Text(
+                                                'AI-generated summary for your records. Not a signed clinical report.',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF0F766E),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        AppButton(
+                                          height: 34,
+                                          text: 'PDF',
+                                          icon: const Icon(
+                                            LucideIcons.download,
+                                            size: 13,
+                                            color: Color(0xFF0F766E),
+                                          ),
+                                          variant: AppButtonVariant.outlined,
+                                          foregroundColor: const Color(
+                                            0xFF0F766E,
+                                          ),
+                                          borderColor: const Color(0xFF0F766E),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
+                                          ),
+                                          onPressed: () =>
+                                              AssessmentPdfGenerator.downloadOrPrint(
+                                                widget.state,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ] else if (state.referenceNo != null &&
+                                  state.referenceNo!.isNotEmpty) ...[
+                                const SizedBox(height: 16),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary.withValues(
+                                              alpha: 0.1,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            LucideIcons.sparkles,
+                                            color: AppColors.primary,
+                                            size: 16,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        const Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Assessment Analysis',
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF0F172A),
+                                                ),
+                                              ),
+                                              SizedBox(height: 2),
+                                              Text(
+                                                'AI screening summary, possible factors, and daily care ideas.',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Color(0xFF64748B),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _isRequestingAi
+                                            ? const SizedBox(
+                                                width: 24,
+                                                height: 24,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: AppColors.primary,
+                                                    ),
+                                              )
+                                            : AppButton(
+                                                onPressed:
+                                                    state.aiAssessmentStatus ==
+                                                            'failed' ||
+                                                        state.aiAssessmentStatus ==
+                                                            'unavailable'
+                                                    ? _retryAiAssessment
+                                                    : _checkAiAssessmentStatus,
+                                                height: 45,
+                                                child: Text(
+                                                  state.aiAssessmentStatus ==
+                                                              'failed' ||
+                                                          state.aiAssessmentStatus ==
+                                                              'unavailable'
+                                                      ? 'Try again'
+                                                      : 'Check status',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+
+                              // 4. Doctor's Prescribed Regimen (if reviewed by doctor)
+                              if (state.doctorCarePlan != null) ...[
+                                const SizedBox(height: 20),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: DoctorClinicalCarePlanCard(
+                                    carePlan: state.doctorCarePlan!,
+                                    language: _currentLanguage,
+                                  ),
+                                ),
+                              ],
+
+                              // 5. Doctor's Clinical Reports Section (if available)
+                              if (state.clinicalReports.isNotEmpty) ...[
+                                const SizedBox(height: 20),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: DoctorClinicalDocumentsCard(
+                                    reports: state.clinicalReports,
+                                    language: _currentLanguage,
+                                  ),
+                                ),
+                              ],
+
+                              // 6. Prominently & Elegantly Displayed Scalp Photos with Zoom
+                              const SizedBox(height: 20),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPadding,
+                                ),
+                                child: ScalpPhotosGalleryCard(
+                                  state: state,
+                                  aiAssessment: state.aiAssessment,
+                                  language: _currentLanguage,
+                                ),
+                              ),
+
+                              // Clinician consultation suggestion if recommended
+                              if (aiRecommendsDoctor &&
+                                  (state.aiAssessment == null ||
+                                      !state.aiAssessment!.isAvailable)) ...[
+                                const SizedBox(height: 20),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: DoctorConsultationActionCard(
+                                    isHero: true,
+                                    reason: state.aiAssessment?.nextStepReason,
+                                    language: _currentLanguage,
+                                  ),
+                                ),
+                              ],
+
+                              const SizedBox(height: 20),
+
+                              // 7. What You Shared & Disclaimer
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPadding,
+                                ),
+                                child: AssessmentLifestyleSummaryCard(
+                                  state: state,
+                                  language: _currentLanguage,
+                                ),
+                              ),
+
+                              const SizedBox(height: 24),
+
+                              // 8. Next steps & routine setup
+                              if (!isCritical) ...[
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: horizontalPadding,
+                                  ),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: AppColors.primary100,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          AssessmentTranslations.t(
+                                            'your_next_steps',
+                                            _currentLanguage,
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.primaryDark,
+                                          ),
+                                        ),
+                                        // const SizedBox(height: 6),
+                                        Text(
+                                          careRoutineSteps.isNotEmpty
+                                              ? AssessmentTranslations.t(
+                                                  'next_steps_desc',
+                                                  _currentLanguage,
+                                                )
+                                              : 'Track your daily care habits and note changes over time.',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            height: 1.4,
+                                            color: AppColors.secondaryDark,
+                                          ),
+                                        ),
+                                        if (careRoutineSteps.isNotEmpty) ...[
+                                          const SizedBox(height: 16),
+                                          for (final step
+                                              in careRoutineSteps.take(3))
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 10,
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Container(
+                                                    width: 55,
+                                                    height: 24,
+                                                    alignment: Alignment.center,
+                                                    decoration:
+                                                        const BoxDecoration(
+                                                          color: AppColors
+                                                              .primary5,
+                                                          shape:
+                                                              BoxShape.circle,
+                                                        ),
+                                                    child: Text(
+                                                      step.step,
+                                                      style: const TextStyle(
+                                                        color:
+                                                            AppColors.primary,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: Text(
+                                                      step.instruction,
+                                                      style: const TextStyle(
+                                                        color: AppColors
+                                                            .primaryDark,
+                                                        fontSize: 13,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
+                                        const SizedBox(height: 16),
+                                        AppButton(
+                                          height: 45,
+                                          text: careRoutineSteps.isNotEmpty
+                                              ? (_isAddingRoutine
+                                                    ? 'Adding routine…'
+                                                    : 'Add care plan to my routine')
+                                              : 'Open my routine tracker',
+                                          variant: AppButtonVariant.filled,
+                                          backgroundColor: AppColors.primary,
+                                          foregroundColor: Colors.white,
+                                          onPressed: _isAddingRoutine
+                                              ? null
+                                              : () => _saveAssessmentRoutine(
+                                                  context,
+                                                  careRoutineSteps,
+                                                ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 3,
+                                              child: TextButton(
+                                                onPressed: () => context.push(
+                                                  RouteNames.reminders,
+                                                ),
+                                                child: const Text(
+                                                  'Set a reminder',
+                                                ),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              flex: 4,
+                                              child: TextButton(
+                                                onPressed: () => context.push(
+                                                  RouteNames.progress,
+                                                  extra: true,
+                                                ),
+                                                child: const Text(
+                                                  'Add progress photo',
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+
+                              const SizedBox(height: 20),
+
+                              // 9. Return to Home
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPadding,
+                                ),
+                                child: AppButton(
+                                  height: 48,
+                                  text: 'Done',
+                                  variant: AppButtonVariant.outlined,
+                                  width: double.infinity,
+                                  onPressed: () {
+                                    context
+                                        .read<HairTestCubit>()
+                                        .dismissReport();
+                                    if (Navigator.of(context).canPop()) {
+                                      Navigator.of(context).pop();
+                                    } else {
+                                      context.go(RouteNames.mainShell);
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-
-                        const SizedBox(height: 20),
-
-                        // 9. Return to Home
-                        AppButton(
-                          height: 48,
-                          text: 'Done',
-                          variant: AppButtonVariant.outlined,
-                          width: double.infinity,
-                          onPressed: () {
-                            context.read<HairTestCubit>().dismissReport();
-                            if (Navigator.of(context).canPop()) {
-                              Navigator.of(context).pop();
-                            } else {
-                              context.go(RouteNames.mainShell);
-                            }
-                          },
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                  if (_showStickyTabs && hasAi)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              offset: const Offset(0, 2),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 880),
+                            child: AiAssessmentCards(
+                              aiAssessment: state.aiAssessment!,
+                              language: _currentLanguage,
+                              horizontalPadding: horizontalPadding,
+                              selectedTab: _selectedAiTab,
+                              onTabChanged: (tab) =>
+                                  setState(() => _selectedAiTab = tab),
+                              showTabsOnly: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -854,20 +1038,23 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                 children: [
                   // ── Primary action (full-width) ──────────────────────────
                   if (isCritical) ...[
-                    AppButton(
-                      height: 48,
-                      width: double.infinity,
-                      text: 'Book In-Clinic Consultation',
-                      variant: AppButtonVariant.filled,
-                      backgroundColor: const Color(0xFFD97706),
-                      foregroundColor: Colors.white,
-                      icon: const Icon(
-                        LucideIcons.calendarCheck,
-                        size: 16,
-                        color: Colors.white,
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10.0),
+                      child: AppButton(
+                        height: 48,
+                        width: double.infinity,
+                        text: 'Book In-Clinic Consultation',
+                        variant: AppButtonVariant.filled,
+                        backgroundColor: const Color(0xFFD97706),
+                        foregroundColor: Colors.white,
+                        icon: const Icon(
+                          LucideIcons.calendarCheck,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        onPressed: () =>
+                            context.push(RouteNames.clinicAppointment),
                       ),
-                      onPressed: () =>
-                          context.push(RouteNames.clinicAppointment),
                     ),
                   ] else if (!aiUnavailable) ...[
                     Padding(

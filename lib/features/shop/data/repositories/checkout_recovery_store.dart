@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import '../../../../core/storage/secure_session_store.dart';
 
-/// Secure, account-scoped recovery for an order whose Razorpay result has not
+/// Secure, account-scoped recovery for an order whose Cashfree result has not
 /// yet been confirmed by the backend.
 class CheckoutRecoveryStore {
   static const String storageKey = 'dr_hair_pending_checkout_v1';

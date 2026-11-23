@@ -84,6 +84,8 @@ class AuthRemoteDataSource {
     required String idToken,
     String? email,
     String? name,
+    int? age,
+    String? gender,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.authSocialLogin,
@@ -92,6 +94,8 @@ class AuthRemoteDataSource {
         'id_token': idToken,
         'email': ?(email?.trim().toLowerCase()),
         'name': ?name?.trim(),
+        'age': ?age,
+        'gender': ?gender?.trim(),
       },
       options: Options(extra: const {'sensitive': true}),
     );

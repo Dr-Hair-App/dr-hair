@@ -26,11 +26,13 @@ class CareNotificationService {
   static const String actionRoutineTaken = 'ACTION_ROUTINE_TAKEN';
   static const String actionRoutineSnooze = 'ACTION_ROUTINE_SNOOZE';
   static const String categoryRoutine = 'CARE_ROUTINE_REMINDER';
+  static const String routineReminderId = 'routine_daily';
 
   static const String _remindersStorageKey = 'care_persisted_reminders_v1';
   static const String _routineStorageKey = 'care_persisted_routine_v1';
   static const String _routineDayKey = 'care_persisted_routine_day_v1';
   static const int _reminderIdBase = 710000;
+  static const int _routineFollowUpIdBase = 2000000000;
 
   final AppLocalCache? _cache;
   final FlutterLocalNotificationsPlugin _plugin;
@@ -194,6 +196,82 @@ class CareNotificationService {
     }
   }
 
+  static List<DateTime> routineIncompleteFollowUpTimes({
+    required List<RoutineTask> tasks,
+    required DateTime now,
+    int lookAheadDays = 7,
+  }) {
+    if (tasks.isEmpty || lookAheadDays <= 0) return const [];
+    final isTodayComplete = tasks.every((task) => task.isCompleted);
+    final todayAtNine = DateTime(now.year, now.month, now.day, 21);
+    return List<DateTime>.generate(lookAheadDays, (offset) {
+      final date = DateTime(now.year, now.month, now.day + offset, 21);
+      return date;
+    }).where((scheduled) {
+      if (scheduled.isBefore(now) || scheduled.isAtSameMomentAs(now)) return false;
+      if (scheduled.year == todayAtNine.year &&
+          scheduled.month == todayAtNine.month &&
+          scheduled.day == todayAtNine.day &&
+          isTodayComplete) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  Future<void> syncRoutineIncompleteFollowUps(List<RoutineTask> tasks) async {
+    await initialize();
+    if (!_initialized) return;
+
+    final schedule = routineIncompleteFollowUpTimes(
+      tasks: tasks,
+      now: DateTime.now(),
+    );
+    final allowedSchedule = _permissionStatus == NotificationPermissionStatus.granted
+        ? schedule
+        : const <DateTime>[];
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final item in pending) {
+      if (item.id >= _routineFollowUpIdBase &&
+          item.id < _routineFollowUpIdBase + 1000000 &&
+          !allowedSchedule.any((time) => _routineFollowUpId(time) == item.id)) {
+        await _plugin.cancel(id: item.id);
+      }
+    }
+
+    for (final time in allowedSchedule) {
+      final id = _routineFollowUpId(time);
+      await _plugin.zonedSchedule(
+        id: id,
+        title: 'Your routine is not complete yet',
+        body: 'There is still time today to finish your care routine. Tap to update your tracker.',
+        scheduledDate: tz.TZDateTime.from(time, tz.local),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'care_reminders',
+            'Care reminders',
+            channelDescription: 'Patient scheduled hair care reminders.',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: RouteNames.routine,
+      );
+    }
+  }
+
+  int _routineFollowUpId(DateTime date) {
+    final day = DateTime.utc(date.year, date.month, date.day)
+        .difference(DateTime.utc(2020, 1, 1))
+        .inDays;
+    return _routineFollowUpIdBase + (day % 1000000);
+  }
+
   Future<void> scheduleReminder(CareReminder reminder) async {
     await initialize();
     if (!_initialized ||
@@ -235,7 +313,9 @@ class CareNotificationService {
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-        payload: RouteNames.reminders,
+        payload: reminder.id == routineReminderId
+            ? RouteNames.routine
+            : RouteNames.reminders,
       );
     }
 
@@ -260,7 +340,9 @@ class CareNotificationService {
           ),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: RouteNames.reminders,
+        payload: reminder.id == routineReminderId
+            ? RouteNames.routine
+            : RouteNames.reminders,
       );
     }
   }

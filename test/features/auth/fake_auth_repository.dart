@@ -124,6 +124,8 @@ class FakeAuthRepository implements AuthRepository {
     required String idToken,
     String? email,
     String? name,
+    int? age,
+    String? gender,
   }) async {
     final login = email ?? 'social-user@drhair.com';
     return AuthVerification(

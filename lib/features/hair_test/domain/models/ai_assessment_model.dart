@@ -210,6 +210,7 @@ class AiAssessmentModel {
   final Map<String, dynamic>? customRoutine;
   final bool requiresClinician;
   final List<Map<String, dynamic>> scalpPhotoVerification;
+  final String aiStatus;
 
   const AiAssessmentModel({
     this.scalpHealthScore = 70,
@@ -234,6 +235,7 @@ class AiAssessmentModel {
     this.customRoutine,
     this.requiresClinician = false,
     this.scalpPhotoVerification = const [],
+    this.aiStatus = 'available',
   });
 
   factory AiAssessmentModel.fromJson(Map<String, dynamic> json) {
@@ -259,8 +261,18 @@ class AiAssessmentModel {
         nextStepType == 'doctor_appointment' ||
         statusRequiresClinician;
     final requiresClinician = statusRequiresClinician || isCritical;
-    final isAvailable = json['ai_status']?.toString() != 'unavailable' &&
+    final rawAiStatus = json['ai_status']?.toString().toLowerCase().trim() ?? '';
+    final isAvailable = rawAiStatus != 'unavailable' &&
+        rawAiStatus != 'not_available' &&
+        rawAiStatus != 'failed' &&
+        rawAiStatus != 'queued' &&
+        rawAiStatus != 'processing' &&
         generator != 'unavailable';
+    final aiStatus = rawAiStatus.isNotEmpty
+        ? rawAiStatus
+        : (statusRequiresClinician
+            ? 'clinician_review_required'
+            : (isAvailable ? 'available' : 'unavailable'));
     final regimen = json['recommended_regimen'] is Map
         ? AiRecommendedRegimen.fromJson(
             Map<String, dynamic>.from(json['recommended_regimen']),
@@ -338,6 +350,7 @@ class AiAssessmentModel {
                 .map((photo) => Map<String, dynamic>.from(photo))
                 .toList()
           : const [],
+      aiStatus: aiStatus,
     );
   }
 
@@ -354,7 +367,7 @@ class AiAssessmentModel {
       'is_critical': isCritical,
       'reason': nextStepReason,
     },
-    'ai_status': isAvailable ? 'available' : 'unavailable',
+    'ai_status': requiresClinician ? 'clinician_review_required' : aiStatus,
     if (patientId != null) 'patient_id': patientId,
     if (patientCode != null) 'patient_code': patientCode,
     'generated_by': generatedBy,
@@ -367,6 +380,5 @@ class AiAssessmentModel {
     if (customMealPlan != null) 'custom_meal_plan': customMealPlan,
     if (customRoutine != null) 'custom_routine': customRoutine,
     'scalp_photo_verification': scalpPhotoVerification,
-    if (requiresClinician) 'ai_status': 'clinician_review_required',
   };
 }

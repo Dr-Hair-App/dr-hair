@@ -98,6 +98,10 @@ void main() {
       '/profile',
     );
     expect(
+      AppDestination.fromJson({'screen': 'routine'}).location,
+      '/routine',
+    );
+    expect(
       AppDestination.fromJson({'screen': 'assessment'}).location,
       '/hair-test',
     );

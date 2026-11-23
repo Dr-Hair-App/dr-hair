@@ -27,8 +27,9 @@ class AppointmentBillingConfig extends Equatable {
 
   factory AppointmentBillingConfig.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const AppointmentBillingConfig();
-    final fee = (json['consultation_fee'] as num?)?.toInt();
-    final configured = json['configured'] == true || (fee != null && fee >= 0);
+    final rawFee = (json['consultation_fee'] as num?)?.toInt();
+    final fee = rawFee ?? 500;
+    final configured = json['configured'] != false;
     final payAtClinic = json['pay_at_clinic_enabled'] != null
         ? json['pay_at_clinic_enabled'] == true
         : (json['payment_required'] == true ? false : true);
@@ -37,14 +38,14 @@ class AppointmentBillingConfig extends Equatable {
         : (json['payment_required'] == true ? true : true);
     return AppointmentBillingConfig(
       configured: configured,
-      payAtClinicEnabled: payAtClinic,
+      payAtClinicEnabled: payAtClinic || !onlinePay,
       onlinePayEnabled: onlinePay,
       paymentRequired: json['payment_required'] == true || (onlinePay && !payAtClinic),
-      consultationFee: fee ?? (configured ? 500 : null),
+      consultationFee: fee,
       currency: (json['currency'] as String?) ?? 'INR',
       firstAppointmentFree: json['first_appointment_free'] == true,
       isFirstAppointment: json['is_first_appointment'] == true,
-      effectiveFee: (json['effective_fee'] as num?)?.toInt(),
+      effectiveFee: (json['effective_fee'] as num?)?.toInt() ?? (json['first_appointment_free'] == true ? 0 : fee),
       effectivePaymentRequired: json['effective_payment_required'] as bool?,
     );
   }

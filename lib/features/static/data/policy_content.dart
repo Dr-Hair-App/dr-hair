@@ -211,7 +211,7 @@ class PolicyRepository {
         title: '3. Refund Processing & Method',
         content: 'Approved refunds are credited back to the original method of payment (UPI, Credit/Debit Card, or Netbanking).',
         isPendingApproval: true,
-        pendingApprovalNotes: 'Turnaround subject to final payment gateway integration (Razorpay / Cashfree SLA): typically 5 to 7 business days from authorization.',
+        pendingApprovalNotes: 'Turnaround subject to final payment gateway integration (payment provider SLA): typically 5 to 7 business days from authorization.',
       ),
       PolicySection(
         title: '4. Non-Refundable Services',

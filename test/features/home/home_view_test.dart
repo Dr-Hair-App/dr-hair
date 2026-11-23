@@ -56,7 +56,10 @@ class _FakeHomeProductRepository implements ProductRepository {
   }
 
   @override
-  Future<ProductItem?> getProductById(String id) async {
+  Future<ProductItem?> getProductById(
+    String id, {
+    bool forceRefresh = false,
+  }) async {
     for (final product in ProductTestFixtures.catalog) {
       if (product.id == id) return product;
     }
@@ -85,7 +88,10 @@ class _PendingProductRepository implements ProductRepository {
   }) => pendingFuture;
 
   @override
-  Future<ProductItem?> getProductById(String id) async => null;
+  Future<ProductItem?> getProductById(
+    String id, {
+    bool forceRefresh = false,
+  }) async => null;
 
   @override
   Future<List<CategoryItem>> getCategories({String? type}) async => [];

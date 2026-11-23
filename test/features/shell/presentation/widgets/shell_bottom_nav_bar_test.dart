@@ -231,9 +231,9 @@ void main() {
     expect(find.byIcon(LucideIcons.listChecks), findsOneWidget);
     expect(find.byIcon(LucideIcons.userRound), findsOneWidget);
 
-    // ConstrainedBox has maxWidth 218 for 3 tabs (3 * 70 + 8)
+    // ConstrainedBox has maxWidth 194 for 3 tabs (3 * 62 + 8)
     final constrainedBoxFinder = find.byWidgetPredicate(
-      (w) => w is ConstrainedBox && w.constraints.maxWidth == 218,
+      (w) => w is ConstrainedBox && w.constraints.maxWidth == 194,
     );
     expect(constrainedBoxFinder, findsWidgets);
 

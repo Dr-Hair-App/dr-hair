@@ -40,6 +40,7 @@ class AddReminderBottomSheet extends StatefulWidget {
   final TimeOfDay? initialTime;
   final String? initialNotes;
   final List<int>? initialRepeatDays;
+  final String? initialReminderId;
 
   const AddReminderBottomSheet({
     super.key,
@@ -49,6 +50,7 @@ class AddReminderBottomSheet extends StatefulWidget {
     this.initialTime,
     this.initialNotes,
     this.initialRepeatDays,
+    this.initialReminderId,
   });
 
   static Future<void> show(
@@ -59,6 +61,7 @@ class AddReminderBottomSheet extends StatefulWidget {
     TimeOfDay? initialTime,
     String? initialNotes,
     List<int>? initialRepeatDays,
+    String? initialReminderId,
   }) {
     final careCubit = context.read<CareCubit>();
     return showModalBottomSheet(
@@ -74,6 +77,7 @@ class AddReminderBottomSheet extends StatefulWidget {
           initialTime: initialTime,
           initialNotes: initialNotes,
           initialRepeatDays: initialRepeatDays,
+          initialReminderId: initialReminderId,
         ),
       ),
     );
@@ -340,6 +344,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
     final reminder = CareReminder(
       id:
           widget.reminderToEdit?.id ??
+          widget.initialReminderId ??
           'rem_${DateTime.now().millisecondsSinceEpoch}',
       title: title,
       subtitle: '$_treatmentType · ${_selectedDaysSummary()}',

@@ -494,7 +494,11 @@ class _VideosContentState extends State<_VideosContent>
             AppButton(
               height: 40,
               text: 'Try Again',
-              icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
+              icon: const Icon(
+                Icons.refresh_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
               variant: AppButtonVariant.filled,
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
@@ -531,6 +535,7 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
   Timer? _progressPollTimer;
 
   bool _isPlayerInitialized = false;
+  bool _isVideoReady = false;
   bool _showHeartAnimation = false;
   bool _hasPlaybackError = false;
   Offset _heartPosition = Offset.zero;
@@ -604,6 +609,14 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
           if (value.playerState == PlayerState.unStarted ||
               value.playerState == PlayerState.cued) {
             ytController.playVideo();
+            _boostVideoQuality(ytController);
+          } else if (value.playerState == PlayerState.playing) {
+            if (!_isVideoReady && mounted) {
+              setState(() {
+                _isVideoReady = true;
+              });
+            }
+            _boostVideoQuality(ytController);
           }
         }
 
@@ -612,6 +625,7 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
           if (widget.isActive && widget.video.isPlaying) {
             ytController.seekTo(seconds: 0.0, allowSeekAhead: true);
             ytController.playVideo();
+            _boostVideoQuality(ytController);
           }
         }
 
@@ -635,6 +649,24 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
     } catch (e) {
       debugPrint('YouTube controller init error: $e');
     }
+  }
+
+  void _boostVideoQuality(YoutubePlayerController controller) {
+    if (_isTesting) return;
+    try {
+      controller.webViewController.runJavaScript('''
+        try {
+          if (window.player) {
+            if (typeof window.player.setPlaybackQualityRange === 'function') {
+              window.player.setPlaybackQualityRange('hd1080', 'highres');
+            }
+            if (typeof window.player.setPlaybackQuality === 'function') {
+              window.player.setPlaybackQuality('hd1080');
+            }
+          }
+        } catch (_) {}
+      ''');
+    } catch (_) {}
   }
 
   void _startPlayback() {
@@ -699,6 +731,9 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
           _initVideoPlayer();
         } else if (widget.video.isPlaying) {
           _youtubeController?.playVideo();
+          if (_youtubeController != null) {
+            _boostVideoQuality(_youtubeController!);
+          }
           _startPlayback();
         }
       } else {
@@ -710,6 +745,9 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
           _initVideoPlayer();
         } else {
           _youtubeController?.playVideo();
+          if (_youtubeController != null) {
+            _boostVideoQuality(_youtubeController!);
+          }
           _startPlayback();
         }
       } else {
@@ -725,6 +763,9 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
 
     if (willPlay) {
       _youtubeController?.playVideo();
+      if (_youtubeController != null) {
+        _boostVideoQuality(_youtubeController!);
+      }
       _startPlayback();
     } else {
       _youtubeController?.pauseVideo();
@@ -806,6 +847,7 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
     _youtubeController?.close();
     _youtubeController = null;
     _isPlayerInitialized = false;
+    _isVideoReady = false;
     _hasPlaybackError = false;
   }
 
@@ -855,8 +897,8 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
                       child: FittedBox(
                         fit: BoxFit.cover,
                         child: SizedBox(
-                          width: 360,
-                          height: 640,
+                          width: 1080,
+                          height: 1920,
                           child: WebViewWidget(
                             controller: _youtubeController!.webViewController,
                           ),
@@ -868,27 +910,15 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
           ),
         ),
 
-        // Buffering / Loading Video Placeholder (Zero CircularProgressIndicator)
+        // Buffering / Loading Video Placeholder (Full Reel Skeletonizer - Zero CircularProgressIndicator)
         if (widget.isActive &&
-            !_isPlayerInitialized &&
+            (!_isPlayerInitialized || !_isVideoReady) &&
             !_isTesting &&
             !_hasPlaybackError)
           Positioned.fill(
             child: IgnorePointer(
               ignoring: true,
-              child: Center(
-                child: Skeletonizer(
-                  enabled: true,
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: Colors.white24,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ),
+              child: _buildVideoLoadingSkeleton(),
             ),
           ),
 
@@ -926,7 +956,11 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
                     AppButton(
                       height: 40,
                       text: 'Watch on YouTube',
-                      icon: const Icon(Icons.open_in_new_rounded, size: 16, color: Colors.white),
+                      icon: const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
                       variant: AppButtonVariant.filled,
                       backgroundColor: Colors.redAccent,
                       foregroundColor: Colors.white,
@@ -1230,6 +1264,108 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
               fontSize: 12,
               fontWeight: FontWeight.w700,
               shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVideoLoadingSkeleton() {
+    return Skeletonizer(
+      enabled: true,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Container(color: Colors.black.withValues(alpha: 0.35)),
+          Positioned(
+            right: 14,
+            bottom: 150,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 28,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 28,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 84,
+            bottom: 60,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.white30,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: 140,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: Colors.white30,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: 220,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: 140,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

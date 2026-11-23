@@ -197,7 +197,23 @@ class _CompleteProfileSheetContentState
         : _occupationController.text.trim();
 
     bool success = false;
-    if (isExistingUser) {
+    if (widget.requireAgeAndGender) {
+      final preservedName = name.isNotEmpty
+          ? name
+          : (currentUser?.name.trim().isNotEmpty == true
+              ? currentUser!.name
+              : 'Patient');
+      final preservedCity = city ?? currentUser?.city;
+      final preservedOccupation = occupation ?? currentUser?.occupation;
+      success = await auth.updateProfile(
+        name: preservedName,
+        age: age,
+        clearAge: age == null,
+        gender: _gender,
+        city: preservedCity,
+        occupation: preservedOccupation,
+      );
+    } else if (isExistingUser) {
       success = await auth.updateProfile(
         name: name,
         age: age,
@@ -270,6 +286,10 @@ class _CompleteProfileSheetContentState
   }
 
   Widget _buildFormFields(bool isBusy) {
+    if (widget.requireAgeAndGender) {
+      return _buildAgeAndGenderOnlyFields(isBusy);
+    }
+
     final requireAgeAndGender = widget.requireAgeAndGender;
     final requireGender = widget.requireGender || requireAgeAndGender;
 
@@ -383,6 +403,140 @@ class _CompleteProfileSheetContentState
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _submit(),
+        ),
+
+        if (_error != null) ...[
+          const SizedBox(height: 14),
+          AppErrorBanner(message: _error!),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAgeAndGenderOnlyFields(bool isBusy) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Clinical notice banner
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDFA),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF99F6E4)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                LucideIcons.stethoscope,
+                size: 18,
+                color: Color(0xFF0D9488),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Age and gender are required for accurate diagnosis and prescription by the doctor.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.teal.shade900,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Age (Required)
+        AppTextFormField(
+          controller: _ageController,
+          labelText: 'Age *',
+          hintText: 'e.g. 28',
+          prefixIcon: const Icon(LucideIcons.calendarDays, size: 20),
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          validator: (value) {
+            final age = value?.trim() ?? '';
+            if (age.isEmpty) {
+              return 'Please enter your age';
+            }
+            final parsedAge = int.tryParse(age);
+            if (parsedAge == null || parsedAge < 1 || parsedAge > 120) {
+              return 'Enter a valid age between 1 and 120';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 14),
+
+        // Quick Gender Selection Chips
+        const Text(
+          'Quick Selection',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.secondaryDark,
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _genderOptions.map((option) {
+            final isSelected = _gender == option;
+            return InkWell(
+              onTap: isBusy ? null : () => setState(() => _gender = option),
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.primary : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected ? AppColors.primary : AppColors.border,
+                    width: isSelected ? 1.5 : 1,
+                  ),
+                ),
+                child: Text(
+                  option,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? Colors.white : AppColors.primaryDark,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+
+        // Gender Dropdown (Required)
+        AppDropdownFormField<String>(
+          initialValue: _gender,
+          labelText: 'Gender *',
+          prefixIcon: const Icon(LucideIcons.usersRound, size: 20),
+          items: _genderOptions
+              .map(
+                (gender) =>
+                    DropdownMenuItem(value: gender, child: Text(gender)),
+              )
+              .toList(),
+          validator: (value) {
+            if (_gender == null || _gender!.trim().isEmpty) {
+              return 'Please select your gender';
+            }
+            return null;
+          },
+          isBusy: isBusy,
+          onChanged: (value) => setState(() => _gender = value),
         ),
 
         if (_error != null) ...[

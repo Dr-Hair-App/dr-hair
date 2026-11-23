@@ -197,6 +197,7 @@ class CareCubit extends Cubit<CareState> {
             : _waterValueForDay(todayResolvedEvents),
       ),
     );
+    _syncRoutineIncompleteFollowUps();
   }
 
   Future<void> _syncWithBackend(String token, {bool force = false}) {
@@ -348,6 +349,7 @@ class CareCubit extends Cubit<CareState> {
       if (serverReminders != null) {
         _notificationService?.saveReminders(serverReminders);
       }
+      _syncRoutineIncompleteFollowUps();
       await fetchPatientDietPlan(token);
       _lastSyncAt = DateTime.now();
     } catch (_) {}
@@ -1136,6 +1138,17 @@ class CareCubit extends Cubit<CareState> {
       _routineHistoryKey,
       jsonEncode(days.map((entry) => {'day': entry}).toList()),
     );
+    _syncRoutineIncompleteFollowUps(tasks);
+  }
+
+  void _syncRoutineIncompleteFollowUps([List<RoutineTask>? tasks]) {
+    final service = _notificationService;
+    if (service == null) return;
+    unawaited(
+      service
+          .syncRoutineIncompleteFollowUps(tasks ?? state.routineTasks)
+          .catchError((_) {}),
+    );
   }
 
   // --- REMINDER ACTIONS ---
@@ -1147,6 +1160,7 @@ class CareCubit extends Cubit<CareState> {
     if (status == NotificationPermissionStatus.granted) {
       await service.syncScheduledReminders(state.reminders);
     }
+    await service.syncRoutineIncompleteFollowUps(state.routineTasks);
   }
 
   Future<bool> saveReminder(
@@ -1180,6 +1194,9 @@ class CareCubit extends Cubit<CareState> {
     } else {
       await notificationService.cancelReminder(reminder.id);
     }
+    if (reminder.id == CareNotificationService.routineReminderId) {
+      await notificationService.syncRoutineIncompleteFollowUps(state.routineTasks);
+    }
     return true;
   }
 
@@ -1201,6 +1218,9 @@ class CareCubit extends Cubit<CareState> {
         await CareNotificationService.create();
     await notificationService.saveReminders(updated);
     await notificationService.cancelReminder(id);
+    if (id == CareNotificationService.routineReminderId) {
+      await notificationService.syncRoutineIncompleteFollowUps(state.routineTasks);
+    }
     return true;
   }
 

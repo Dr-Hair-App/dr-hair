@@ -175,6 +175,48 @@ void main() {
     expect(assessment.recommendedRegimen.targetProducts, isEmpty);
   });
 
+  test('queued, processing, and failed API payloads normalize to unavailable with zero score', () {
+    for (final status in ['queued', 'processing', 'failed', 'not_available']) {
+      final assessment = AiAssessmentModel.fromJson({
+        'ai_status': status,
+        'scalp_health_score': null,
+        'stage_classification': null,
+      });
+
+      expect(assessment.isAvailable, isFalse, reason: 'Status $status must not be available');
+      expect(assessment.scalpHealthScore, 0, reason: 'Status $status must have 0 score');
+      expect(assessment.stageClassification, isEmpty, reason: 'Status $status must not have fallback stage');
+      expect(assessment.aiStatus, status);
+    }
+  });
+
+  testWidgets('queued, processing, and failed AI states render corresponding titles', (tester) async {
+    for (final (status, expectedTitle) in [
+      ('queued', 'AI assessment queued'),
+      ('processing', 'AI assessment in progress'),
+      ('failed', 'AI assessment needs retry'),
+    ]) {
+      final model = AiAssessmentModel(
+        isAvailable: false,
+        aiStatus: status,
+        scalpHealthScore: 0,
+        stageClassification: '',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AiAssessmentCards(aiAssessment: model),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(expectedTitle), findsOneWidget);
+      expect(find.text('/100'), findsNothing);
+    }
+  });
+
   testWidgets('AiAssessmentCards supports Hindi language translation', (
     tester,
   ) async {
@@ -199,4 +241,41 @@ void main() {
     expect(find.text('दैनिक दिनचर्या'), findsOneWidget);
     expect(find.textContaining('केवल प्रश्नावली आधारित मार्गदर्शन'), findsOneWidget);
   });
+
+  testWidgets(
+    'AiAssessmentCards applies internal horizontal padding to tabs scroll view and supports showTabsOnly',
+    (tester) async {
+      int selectedTab = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AiAssessmentCards(
+              aiAssessment: sampleAi,
+              horizontalPadding: 24.0,
+              showTabsOnly: true,
+              selectedTab: selectedTab,
+              onTabChanged: (tab) => selectedTab = tab,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Only tabs are rendered
+      expect(find.text('Possible factors'), findsOneWidget);
+      expect(find.text('Diet Plan'), findsOneWidget);
+      expect(find.text('78'), findsNothing);
+
+      // Verify the horizontal SingleChildScrollView has internal padding of 24
+      final scrollFinder = find.byType(SingleChildScrollView);
+      expect(scrollFinder, findsOneWidget);
+      final SingleChildScrollView scrollView = tester.widget(scrollFinder);
+      expect(scrollView.scrollDirection, Axis.horizontal);
+      expect(scrollView.padding, const EdgeInsets.symmetric(horizontal: 24.0));
+
+      // Tap on Diet Plan tab
+      await tester.tap(find.text('Diet Plan'));
+      expect(selectedTab, 1);
+    },
+  );
 }

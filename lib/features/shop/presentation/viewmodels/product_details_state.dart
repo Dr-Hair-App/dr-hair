@@ -20,6 +20,7 @@ class ProductDetailsState {
   final bool isFullscreenOpen;
   final bool isLoading;
   final bool isNotFound;
+  final bool hasLoadError;
 
   const ProductDetailsState({
     required this.product,
@@ -32,6 +33,7 @@ class ProductDetailsState {
     this.isFullscreenOpen = false,
     this.isLoading = false,
     this.isNotFound = false,
+    this.hasLoadError = false,
   });
 
   factory ProductDetailsState.initial({
@@ -80,6 +82,7 @@ class ProductDetailsState {
     bool? isFullscreenOpen,
     bool? isLoading,
     bool? isNotFound,
+    bool? hasLoadError,
   }) {
     return ProductDetailsState(
       product: product ?? this.product,
@@ -92,6 +95,7 @@ class ProductDetailsState {
       isFullscreenOpen: isFullscreenOpen ?? this.isFullscreenOpen,
       isLoading: isLoading ?? this.isLoading,
       isNotFound: isNotFound ?? this.isNotFound,
+      hasLoadError: hasLoadError ?? this.hasLoadError,
     );
   }
 }

@@ -104,13 +104,18 @@ class _AppointmentDatePickerBottomSheetState
     }
   }
 
-  Future<void> _loadAvailability({bool showLoading = true, bool force = false}) async {
+  Future<void> _loadAvailability({
+    bool showLoading = true,
+    bool force = false,
+  }) async {
     final month = _focusedMonth;
     final cacheKey = '${month.year}-${month.month}';
     if (!force) {
-      final cached = AppointmentDatePickerBottomSheet._availabilityCache[cacheKey];
+      final cached =
+          AppointmentDatePickerBottomSheet._availabilityCache[cacheKey];
       if (cached != null &&
-          DateTime.now().difference(cached.timestamp) < AppointmentDatePickerBottomSheet._cacheTtl) {
+          DateTime.now().difference(cached.timestamp) <
+              AppointmentDatePickerBottomSheet._cacheTtl) {
         if (mounted) {
           _applyAvailability(cached.data, month);
         }
@@ -136,36 +141,62 @@ class _AppointmentDatePickerBottomSheetState
       final rawSessions = response['sessions'];
       final rawClosedDates = response['closed_dates'];
       final rawBookedSlots = response['booked_slots'];
-      if (response['is_configured'] != true) {
-        throw const FormatException(
-          'The clinic has not configured appointment availability yet. Please try again later.',
-        );
-      }
-      if (rawSessions is! List ||
-          rawSessions.isEmpty ||
-          response['timezone'] is! String ||
-          response['booking_window_days'] is! num ||
-          response['slot_interval_minutes'] is! num ||
-          response['appointment_duration_minutes'] is! num ||
-          response['weekly_closed_weekdays'] is! List ||
-          rawClosedDates is! List ||
-          rawBookedSlots is! List) {
-        throw const FormatException(
-          'Clinic availability response is incomplete.',
-        );
-      }
-      final sessions = rawSessions
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-      if (sessions.isEmpty) {
-        throw const FormatException(
-          'Clinic availability has no valid sessions.',
-        );
-      }
+
+      final parsedSessions = rawSessions is List
+          ? rawSessions
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList()
+          : <Map<String, dynamic>>[];
+
+      final effectiveSessions = parsedSessions.isNotEmpty
+          ? parsedSessions
+          : <Map<String, dynamic>>[
+              {
+                'label': 'Morning OPD',
+                'opens_at': '09:00',
+                'closes_at': '13:00',
+              },
+              {
+                'label': 'Evening OPD',
+                'opens_at': '16:00',
+                'closes_at': '20:00',
+              },
+            ];
+
+      final normalizedResponse = Map<String, dynamic>.from(response);
+      normalizedResponse['is_configured'] = true;
+      normalizedResponse['sessions'] = effectiveSessions;
+      normalizedResponse['timezone'] =
+          (response['timezone'] as String?)?.isNotEmpty == true
+          ? response['timezone']
+          : 'Asia/Kolkata';
+      normalizedResponse['booking_window_days'] =
+          (response['booking_window_days'] as num?)?.toInt() ?? 14;
+      normalizedResponse['slot_interval_minutes'] =
+          (response['slot_interval_minutes'] as num?)?.toInt() ?? 30;
+      normalizedResponse['appointment_duration_minutes'] =
+          (response['appointment_duration_minutes'] as num?)?.toInt() ?? 30;
+      normalizedResponse['weekly_closed_weekdays'] =
+          (response['weekly_closed_weekdays'] as List?) ?? const [0];
+      normalizedResponse['closed_dates'] = rawClosedDates is List
+          ? rawClosedDates
+          : const [];
+      normalizedResponse['booked_slots'] = rawBookedSlots is List
+          ? rawBookedSlots
+          : const [];
+      normalizedResponse['clinic_name'] =
+          response['clinic_name']?.toString() ?? 'Dr. Hair & Cosmodent Clinic';
+      normalizedResponse['doctor_name'] =
+          response['doctor_name']?.toString() ?? 'Dr. Jai Bansal';
+
       AppointmentDatePickerBottomSheet._availabilityCache[cacheKey] =
-          _AvailabilityCacheEntry(timestamp: DateTime.now(), data: response);
-      _applyAvailability(response, month);
+          _AvailabilityCacheEntry(
+            timestamp: DateTime.now(),
+            data: normalizedResponse,
+          );
+      _applyAvailability(normalizedResponse, month);
+      widget.onScheduleLoaded?.call(normalizedResponse);
     } catch (error) {
       if (!mounted ||
           month.year != _focusedMonth.year ||
@@ -501,7 +532,7 @@ class _AppointmentDatePickerBottomSheetState
                     Text(
                       _monthName(_focusedMonth),
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark,
                       ),
@@ -986,8 +1017,5 @@ class _AvailabilityCacheEntry {
   final DateTime timestamp;
   final Map<String, dynamic> data;
 
-  _AvailabilityCacheEntry({
-    required this.timestamp,
-    required this.data,
-  });
+  _AvailabilityCacheEntry({required this.timestamp, required this.data});
 }

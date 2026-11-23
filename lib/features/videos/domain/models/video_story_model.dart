@@ -281,7 +281,7 @@ class VideoStoryModel {
   String get effectiveThumbnail {
     if (thumbnail.isNotEmpty) return thumbnail;
     final ytid = youtubeVideoId;
-    if (ytid != null) return 'https://i.ytimg.com/vi/$ytid/hqdefault.jpg';
+    if (ytid != null) return 'https://i.ytimg.com/vi/$ytid/maxresdefault.jpg';
     return '';
   }
 

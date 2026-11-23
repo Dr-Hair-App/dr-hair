@@ -84,6 +84,16 @@ void main() {
 
       expect(dest.location, '/hair-test');
     });
+
+    test('resolves a new routine reminder push to the routine tracker', () {
+      final dest = AppDestination.fromNotificationData({
+        'type': 'reminder',
+        'destination_type': 'screen',
+        'screen': 'routine',
+      });
+
+      expect(dest.location, '/routine');
+    });
   });
 
   group('NotificationItemModel', () {

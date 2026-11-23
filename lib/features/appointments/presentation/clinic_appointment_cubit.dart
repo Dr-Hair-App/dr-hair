@@ -105,9 +105,7 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
     required String accessToken,
     required DateTime startsAt,
     required String reason,
-    required String razorpayOrderId,
-    required String razorpayPaymentId,
-    required String razorpaySignature,
+    required String cashfreeOrderId,
   }) async {
     if (patientId.isEmpty || patientId == 'GUEST') {
       return 'Sign in to confirm an appointment.';
@@ -117,9 +115,7 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
         token: accessToken,
         startsAt: startsAt,
         reason: reason.trim(),
-        razorpayOrderId: razorpayOrderId,
-        razorpayPaymentId: razorpayPaymentId,
-        razorpaySignature: razorpaySignature,
+        cashfreeOrderId: cashfreeOrderId,
       );
       final aptData = res['appointment'];
       if (aptData is Map<String, dynamic>) {

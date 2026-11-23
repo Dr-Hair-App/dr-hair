@@ -81,6 +81,8 @@ abstract interface class AuthRepository {
     required String idToken,
     String? email,
     String? name,
+    int? age,
+    String? gender,
   });
 
   /// Complete social signup with verified phone number and OTP

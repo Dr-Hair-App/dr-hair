@@ -376,6 +376,9 @@ class _AddPhotoCheckInBottomSheetState
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final screenHeight = MediaQuery.of(context).size.height;
+    final auth = context.read<AuthCubit?>()?.state;
+    final canSyncToAccount =
+        auth?.sessionToken?.isNotEmpty == true && auth?.isGuest != true;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -466,8 +469,8 @@ class _AddPhotoCheckInBottomSheetState
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: AppColors.primary100),
                       ),
-                      child: const Text(
-                        'For easier comparison, use the same angles, distance, and lighting each time. Photos stay on this device in the demo and are not reviewed by a clinician.',
+                      child: Text(
+                        'For easier comparison, use the same angles, distance, and lighting each time. Photos ${canSyncToAccount ? 'sync to your account and are shared with your clinic' : 'stay on this device until you sign in'}. A clinician review appears only after the clinic records one.',
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.4,

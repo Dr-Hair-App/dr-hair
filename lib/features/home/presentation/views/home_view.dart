@@ -284,8 +284,7 @@ class _HomeViewState extends State<HomeView>
       builder: (context, hairState) {
         final completed = hairState.isCompleted && !hairState.isRetesting;
         final doctorReviewComplete =
-            hairState.assessmentStatus == 'reviewed' ||
-            hairState.doctorCarePlan != null;
+            hairState.assessmentStatus == 'reviewed';
         final aiReviewComplete =
             hairState.aiAssessment?.isAvailable == true &&
             !hairState.aiAssessment!.requiresClinician &&

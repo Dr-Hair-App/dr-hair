@@ -8,11 +8,13 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_dropdown_form_field.dart';
 import '../../../../core/widgets/app_text_form_field.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
+import '../../data/services/care_notification_service.dart';
 import '../viewmodels/care_cubit.dart';
 import '../viewmodels/care_state.dart';
+import '../widgets/add_reminder_bottom_sheet.dart';
 import '../widgets/add_routine_task_bottom_sheet.dart';
 import '../widgets/care_widgets.dart';
 
@@ -27,6 +29,13 @@ class RoutineTrackerView extends StatelessWidget {
       builder: (context, state) {
         final progress = state.routineProgress;
         final isAllCompleted = progress >= 1.0 && state.routineTasks.isNotEmpty;
+        final routineReminderMatches = state.reminders.where(
+          (reminder) =>
+              reminder.id == CareNotificationService.routineReminderId,
+        );
+        final routineReminder = routineReminderMatches.isEmpty
+            ? null
+            : routineReminderMatches.first;
         final today = DateTime.now();
         final weekStart = today.subtract(Duration(days: today.weekday - 1));
 
@@ -220,24 +229,43 @@ class RoutineTrackerView extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    flex: 3,
+                    flex: 5,
                     child: TextButton.icon(
-                      onPressed: () => context.push(RouteNames.reminders),
-                      icon: const Icon(LucideIcons.bell, size: 16),
-                      label: const Text(
-                        'Set a reminder',
-                        style: TextStyle(fontSize: 12),
+                      onPressed: () async {
+                        final careCubit = context.read<CareCubit>();
+                        if (careCubit.state.notificationPermissionStatus !=
+                            NotificationPermissionStatus.granted) {
+                          await careCubit.requestNotificationPermission();
+                        }
+                        if (!context.mounted) return;
+                        await AddReminderBottomSheet.show(
+                          context,
+                          reminderToEdit: routineReminder,
+                          initialReminderId:
+                              CareNotificationService.routineReminderId,
+                          initialTitle: 'Daily routine reminder',
+                          initialTreatmentType: 'Custom Care',
+                          initialTime: const TimeOfDay(hour: 8, minute: 0),
+                          initialRepeatDays: const [1, 2, 3, 4, 5, 6, 7],
+                        );
+                      },
+                      icon: const Icon(LucideIcons.bell, size: 15),
+                      label: Text(
+                        routineReminder?.isEnabled == true
+                            ? 'Daily · ${routineReminder!.time.format(context)}'
+                            : 'Set daily reminder',
+                        style: const TextStyle(fontSize: 11),
                       ),
                     ),
                   ),
                   Expanded(
-                    flex: 4,
+                    flex: 6,
                     child: TextButton.icon(
                       onPressed: () => context.push(RouteNames.progress),
-                      icon: const Icon(LucideIcons.camera, size: 16),
+                      icon: const Icon(LucideIcons.camera, size: 15),
                       label: const Text(
                         'View progress journal',
-                        style: TextStyle(fontSize: 12),
+                        style: TextStyle(fontSize: 11),
                       ),
                     ),
                   ),
@@ -348,7 +376,7 @@ class RoutineTrackerView extends StatelessWidget {
 
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.only(bottom: 12),
+                    margin: const EdgeInsets.only(top: 12),
                     decoration: BoxDecoration(
                       color: isDone ? const Color(0xFFFAFAFA) : Colors.white,
                       borderRadius: BorderRadius.circular(18),
@@ -375,7 +403,7 @@ class RoutineTrackerView extends StatelessWidget {
                         context.read<CareCubit>().toggleRoutineTask(task.id);
                       },
                       child: Padding(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(10).copyWith(right: 0),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -425,7 +453,7 @@ class RoutineTrackerView extends StatelessWidget {
                                         child: Text(
                                           task.category,
                                           style: TextStyle(
-                                            fontSize: 10.5,
+                                            fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             color: tagColor,
                                           ),
@@ -435,13 +463,13 @@ class RoutineTrackerView extends StatelessWidget {
                                       Text(
                                         '· ${task.timeOfDay}',
                                         style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 10,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 4),
                                   Text(
                                     task.title,
                                     style: TextStyle(
@@ -459,7 +487,7 @@ class RoutineTrackerView extends StatelessWidget {
                                   Text(
                                     task.subtitle,
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 10,
                                       color: AppColors.secondaryDark,
                                       height: 1.35,
                                     ),
@@ -558,94 +586,13 @@ Future<void> _showSkipReasonDialog(BuildContext context, String taskId) async {
 }
 
 Future<void> _showSymptomCheckIn(BuildContext context) async {
-  const options = <String, String>{
-    'itching': 'Itching',
-    'pain': 'Pain',
-    'burning': 'Burning',
-    'redness': 'Redness',
-    'sores': 'Sores or open areas',
-    'increased_shedding': 'Increased shedding',
-    'other': 'Other',
-  };
-  final selected = <String>{};
-  var note = '';
-  var severity = 'mild';
   final result =
-      await showDialog<({List<String> symptoms, String severity, String note})>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('Symptom check-in'),
-            content: SizedBox(
-              width: 420,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Select what you are experiencing.'),
-                    ),
-                    const SizedBox(height: 8),
-                    ...options.entries.map(
-                      (item) => CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(item.value),
-                        value: selected.contains(item.key),
-                        onChanged: (checked) => setDialogState(() {
-                          if (checked == true) {
-                            selected.add(item.key);
-                          } else {
-                            selected.remove(item.key);
-                          }
-                        }),
-                      ),
-                    ),
-                    AppDropdownFormField<String>(
-                      initialValue: severity,
-                      labelText: 'Severity',
-                      items: const [
-                        DropdownMenuItem(value: 'mild', child: Text('Mild')),
-                        DropdownMenuItem(
-                          value: 'moderate',
-                          child: Text('Moderate'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'severe',
-                          child: Text('Severe'),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setDialogState(() => severity = value ?? 'mild'),
-                    ),
-                    const SizedBox(height: 10),
-                    AppTextFormField(
-                      labelText: 'Anything else? (optional)',
-                      maxLines: 3,
-                      onChanged: (value) => note = value,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: selected.isEmpty
-                    ? null
-                    : () => Navigator.pop(dialogContext, (
-                        symptoms: selected.toList(),
-                        severity: severity,
-                        note: note.trim(),
-                      )),
-                child: const Text('Save check-in'),
-              ),
-            ],
-          ),
-        ),
+      await showAppleBottomSheet<
+        ({List<String> symptoms, String severity, String note})
+      >(
+        context,
+        isScrollControlled: true,
+        builder: (sheetContext) => const _SymptomCheckInBottomSheet(),
       );
   if (result == null || !context.mounted) return;
   final needsClinic = await context.read<CareCubit>().logSymptoms(
@@ -671,8 +618,7 @@ Future<void> _showSymptomCheckIn(BuildContext context) async {
             onPressed: () {
               Navigator.pop(dialogContext);
               WhatsAppLauncher.launch(
-                message:
-                    'Hello, I am reporting symptoms from my Dr. Hair daily routine check-in and would like clinical guidance.',
+                message: 'Hello, I am reporting symptoms from my Dr. Hair daily routine check-in and would like clinical guidance.',
               );
             },
             child: const Text('Contact clinic'),
@@ -686,6 +632,479 @@ Future<void> _showSymptomCheckIn(BuildContext context) async {
       context.read<CareCubit>().state.isCareEventSyncPending
           ? 'Saved on this device. It will sync when you are online.'
           : 'Symptom check-in saved.',
+    );
+  }
+}
+
+class _SymptomCheckInBottomSheet extends StatefulWidget {
+  const _SymptomCheckInBottomSheet();
+
+  @override
+  State<_SymptomCheckInBottomSheet> createState() =>
+      _SymptomCheckInBottomSheetState();
+}
+
+class _SymptomCheckInBottomSheetState
+    extends State<_SymptomCheckInBottomSheet> {
+  static const Map<String, ({String label, IconData icon})> _symptomMetadata = {
+    'itching': (label: 'Itching', icon: LucideIcons.hand),
+    'pain': (label: 'Pain', icon: LucideIcons.alertCircle),
+    'burning': (label: 'Burning', icon: LucideIcons.flame),
+    'redness': (label: 'Redness', icon: LucideIcons.shieldAlert),
+    'sores': (label: 'Sores or open areas', icon: LucideIcons.bandage),
+    'increased_shedding': (
+      label: 'Increased shedding',
+      icon: LucideIcons.sparkles,
+    ),
+    'other': (label: 'Other', icon: LucideIcons.helpCircle),
+  };
+
+  final Set<String> _selected = {};
+  String _severity = 'mild';
+  String _note = '';
+
+  static const List<({String key, String label, Color color})> _severities = [
+    (key: 'mild', label: 'Mild', color: Color(0xFF10B981)),
+    (key: 'moderate', label: 'Moderate', color: Color(0xFFF59E0B)),
+    (key: 'severe', label: 'Severe', color: Color(0xFFEF4444)),
+  ];
+
+  Widget _buildSlideableSeverityControl() {
+    final selectedIndex = _severities.indexWhere((s) => s.key == _severity);
+    final activeIndex = selectedIndex >= 0 ? selectedIndex : 0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const padding = 4.0;
+        final totalWidth = constraints.maxWidth;
+        final innerWidth = totalWidth - (padding * 2);
+        final segmentWidth = innerWidth / _severities.length;
+
+        return GestureDetector(
+          onHorizontalDragUpdate: (details) {
+            final localX = (details.localPosition.dx - padding).clamp(
+              0.0,
+              innerWidth - 1,
+            );
+            final newIndex = (localX / segmentWidth).floor().clamp(
+              0,
+              _severities.length - 1,
+            );
+            final targetKey = _severities[newIndex].key;
+            if (targetKey != _severity) {
+              HapticFeedback.selectionClick();
+              setState(() => _severity = targetKey);
+            }
+          },
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.all(padding),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Stack(
+              children: [
+                // Sliding indicator thumb
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.fastOutSlowIn,
+                  left: activeIndex * segmentWidth,
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 5,
+                          offset: const Offset(0, 2),
+                        ),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 1,
+                          offset: const Offset(0, 0),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Labels layer
+                Row(
+                  children: _severities.map((item) {
+                    final isSelected = _severity == item.key;
+                    return Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _severity = item.key);
+                        },
+                        behavior: HitTestBehavior.opaque,
+                        child: Center(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? item.color
+                                      : const Color(0xFF94A3B8),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                item.label,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppColors.primaryDark
+                                      : const Color(0xFF64748B),
+                                  letterSpacing: -0.1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.90,
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // iOS Apple-style subtle drag handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 12, bottom: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+
+              // Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: const Color(0xFFFEE2E2)),
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          LucideIcons.activity,
+                          color: Color(0xFFEF4444),
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Symptom check-in',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDark,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Track scalp changes for clinical guidance',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(context),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF1F5F9),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          LucideIcons.x,
+                          size: 16,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+              // Scrollable Options List
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Section 1: Symptom Chips
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'What are you experiencing?',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryDark,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          AnimatedOpacity(
+                            opacity: _selected.isNotEmpty ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 180),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary5,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '${_selected.length} selected',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+
+                      // Symptom Selection Cards
+                      ..._symptomMetadata.entries.map((item) {
+                        final isSelected = _selected.contains(item.key);
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Material(
+                            color: isSelected
+                                ? AppColors.primary5
+                                : const Color(0xFFF8FAFC),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: const Color(0xFFE2E8F0),
+                                width: isSelected ? 1.5 : 1,
+                              ),
+                            ),
+                            child: CheckboxListTile(
+                              dense: true,
+                              visualDensity: const VisualDensity(
+                                horizontal: -2,
+                                vertical: -2,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              secondary: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary.withValues(
+                                          alpha: 0.12,
+                                        )
+                                      : const Color(0xFFE2E8F0)
+                                            .withValues(alpha: 0.5),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  item.value.icon,
+                                  size: 16,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : const Color(0xFF64748B),
+                                ),
+                              ),
+                              activeColor: AppColors.primary,
+                              checkboxShape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              title: Text(
+                                item.value.label,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppColors.primaryDark
+                                      : const Color(0xFF1E293B),
+                                  letterSpacing: -0.1,
+                                ),
+                              ),
+                              value: isSelected,
+                              onChanged: (checked) {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  if (checked == true) {
+                                    _selected.add(item.key);
+                                  } else {
+                                    _selected.remove(item.key);
+                                  }
+                                });
+                              },
+                            ),
+                          ),
+                        );
+                      }),
+
+                      const SizedBox(height: 14),
+
+                      // Section 2: Severity Segmented Control
+                      const Text(
+                        'Severity Level',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryDark,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildSlideableSeverityControl(),
+
+                      const SizedBox(height: 14),
+
+                      // Section 3: Notes
+                      AppTextFormField(
+                        labelText: 'Anything else? (optional)',
+                        hintText: 'Describe details, when it started, or products applied...',
+                        maxLines: 2,
+                        onChanged: (value) => _note = value,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Sticky Bottom Actions using AppButton
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 20, 10),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: AppButton(
+                        text: 'Cancel',
+                        variant: AppButtonVariant.outlined,
+                        height: 48,
+                        borderRadius: BorderRadius.circular(16),
+                        borderColor: const Color(0xFFE2E8F0),
+                        foregroundColor: const Color(0xFF64748B),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: AppButton(
+                        text: 'Save check-in',
+                        variant: AppButtonVariant.filled,
+                        height: 48,
+                        borderRadius: BorderRadius.circular(16),
+                        icon: const Icon(
+                          LucideIcons.check,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        isDisabled: _selected.isEmpty,
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : () {
+                                HapticFeedback.mediumImpact();
+                                Navigator.pop(context, (
+                                  symptoms: _selected.toList(),
+                                  severity: _severity,
+                                  note: _note.trim(),
+                                ));
+                              },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -86,7 +86,10 @@ class _FakeProductRepo implements ProductRepository {
   }
 
   @override
-  Future<ProductItem?> getProductById(String id) async {
+  Future<ProductItem?> getProductById(
+    String id, {
+    bool forceRefresh = false,
+  }) async {
     return items.firstWhere((p) => p.id == id, orElse: () => items.first);
   }
 

@@ -106,14 +106,21 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
   }
 
   static const String _cachedClinicScheduleKey = 'cached_clinic_schedule_v1';
-  static const String _cachedClinicScheduleUpdatedAtKey = 'cached_clinic_schedule_updated_at_v1';
+  static const String _cachedClinicScheduleUpdatedAtKey =
+      'cached_clinic_schedule_updated_at_v1';
   static const Duration _scheduleCacheFreshness = Duration(minutes: 5);
 
   Future<void> _loadClinicSchedule({bool force = false}) async {
     final cached = AppLocalCache.instance.getJson(_cachedClinicScheduleKey);
-    final lastUpdated = AppLocalCache.instance.getInt(_cachedClinicScheduleUpdatedAtKey);
-    final isFresh = lastUpdated != null &&
-        DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(lastUpdated)) < _scheduleCacheFreshness;
+    final lastUpdated = AppLocalCache.instance.getInt(
+      _cachedClinicScheduleUpdatedAtKey,
+    );
+    final isFresh =
+        lastUpdated != null &&
+        DateTime.now().difference(
+              DateTime.fromMillisecondsSinceEpoch(lastUpdated),
+            ) <
+            _scheduleCacheFreshness;
 
     if (cached is Map && cached['is_configured'] == true) {
       if (mounted) {
@@ -206,25 +213,13 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
     final defaultReason =
         configuredServices is List && configuredServices.isNotEmpty
         ? configuredServices.first.toString()
-        : '';
+        : 'General hair & scalp consultation';
     final finalReason = userReason.isEmpty ? defaultReason : userReason;
-    if (finalReason.isEmpty) {
-      _message(
-        'Clinic service details are unavailable. Refresh appointment availability and try again.',
-      );
-      return;
-    }
 
     final billing =
         context.read<AppConfigCubit?>()?.state.appointmentBilling ??
         const AppointmentBillingConfig();
     final feeAmount = billing.consultationFee ?? 500;
-    if (!billing.configured && billing.consultationFee == null) {
-      _message(
-        'Appointment pricing is not available yet. Please try again after the clinic updates its settings.',
-      );
-      return;
-    }
     final existingRequests = context.read<ClinicAppointmentCubit>().forPatient(
       activePatientId,
       userId: user?.id,
@@ -233,7 +228,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
     final isFirstAppointment = !hasPriorVisit;
 
     final isFirstFree = billing.firstAppointmentFree && isFirstAppointment;
-    final fee = isFirstFree ? 0 : feeAmount;
+    final int fee = isFirstFree ? 0 : feeAmount;
     final paymentRequired = billing.paymentRequired && !isFirstFree;
 
     AppointmentPaymentResult? payment;
@@ -264,8 +259,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
 
     if (payment != null &&
         payment.paymentStatus == 'Paid' &&
-        payment.signature != null &&
-        payment.signature!.isNotEmpty) {
+        payment.paymentMethod == 'Cashfree') {
       error = await context
           .read<ClinicAppointmentCubit>()
           .verifyAndBookPaidAppointment(
@@ -273,9 +267,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
             accessToken: activeToken,
             startsAt: _startsAt!,
             reason: finalReason,
-            razorpayOrderId: payment.orderId ?? '',
-            razorpayPaymentId: payment.transactionId,
-            razorpaySignature: payment.signature ?? '',
+            cashfreeOrderId: payment.orderId ?? payment.transactionId,
           );
     } else {
       error = await context.read<ClinicAppointmentCubit>().saveRequest(
@@ -511,7 +503,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
     final isFirstAppointment = !hasPriorVisit;
 
     final isFirstFree = billing.firstAppointmentFree && isFirstAppointment;
-    final fee = isFirstFree ? 0 : billing.consultationFee;
+    final int fee = isFirstFree ? 0 : (billing.consultationFee ?? 500);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final motionDuration = reduceMotion
         ? Duration.zero
@@ -545,16 +537,17 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               // Doctor & Clinic Header Card
+              // Doctor & Clinic Header Card
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x081A365D),
-                      blurRadius: 10,
+                      color: Color(0x060F172A),
+                      blurRadius: 16,
                       offset: Offset(0, 4),
                     ),
                   ],
@@ -565,17 +558,21 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                     Row(
                       children: [
                         Container(
-                          width: 48,
-                          height: 48,
+                          width: 52,
+                          height: 52,
                           decoration: BoxDecoration(
-                            color: AppColors.primary5,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.primary100),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFFE6FFFA), Color(0xFFCCFBF1)],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFF99F6E4)),
                           ),
                           child: const Icon(
                             LucideIcons.stethoscope,
                             color: AppColors.primary,
-                            size: 25,
+                            size: 26,
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -585,23 +582,34 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    _doctorName.isEmpty
-                                        ? _clinicName
-                                        : _doctorName,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primaryDark,
+                                  Flexible(
+                                    child: Text(
+                                      _doctorName.isEmpty
+                                          ? 'Dr. Jai Bansal'
+                                          : _doctorName,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primaryDark,
+                                        letterSpacing: -0.2,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    LucideIcons.badgeCheck,
+                                    size: 16,
+                                    color: Color(0xFF0F766E),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 3),
-                              Text(
-                                'In-clinic hair and scalp consultation',
+                              const Text(
+                                'Trichologist & Hair Restoration Specialist',
                                 style: TextStyle(
                                   fontSize: 11,
+                                  fontWeight: FontWeight.w500,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
@@ -610,29 +618,39 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                         ),
                       ],
                     ),
-                    const Divider(
-                      height: 24,
-                      thickness: 1,
-                      color: AppColors.border,
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 14),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: Color(0xFFF1F5F9),
+                      ),
                     ),
                     // Clinic Venue Details
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          LucideIcons.mapPin,
-                          color: AppColors.primary,
-                          size: 16,
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDFA),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            LucideIcons.mapPin,
+                            color: AppColors.primary,
+                            size: 15,
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 _clinicName,
-                                style: TextStyle(
-                                  fontSize: 12,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                 ),
@@ -640,15 +658,15 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                               const SizedBox(height: 2),
                               Text(
                                 _clinicAddress.isEmpty
-                                    ? 'Clinic address is not available'
+                                    ? 'Dr. Hair & Cosmodent Clinic, Jaipur'
                                     : _clinicAddress,
-                                style: TextStyle(
-                                  fontSize: 10,
+                                style: const TextStyle(
+                                  fontSize: 11,
                                   height: 1.35,
                                   color: AppColors.secondaryDark,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               InkWell(
                                 onTap: () async {
                                   final uri = Uri.parse(
@@ -661,25 +679,34 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                     );
                                   }
                                 },
-                                borderRadius: BorderRadius.circular(6),
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 2),
-                                  child: Row(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF0FDFA),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: const Color(0xFFCCFBF1),
+                                    ),
+                                  ),
+                                  child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
                                         LucideIcons.navigation,
-                                        size: 13,
+                                        size: 12,
                                         color: AppColors.primary,
                                       ),
-                                      SizedBox(width: 4),
+                                      SizedBox(width: 5),
                                       Text(
-                                        'Get Directions on Google Maps',
+                                        'Directions on Google Maps',
                                         style: TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.primary,
-                                          decoration: TextDecoration.underline,
                                         ),
                                       ),
                                     ],
@@ -691,31 +718,32 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
+                        horizontal: 12,
+                        vertical: 9,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primary5,
-                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         children: [
-                          Icon(
+                          const Icon(
                             LucideIcons.clock,
                             color: AppColors.primary,
                             size: 14,
                           ),
-                          SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               _clinicHours,
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: const TextStyle(
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
+                                color: AppColors.primaryDark,
                               ),
                             ),
                           ),
@@ -726,7 +754,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                 ),
               ),
 
-              // Dynamic Billing & Payment Policy Banner (Configured from Admin Panel)
+              // Dynamic Billing & Payment Policy Banner
               Container(
                 margin: const EdgeInsets.only(top: 14),
                 padding: const EdgeInsets.symmetric(
@@ -739,7 +767,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                       : (!billing.paymentRequired
                             ? const Color(0xFFF0FDFA)
                             : const Color(0xFFEFF6FF)),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isFirstFree
                         ? const Color(0xFF86EFAC)
@@ -763,7 +791,8 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                       child: Icon(
                         isFirstFree
                             ? LucideIcons.sparkles
-                            : (billing.payAtClinicEnabled && billing.onlinePayEnabled
+                            : (billing.payAtClinicEnabled &&
+                                      billing.onlinePayEnabled
                                   ? LucideIcons.wallet
                                   : (!billing.onlinePayEnabled
                                         ? LucideIcons.banknote
@@ -771,7 +800,8 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                         size: 18,
                         color: isFirstFree
                             ? const Color(0xFF16A34A)
-                            : (billing.payAtClinicEnabled && billing.onlinePayEnabled
+                            : (billing.payAtClinicEnabled &&
+                                      billing.onlinePayEnabled
                                   ? const Color(0xFF0F766E)
                                   : (!billing.onlinePayEnabled
                                         ? const Color(0xFF0D9488)
@@ -786,11 +816,10 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                           Row(
                             children: [
                               Text(
-                                !billing.configured
-                                    ? 'Appointment booking unavailable'
-                                    : isFirstFree
+                                isFirstFree
                                     ? '1st Clinic Visit 100% FREE'
-                                    : (billing.payAtClinicEnabled && billing.onlinePayEnabled
+                                    : (billing.payAtClinicEnabled &&
+                                              billing.onlinePayEnabled
                                           ? 'Pay at Clinic or Online Pay'
                                           : (!billing.onlinePayEnabled
                                                 ? 'Pay at Clinic Desk (Offline)'
@@ -800,33 +829,33 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                   fontWeight: FontWeight.w800,
                                   color: isFirstFree
                                       ? const Color(0xFF15803D)
-                                      : (billing.payAtClinicEnabled && billing.onlinePayEnabled
+                                      : (billing.payAtClinicEnabled &&
+                                                billing.onlinePayEnabled
                                             ? const Color(0xFF0F766E)
                                             : (!billing.onlinePayEnabled
                                                   ? const Color(0xFF0F766E)
                                                   : const Color(0xFF1D4ED8))),
                                 ),
                               ),
-                              const SizedBox(width: 6),
                             ],
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            !billing.configured
-                                ? 'Set appointment pricing in clinic settings before booking is available.'
-                                : isFirstFree
-                                ? 'Your first clinic consultation is complimentary.'
-                                : (billing.payAtClinicEnabled && billing.onlinePayEnabled
-                                      ? 'Consultation fee of ${fee == null ? "—" : "₹$fee"} payable online via Razorpay or choose pay at clinic desk.'
+                            isFirstFree
+                                ? 'Your first in-clinic consultation with Dr. Jai Bansal is complimentary.'
+                                : (billing.payAtClinicEnabled &&
+                                          billing.onlinePayEnabled
+                                      ? 'Consultation fee of ₹$fee payable online or at the clinic desk.'
                                       : (!billing.onlinePayEnabled
-                                            ? 'Online payment is OFF. Reserve your slot now; pay consultation fee ${fee != null && fee > 0 ? "₹$fee " : ""}at clinic reception.'
-                                            : 'Consultation fee of ${fee == null ? "—" : "₹$fee"} payable via Razorpay for instant token.')),
+                                            ? 'Reserve your slot now; pay consultation fee ₹$fee at clinic reception.'
+                                            : 'Consultation fee of ₹$fee payable online for instant confirmation.')),
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 11,
                               height: 1.35,
                               color: isFirstFree
                                   ? const Color(0xFF166534)
-                                  : (billing.payAtClinicEnabled && billing.onlinePayEnabled
+                                  : (billing.payAtClinicEnabled &&
+                                            billing.onlinePayEnabled
                                         ? const Color(0xFF134E4A)
                                         : (!billing.onlinePayEnabled
                                               ? const Color(0xFF134E4A)
@@ -840,7 +869,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                 ),
               ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
 
               // Booking Form Section
               Text(
@@ -851,14 +880,15 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primaryDark,
+                  letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
               // 1. Date & Slot Picker Custom Reusable Bottom Sheet trigger
               InkWell(
                 onTap: _pickDateAndSlot,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(16),
                 child: AnimatedContainer(
                   duration: motionDuration,
                   curve: Curves.easeOutCubic,
@@ -867,36 +897,60 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                     horizontal: 16,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
+                    color: _startsAt != null
+                        ? const Color(0xFFF0FDFA)
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: _startsAt != null
                           ? AppColors.primary
-                          : AppColors.border,
-                      width: _startsAt != null ? 1.5 : 1,
+                          : const Color(0xFFCBD5E1),
+                      width: _startsAt != null ? 1.6 : 1,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _startsAt != null
+                            ? const Color(0x140F766E)
+                            : const Color(0x060F172A),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        LucideIcons.calendarDays,
-                        color: AppColors.primary,
-                        size: 20,
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: _startsAt != null
+                              ? AppColors.primary
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          LucideIcons.calendarDays,
+                          color: _startsAt != null
+                              ? Colors.white
+                              : AppColors.primary,
+                          size: 20,
+                        ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Appointment Date & Sitting Slot',
-                              style: TextStyle(
-                                fontSize: 10,
+                            Text(
+                              _startsAt == null
+                                  ? 'Appointment Date & Sitting Slot'
+                                  : 'Selected Appointment Slot',
+                              style: const TextStyle(
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 3),
                             AnimatedSwitcher(
                               duration: motionDuration,
                               switchInCurve: Curves.easeOutCubic,
@@ -907,7 +961,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                     : _dateLabel(_startsAt!),
                                 key: ValueKey(_startsAt?.toIso8601String()),
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: _startsAt == null
                                       ? AppColors.textMuted
@@ -918,30 +972,153 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                           ],
                         ),
                       ),
-                      const Icon(
-                        LucideIcons.chevronRight,
-                        size: 16,
-                        color: AppColors.textMuted,
-                      ),
+                      if (_startsAt != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.check,
+                                size: 12,
+                                color: Color(0xFF16A34A),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Picked',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        const Icon(
+                          LucideIcons.chevronRight,
+                          size: 18,
+                          color: AppColors.textMuted,
+                        ),
                     ],
                   ),
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
 
-              // 2. Optional Description / Reason Input Field (Replaced Dropdown)
+              // 2. Select Consultation Service / Reason
+              const Text(
+                'Consultation Purpose',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Quick selectable service chips
+              if (_clinicConfig['appointment_services'] is List &&
+                  (_clinicConfig['appointment_services'] as List).isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: (_clinicConfig['appointment_services'] as List)
+                      .map((s) => s.toString())
+                      .map((serviceName) {
+                        final isSelected =
+                            _reasonController.text.trim() == serviceName.trim();
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              if (isSelected) {
+                                _reasonController.clear();
+                              } else {
+                                _reasonController.text = serviceName;
+                              }
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: AnimatedContainer(
+                            duration: motionDuration,
+                            curve: Curves.easeOutCubic,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : const Color(0xFFCBD5E1),
+                                width: isSelected ? 1.5 : 1,
+                              ),
+                              boxShadow: [
+                                if (isSelected)
+                                  const BoxShadow(
+                                    color: Color(0x180F766E),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isSelected) ...[
+                                  const Icon(
+                                    LucideIcons.check,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 5),
+                                ],
+                                Text(
+                                  serviceName,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.primaryDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      })
+                      .toList(),
+                ),
+
+              const SizedBox(height: 10),
+
+              // Optional Description / Reason Input Field
               AppTextFormField(
                 controller: _reasonController,
                 maxLines: 2,
-                labelText: 'Reason for visit / description (Optional)',
-                hintText: 'e.g. Hair fall at crown, scalp itchiness, post-treatment check...',
+                labelText: 'Additional notes / symptoms (Optional)',
+                hintText:
+                    'e.g. Hair fall at crown, scalp itchiness, post-treatment follow-up...',
                 prefixIcon: const Icon(LucideIcons.fileText, size: 18),
               ),
 
-              const SizedBox(height: 18),
-
-              const SizedBox(height: 12),
+              const SizedBox(height: 24),
 
               // Patient's Existing Requests Section
               const Text(
@@ -1137,16 +1314,22 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                           ? const Color(0xFFFFF1F2)
                                           : request.paymentStatus == 'Paid'
                                           ? const Color(0xFFECFDF5)
-                                          : (request.paymentStatus == 'Waived' || request.consultationFee == 0
+                                          : (request.paymentStatus ==
+                                                        'Waived' ||
+                                                    request.consultationFee == 0
                                                 ? const Color(0xFFF0FDF4)
                                                 : const Color(0xFFFFFBEB)),
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                        color: request.paymentStatus == 'Refunded'
+                                        color:
+                                            request.paymentStatus == 'Refunded'
                                             ? const Color(0xFFFECDD3)
                                             : request.paymentStatus == 'Paid'
                                             ? const Color(0xFFA7F3D0)
-                                            : (request.paymentStatus == 'Waived' || request.consultationFee == 0
+                                            : (request.paymentStatus ==
+                                                          'Waived' ||
+                                                      request.consultationFee ==
+                                                          0
                                                   ? const Color(0xFFBBF7D0)
                                                   : const Color(0xFFFDE68A)),
                                       ),
@@ -1159,15 +1342,24 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                               ? LucideIcons.rotateCcw
                                               : request.paymentStatus == 'Paid'
                                               ? LucideIcons.checkCheck
-                                              : (request.paymentStatus == 'Waived' || request.consultationFee == 0
+                                              : (request.paymentStatus ==
+                                                            'Waived' ||
+                                                        request.consultationFee ==
+                                                            0
                                                     ? LucideIcons.sparkles
-                                                    : LucideIcons.circleDollarSign),
+                                                    : LucideIcons
+                                                          .circleDollarSign),
                                           size: 12,
-                                          color: request.paymentStatus == 'Refunded'
+                                          color:
+                                              request.paymentStatus ==
+                                                  'Refunded'
                                               ? const Color(0xFFE11D48)
                                               : request.paymentStatus == 'Paid'
                                               ? const Color(0xFF059669)
-                                              : (request.paymentStatus == 'Waived' || request.consultationFee == 0
+                                              : (request.paymentStatus ==
+                                                            'Waived' ||
+                                                        request.consultationFee ==
+                                                            0
                                                     ? const Color(0xFF16A34A)
                                                     : const Color(0xFFD97706)),
                                         ),
@@ -1177,20 +1369,30 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                               ? 'Payment Refunded'
                                               : request.paymentStatus == 'Paid'
                                               ? '${request.consultationFee != null ? "₹${request.consultationFee} " : ""}Paid (${request.paymentMethod})'
-                                              : (request.paymentStatus == 'Waived' || request.consultationFee == 0
+                                              : (request.paymentStatus ==
+                                                            'Waived' ||
+                                                        request.consultationFee ==
+                                                            0
                                                     ? 'Free 1st Visit · ₹0'
-                                                    : 'Payment Pending · ${request.consultationFee != null ? "₹${request.consultationFee}" : "₹500"} (Pay at clinic)'),
+                                                    : 'Payment Pending · ${request.consultationFee != null ? "₹${request.consultationFee}" : (billing.consultationFee != null ? "₹${billing.consultationFee}" : "Fee pending")} (Pay at clinic)'),
                                           style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w700,
                                             color:
-                                                request.paymentStatus == 'Refunded'
+                                                request.paymentStatus ==
+                                                    'Refunded'
                                                 ? const Color(0xFFBE123C)
-                                                : request.paymentStatus == 'Paid'
+                                                : request.paymentStatus ==
+                                                      'Paid'
                                                 ? const Color(0xFF047857)
-                                                : (request.paymentStatus == 'Waived' || request.consultationFee == 0
+                                                : (request.paymentStatus ==
+                                                              'Waived' ||
+                                                          request.consultationFee ==
+                                                              0
                                                       ? const Color(0xFF15803D)
-                                                      : const Color(0xFFB45309)),
+                                                      : const Color(
+                                                          0xFFB45309,
+                                                        )),
                                           ),
                                         ),
                                       ],
@@ -1365,14 +1567,15 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
           decoration: const BoxDecoration(
             color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.border)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
             boxShadow: [
               BoxShadow(
-                color: Color(0x0A0F172A),
-                blurRadius: 12,
+                color: Color(0x0E0F172A),
+                blurRadius: 16,
                 offset: Offset(0, -4),
               ),
             ],
@@ -1382,22 +1585,33 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    isFirstFree
-                        ? LucideIcons.sparkles
-                        : (billing.payAtClinicEnabled && billing.onlinePayEnabled
-                              ? LucideIcons.wallet
-                              : (!billing.onlinePayEnabled
-                                    ? LucideIcons.banknote
-                                    : LucideIcons.receipt)),
-                    size: 16,
-                    color: isFirstFree
-                        ? const Color(0xFF16A34A)
-                        : (billing.payAtClinicEnabled && billing.onlinePayEnabled
-                              ? const Color(0xFF0F766E)
-                              : (!billing.onlinePayEnabled
-                                    ? const Color(0xFF0D9488)
-                                    : AppColors.primary)),
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: isFirstFree
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFF0FDFA),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isFirstFree
+                          ? LucideIcons.sparkles
+                          : (billing.payAtClinicEnabled &&
+                                    billing.onlinePayEnabled
+                                ? LucideIcons.wallet
+                                : (!billing.onlinePayEnabled
+                                      ? LucideIcons.banknote
+                                      : LucideIcons.receipt)),
+                      size: 15,
+                      color: isFirstFree
+                          ? const Color(0xFF16A34A)
+                          : (billing.payAtClinicEnabled &&
+                                    billing.onlinePayEnabled
+                                ? const Color(0xFF0F766E)
+                                : (!billing.onlinePayEnabled
+                                      ? const Color(0xFF0D9488)
+                                      : AppColors.primary)),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1406,21 +1620,23 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                           ? 'First visit · Free'
                           : 'Consultation · ₹$fee',
                       style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark,
                       ),
                     ),
                   ),
-                  if (billing.onlinePayEnabled && billing.payAtClinicEnabled && !isFirstFree)
+                  if (billing.onlinePayEnabled &&
+                      billing.payAtClinicEnabled &&
+                      !isFirstFree)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                        horizontal: 8,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFBBF7D0)),
                       ),
                       child: const Text(
@@ -1432,27 +1648,43 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                         ),
                       ),
                     ),
-                  if (billing.onlinePayEnabled && !billing.payAtClinicEnabled && !isFirstFree)
-                    const Text(
-                      'Secure online payment',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  if (!billing.onlinePayEnabled && billing.payAtClinicEnabled && !isFirstFree)
+                  if (billing.onlinePayEnabled &&
+                      !billing.payAtClinicEnabled &&
+                      !isFirstFree)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: const Text(
+                        'Online payment',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1D4ED8),
+                        ),
+                      ),
+                    ),
+                  if (!billing.onlinePayEnabled &&
+                      billing.payAtClinicEnabled &&
+                      !isFirstFree)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFBBF7D0)),
                       ),
                       child: const Text(
-                        'Pay at clinic',
+                        'Pay at clinic desk',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -1462,23 +1694,22 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed:
-                      _saving ||
-                          (!billing.configured && billing.consultationFee == null)
+                  onPressed: _saving
                       ? null
                       : canRequest
                       ? () => _save(patientId)
                       : () => context.push(RouteNames.signin),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                     ),
+                    elevation: 0,
                   ),
                   child: AnimatedSwitcher(
                     duration: motionDuration,
@@ -1496,7 +1727,13 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                 ),
                               ),
                               SizedBox(width: 8),
-                              Text('Saving…'),
+                              Text(
+                                'Saving…',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
                             ],
                           )
                         : Text(
@@ -1505,7 +1742,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                       ? isFirstFree
                                             ? 'Book free consultation'
                                             : billing.paymentRequired
-                                            ? 'Continue · ${fee == null ? "—" : "₹$fee"}'
+                                            ? 'Continue · ₹$fee'
                                             : 'Continue · Pay at clinic'
                                       : 'Update appointment time'
                                 : 'Sign in to book',
@@ -1513,8 +1750,9 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                               canRequest ? _replacingId : 'sign-in',
                             ),
                             style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              letterSpacing: 0.2,
                             ),
                           ),
                   ),

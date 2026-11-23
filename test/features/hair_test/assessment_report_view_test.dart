@@ -308,5 +308,36 @@ void main() {
       expect(find.text('WhatsApp Doctor'), findsOneWidget);
       await cubit.close();
     });
+
+    testWidgets(
+      'care plan presence alone without reviewed status keeps assessment unreviewed',
+      (tester) async {
+        final cubit = HairTestCubit();
+        cubit.emit(
+          cubit.state.copyWith(
+            isCompleted: true,
+            isSubmitted: true,
+            assessmentStatus: 'submitted',
+            name: 'Pooja Verma',
+            doctorCarePlan: {
+              'id': 'plan_1',
+              'title': 'Suggested Daily Care Routine',
+              'doctor_name': 'Dr. Jai Bansal',
+            },
+          ),
+        );
+
+        await tester.pumpWidget(_reportApp(cubit));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Must NOT show 'REVIEW COMPLETE' or 'Doctor review complete'
+        expect(find.text('REVIEW COMPLETE'), findsNothing);
+        expect(find.text('Doctor review complete'), findsNothing);
+        expect(find.text('Assessment Submitted'), findsOneWidget);
+
+        await cubit.close();
+      },
+    );
   });
 }

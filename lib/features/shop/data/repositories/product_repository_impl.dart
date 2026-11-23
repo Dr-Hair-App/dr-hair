@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../domain/repositories/product_repository.dart';
 import '../../../../core/storage/api_response_cache.dart';
 import '../datasources/product_remote_data_source.dart';
@@ -177,6 +179,14 @@ class ProductRepositoryImpl implements ProductRepository {
           return item;
         }
         return stale;
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 404) {
+          _productDetailCache.remove(id);
+          if (_usePersistentCache) await _persistentCache.delete(cacheKey);
+          return null;
+        }
+        if (stale != null) return stale;
+        rethrow;
       } catch (_) {
         return stale;
       }

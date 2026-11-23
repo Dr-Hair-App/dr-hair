@@ -256,7 +256,11 @@ class AppRouter {
             key: state.pageKey,
             child: _authenticatedRoute(
               state,
-              ProductDetailsView(productId: id, initialProduct: product),
+              ProductDetailsView(
+                productId: id,
+                initialProduct: product,
+                fetchProductDetails: true,
+              ),
             ),
             transitionDuration: const Duration(milliseconds: 380),
             reverseTransitionDuration: const Duration(milliseconds: 320),

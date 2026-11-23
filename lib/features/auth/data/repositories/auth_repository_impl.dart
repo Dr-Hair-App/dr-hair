@@ -226,6 +226,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required String idToken,
     String? email,
     String? name,
+    int? age,
+    String? gender,
   }) async {
     try {
       final response = await _remote.socialLogin(
@@ -233,6 +235,8 @@ class AuthRepositoryImpl implements AuthRepository {
         idToken: idToken,
         email: email,
         name: name,
+        age: age,
+        gender: gender,
       );
       final responseData = _mapValue(response['data']);
 

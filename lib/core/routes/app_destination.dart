@@ -90,11 +90,8 @@ class AppDestination {
       'notifications' ||
       'inbox' ||
       'alerts' => RouteNames.notifications,
-      'profile' ||
-      'account' ||
-      'routine' ||
-      'care_plan' ||
-      'careplan' => RouteNames.profile,
+      'profile' || 'account' || 'care_plan' || 'careplan' => RouteNames.profile,
+      'routine' => RouteNames.routine,
       'order' || 'orders' || 'my_orders' => RouteNames.orders,
       'appointment' ||
       'appointments' ||

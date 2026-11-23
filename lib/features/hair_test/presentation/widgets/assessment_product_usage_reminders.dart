@@ -105,7 +105,9 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
         nameLower.contains('solution') ||
         nameLower.contains('minoxidil')) {
       final steps = product.usageSteps.isNotEmpty
-          ? product.usageSteps.map((s) => s.description.isNotEmpty ? s.description : s.title).toList()
+          ? product.usageSteps
+                .map((s) => s.description.isNotEmpty ? s.description : s.title)
+                .toList()
           : const [
               'Part hair into sections across the crown and hairline.',
               'Apply 1ml dropper directly to scalp.',
@@ -127,7 +129,9 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
         catLower.contains('wash') ||
         nameLower.contains('cleanser')) {
       final steps = product.usageSteps.isNotEmpty
-          ? product.usageSteps.map((s) => s.description.isNotEmpty ? s.description : s.title).toList()
+          ? product.usageSteps
+                .map((s) => s.description.isNotEmpty ? s.description : s.title)
+                .toList()
           : const [
               'Wet hair thoroughly with lukewarm water.',
               'Work shampoo into scalp, creating a rich lather.',
@@ -150,7 +154,9 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
         catLower.contains('supplement') ||
         catLower.contains('nutrition')) {
       final steps = product.usageSteps.isNotEmpty
-          ? product.usageSteps.map((s) => s.description.isNotEmpty ? s.description : s.title).toList()
+          ? product.usageSteps
+                .map((s) => s.description.isNotEmpty ? s.description : s.title)
+                .toList()
           : const [
               'Take 1 serving daily after a nutritious meal.',
               'Drink a full glass of water.',
@@ -177,7 +183,9 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
       timing: 'Daily as prescribed',
       suggestedTime: const TimeOfDay(hour: 20, minute: 0),
       applicationSteps: product.usageSteps.isNotEmpty
-          ? product.usageSteps.map((s) => s.description.isNotEmpty ? s.description : s.title).toList()
+          ? product.usageSteps
+                .map((s) => s.description.isNotEmpty ? s.description : s.title)
+                .toList()
           : const [
               'Apply evenly across target scalp region.',
               'Massage gently until fully absorbed.',
@@ -207,12 +215,12 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
 
     final List<_ProductInstructionSpec> specsToDisplay =
         recommendedProducts.isNotEmpty
-            ? recommendedProducts.take(3).map(_getSpecForProduct).toList()
-            : _fallbackRegimenSpecs;
+        ? recommendedProducts.take(3).map(_getSpecForProduct).toList()
+        : _fallbackRegimenSpecs;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -260,7 +268,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                     Text(
                       'Precise dosages, application instructions & custom alerts',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 10,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w500,
                       ),
@@ -270,12 +278,19 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 6),
 
           // Product instruction cards
           ...specsToDisplay.map((spec) {
-            final existingReminder = _findExistingReminder(reminders, spec.productName);
-            return _buildProductInstructionTile(context, spec, existingReminder);
+            final existingReminder = _findExistingReminder(
+              reminders,
+              spec.productName,
+            );
+            return _buildProductInstructionTile(
+              context,
+              spec,
+              existingReminder,
+            );
           }),
         ],
       ),
@@ -287,11 +302,12 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
     _ProductInstructionSpec spec,
     CareReminder? existingReminder,
   ) {
-    final bool hasActiveReminder = existingReminder != null && existingReminder.isEnabled;
+    final bool hasActiveReminder =
+        existingReminder != null && existingReminder.isEnabled;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(16),
@@ -309,7 +325,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
@@ -317,7 +333,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                 ),
                 child: Icon(spec.icon, color: AppColors.primaryDark, size: 20),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,7 +341,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                     Text(
                       spec.productName,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark,
                       ),
@@ -334,7 +350,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                     Text(
                       spec.category,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 10,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -344,7 +360,10 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
               ),
               if (hasActiveReminder) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFECFDF5),
                     borderRadius: BorderRadius.circular(8),
@@ -365,7 +384,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                       Text(
                         existingReminder.timeFormatted,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF065F46),
                         ),
@@ -384,7 +403,10 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
             runSpacing: 6,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
@@ -393,7 +415,11 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.clock, size: 12, color: AppColors.primaryDark),
+                    const Icon(
+                      LucideIcons.clock,
+                      size: 12,
+                      color: AppColors.primaryDark,
+                    ),
                     const SizedBox(width: 5),
                     Text(
                       spec.timing,
@@ -407,7 +433,10 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
@@ -416,7 +445,11 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.sparkles, size: 12, color: AppColors.primary),
+                    const Icon(
+                      LucideIcons.sparkles,
+                      size: 12,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 5),
                     Text(
                       spec.dosage,
@@ -463,7 +496,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                         Text(
                           '${i + 1}. ',
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: AppColors.primary,
                           ),
@@ -472,7 +505,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                           child: Text(
                             spec.applicationSteps[i],
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 10,
                               height: 1.35,
                               color: AppColors.primaryDark,
                             ),

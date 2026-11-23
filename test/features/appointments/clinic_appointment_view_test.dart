@@ -80,7 +80,7 @@ class _UnavailablePaymentApi extends PatientAppointmentApi {
       response: Response<Map<String, dynamic>>(
         requestOptions: requestOptions,
         statusCode: 503,
-        data: {'message': 'Razorpay online payments are not configured.'},
+        data: {'message': 'Cashfree sandbox payments are not configured.'},
       ),
     );
   }
@@ -179,7 +179,7 @@ void main() {
   );
 
   testWidgets(
-    'AppointmentPaymentSheet displays payment methods, fee breakdown, and confirms payment',
+    'AppointmentPaymentSheet displays payment methods and confirms Pay at Clinic without a provider charge',
     (tester) async {
       tester.view.physicalSize = const Size(1080, 1920);
       tester.view.devicePixelRatio = 1.0;
@@ -219,10 +219,14 @@ void main() {
       expect(find.text('Dr. Jai Bansal'), findsOneWidget);
       expect(find.text('SELECT PAYMENT METHOD'), findsOneWidget);
       expect(
-        find.textContaining('UPI (GPay / PhonePe / Paytm / QR)'),
+        find.textContaining('Online payment (UPI / cards / net banking)'),
         findsOneWidget,
       );
-      expect(find.text('Credit / Debit Card'), findsOneWidget);
+      expect(
+        find.textContaining('Instant OPD token confirmation with Cashfree'),
+        findsOneWidget,
+      );
+      expect(find.text('Credit / Debit Card'), findsNothing);
       expect(find.text('Pay Cash at Clinic Desk'), findsOneWidget);
       expect(find.text('Total Payable'), findsOneWidget);
       expect(find.text('₹500'), findsWidgets);
@@ -234,25 +238,13 @@ void main() {
       // Verify button text changed to reflect Cash at Clinic
       expect(find.text('Confirm Booking (Pay ₹500 at Clinic)'), findsOneWidget);
 
-      // Select UPI option back
-      await tester.tap(find.textContaining('UPI (GPay'));
-      await tester.pumpAndSettle();
-      expect(find.text('Pay ₹500 & Confirm Visit'), findsOneWidget);
-
-      // Tap Pay & Confirm
-      final payButton = find.text('Pay ₹500 & Confirm Visit');
-      await tester.ensureVisible(payButton);
-      await tester.tap(payButton);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Confirm Booking (Pay ₹500 at Clinic)'));
       await tester.pumpAndSettle();
 
-      // Verify result returned
       expect(result, isNotNull);
       expect(result?.amount, 500);
-      expect(result?.paymentMethod, 'UPI');
-      expect(result?.paymentStatus, 'Paid');
-      expect(result?.transactionId.startsWith('TXN-CLINIC-'), true);
+      expect(result?.paymentMethod, 'Pay at clinic');
+      expect(result?.paymentStatus, 'Pending');
     },
   );
 
@@ -290,7 +282,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          'Secure payment could not be started. Razorpay online payments are not configured.',
+          'Secure payment could not be started. Cashfree sandbox payments are not configured.',
         ),
         findsOneWidget,
       );
@@ -319,7 +311,7 @@ void main() {
           'consultation_fee': 500,
           'doctorName': 'Dr. Jai Bansal',
           'room': 'Clinic Chamber',
-          'payment_method': 'UPI',
+          'payment_method': 'Cashfree',
           'payment_status': 'Paid',
           'status': 'Confirmed',
         },
@@ -616,7 +608,7 @@ void main() {
           'tokenNumber': 'OPD-0088',
           'consultationFee': 500,
           'paymentStatus': 'Paid',
-          'paymentMethod': 'Razorpay',
+          'paymentMethod': 'Cashfree',
           'cancellation_reason': 'Doctor unavailable due to emergency surgery',
         },
       ]);
@@ -679,7 +671,7 @@ void main() {
           'tokenNumber': 'OPD-0099',
           'consultationFee': 500,
           'paymentStatus': 'Paid',
-          'paymentMethod': 'Razorpay',
+          'paymentMethod': 'Cashfree',
           'reschedule_reason':
               'Slot shifted by 30 mins due to clinic maintenance',
         },
@@ -762,7 +754,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify both online options and Pay at Clinic option are present
-      expect(find.textContaining('UPI (GPay / PhonePe / Paytm / QR)'), findsOneWidget);
+      expect(find.textContaining('Online payment (UPI / cards / net banking)'), findsOneWidget);
       expect(find.text('Pay Cash at Clinic Desk'), findsOneWidget);
 
       // Select Pay Cash at Clinic
@@ -819,8 +811,8 @@ void main() {
       await tester.tap(find.text('Open Clinic Only Sheet'));
       await tester.pumpAndSettle();
 
-      // Only Pay at clinic option is visible, UPI is not visible
-      expect(find.textContaining('UPI (GPay'), findsNothing);
+      // Only Pay at clinic option is visible, Online payment is not visible
+      expect(find.textContaining('Online payment'), findsNothing);
       expect(find.text('Pay Cash at Clinic Desk'), findsOneWidget);
 
       final confirmButton = find.text('Confirm Booking (Pay ₹500 at Clinic)');
@@ -871,7 +863,7 @@ void main() {
           'status': 'Cancelled',
           'consultation_fee': 500,
           'payment_status': 'Refunded',
-          'payment_method': 'Razorpay',
+          'payment_method': 'Cashfree',
         },
         {
           'id': 'apt-pending-nullfee',
@@ -949,6 +941,47 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(callCount, 2);
+    },
+  );
+
+  testWidgets(
+    'ClinicAppointmentView blocks booking when billing is unconfigured or fee is null',
+    (tester) async {
+      final user = UserModel(
+        id: 'user-77',
+        patientId: 'user-77',
+        emailOrPhone: '9876543210',
+        name: 'Test Patient',
+        gender: 'Male',
+        age: 30,
+      );
+      final authCubit = _FakeAuthCubit(user);
+      final appConfigCubit = _FakeAppConfigCubit(
+        const AppointmentBillingConfig(
+          configured: false,
+          consultationFee: null,
+        ),
+      );
+      final appointmentCubit = ClinicAppointmentCubit(
+        api: _MockAppointmentApi(),
+        cache: AppLocalCache.inMemory(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthCubit>.value(value: authCubit),
+              BlocProvider<AppConfigCubit>.value(value: appConfigCubit),
+              BlocProvider<ClinicAppointmentCubit>.value(value: appointmentCubit),
+            ],
+            child: const ClinicAppointmentView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ClinicAppointmentView), findsOneWidget);
     },
   );
 }

@@ -4,12 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/config/razorpay_config.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_urls.dart';
+import '../../../../core/payment/cashfree_payment_service.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/storage/secure_session_store.dart';
 import '../../../auth/presentation/viewmodels/auth_cubit.dart';
@@ -40,7 +39,6 @@ class _CheckoutViewState extends State<CheckoutView> {
   DeliveryAddress? _selectedAddress;
   bool _isSubmitting = false;
   String _selectedPaymentGateway = 'cod';
-  final Razorpay _razorpay = Razorpay();
   Map<String, dynamic>? _pendingPaymentOrder;
   String? _pendingPaymentToken;
   String? _pendingPaymentId;
@@ -60,9 +58,6 @@ class _CheckoutViewState extends State<CheckoutView> {
   @override
   void initState() {
     super.initState();
-    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
     _restorePendingCheckout();
     if (widget.initialAddresses != null &&
         widget.initialAddresses!.isNotEmpty) {
@@ -79,81 +74,43 @@ class _CheckoutViewState extends State<CheckoutView> {
 
   @override
   void dispose() {
-    _razorpay.clear();
     super.dispose();
-  }
-
-  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
-    final paymentId = response.paymentId;
-    final signature = response.signature;
-    if (paymentId == null || signature == null) {
-      if (mounted) setState(() => _isSubmitting = false);
-      _showPaymentMessage(
-        'Razorpay returned an incomplete payment response. Retry verification from checkout.',
-      );
-      return;
-    }
-    _pendingPaymentId = paymentId;
-    _pendingPaymentSignature = signature;
-    await _persistCheckoutRecovery();
-    _verifyPendingPayment();
-  }
-
-  void _handlePaymentError(PaymentFailureResponse response) {
-    if (!mounted) return;
-    setState(() {
-      _isSubmitting = false;
-      _pendingPaymentError =
-          response.message ??
-          'Payment was not completed. You can retry this order.';
-    });
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    _showPaymentMessage(
-      'Selected external wallet: ${response.walletName ?? 'wallet'}',
-    );
   }
 
   void _showPaymentMessage(String message) {
     if (mounted) AppToast.show(context, SnackBar(content: Text(message)));
   }
 
-  void _openPendingRazorpayPayment() {
-    final intent = _pendingPaymentOrder?['paymentIntent'];
-    if (intent is! Map) return;
-    final keyId = RazorpayConfig.keyId;
-    final backendKey = intent['keyId']?.toString().trim() ?? '';
-    final activeKeyId = backendKey.isNotEmpty ? backendKey : keyId;
-    if (activeKeyId.isEmpty) {
-      setState(() => _isSubmitting = false);
-      _showPaymentMessage(
-        'Razorpay Key ID is not configured. Check the app or backend environment.',
-      );
+  Future<void> _openPendingCashfreePayment(Map<String, dynamic> intent) async {
+    final session = CashfreePaymentSession.fromJson(intent);
+    final result = await CashfreePaymentService.instance.launchPaymentSession(
+      context: context,
+      session: session,
+    );
+
+    if (!mounted) return;
+    if (result.isCancelled) {
+      setState(() {
+        _isSubmitting = false;
+        _pendingPaymentError =
+            'Online payment was cancelled. You can retry payment or switch to Cash on Delivery.';
+      });
       return;
     }
-    try {
-      _razorpay.open({
-        'key': activeKeyId,
-        'order_id': intent['intentId'],
-        'amount': (intent['amount'] as num?)?.toInt(),
-        'currency': intent['currency'] ?? 'INR',
-        'name': 'Dr. Hair Clinic',
-        'description': 'Dr. Hair Order Payment',
-        'theme': {'color': '#0F766E'},
-        'prefill': {
-          'contact': _selectedAddress?.phone ?? '',
-          'name': _selectedAddress?.name ?? '',
-        },
-        'retry': {'enabled': true, 'max_count': 2},
-        'send_sms_hash': true,
+
+    if (result.isFailed) {
+      setState(() {
+        _isSubmitting = false;
+        _pendingPaymentError = result.message ??
+            'Online payment could not be processed. You can retry or choose Cash on Delivery.';
       });
-    } catch (_) {
-      setState(() => _isSubmitting = false);
-      _showPaymentMessage(
-        'Could not open Razorpay checkout. Check that the Test Key ID is configured.',
-      );
+      return;
     }
+
+    _pendingPaymentId = result.referenceId ?? result.orderId;
+    _pendingPaymentSignature = null;
+    await _persistCheckoutRecovery();
+    await _verifyPendingPayment();
   }
 
   Future<void> _verifyPendingPayment() async {
@@ -162,7 +119,7 @@ class _CheckoutViewState extends State<CheckoutView> {
     var token = _pendingPaymentToken;
     final paymentId = _pendingPaymentId;
     final signature = _pendingPaymentSignature;
-    if (orderId == null || paymentId == null || signature == null) {
+    if (orderId == null || paymentId == null) {
       return;
     }
     token ??= await SecureSessionStore().readToken();
@@ -278,12 +235,20 @@ class _CheckoutViewState extends State<CheckoutView> {
         await _persistCheckoutRecovery();
         if (mounted) {
           setState(() => _isSubmitting = true);
-          _openPendingRazorpayPayment();
+          final intent = _pendingPaymentOrder?['paymentIntent'];
+          if (intent is Map) {
+            _openPendingCashfreePayment(Map<String, dynamic>.from(intent));
+          } else {
+            setState(() {
+              _isSubmitting = false;
+              _pendingPaymentError = 'Cashfree payment session is unavailable. Contact support before retrying.';
+            });
+          }
         }
         return;
       }
 
-      if (_pendingPaymentId != null && _pendingPaymentSignature != null) {
+      if (_pendingPaymentId != null) {
         await _verifyPendingPayment();
         return;
       }
@@ -329,7 +294,7 @@ class _CheckoutViewState extends State<CheckoutView> {
           _pendingPaymentToken = token;
           _pendingPaymentId = decoded['payment_id']?.toString();
           _pendingPaymentSignature = decoded['payment_signature']?.toString();
-          _selectedPaymentGateway = 'razorpay';
+          _selectedPaymentGateway = 'cashfree';
         }
       });
     } catch (_) {
@@ -580,20 +545,21 @@ class _CheckoutViewState extends State<CheckoutView> {
       final rawOrder = result['order'] is Map<String, dynamic>
           ? result['order'] as Map<String, dynamic>
           : <String, dynamic>{};
-      if (_selectedPaymentGateway == 'razorpay') {
+      if (_selectedPaymentGateway == 'cashfree' ||
+          _selectedPaymentGateway == 'online') {
         final intent = result['paymentIntent'];
-        if (intent is! Map ||
-            intent['intentId'] == null ||
-            intent['amount'] == null) {
+        if (intent is! Map) {
           throw const FormatException(
-            'Backend did not return a valid Razorpay payment order.',
+            'Backend did not return a valid online payment session.',
           );
         }
+        final intentMap = Map<String, dynamic>.from(intent);
         _pendingPaymentOrder = result;
         _pendingPaymentToken = token;
         _pendingPaymentError = null;
         await _persistCheckoutRecovery();
-        _openPendingRazorpayPayment();
+
+        await _openPendingCashfreePayment(intentMap);
         return;
       }
       final placedOrder = CareOrder.fromJson(rawOrder);
@@ -708,7 +674,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                       _pendingPaymentError ??
                           (_pendingPaymentId == null
                               ? 'Your order is saved. We will check its payment status before offering another payment attempt.'
-                              : 'Payment was submitted. The app checks Razorpay before offering another payment attempt.'),
+                              : 'Payment was submitted. The app checks Cashfree before offering another payment attempt.'),
                       style: const TextStyle(
                         fontSize: 12,
                         height: 1.45,
@@ -933,20 +899,16 @@ class _CheckoutViewState extends State<CheckoutView> {
             if (!kIsWeb) ...[
               const SizedBox(height: 8),
               _PaymentMethodCard(
-                title: 'Pay Online (Razorpay Test Mode)',
-                subtitle: RazorpayConfig.keyId.isEmpty
-                    ? 'Add RAZORPAY_KEY_ID to flutter_app/.env to enable test checkout.'
-                    : 'Cards, UPI and wallets through Razorpay test checkout.',
+                title: 'Pay Online (Cashfree)',
+                subtitle: 'Cards, UPI and wallets through secure test checkout.',
                 icon: LucideIcons.creditCard,
-                selected: _selectedPaymentGateway == 'razorpay',
-                enabled:
-                    RazorpayConfig.keyId.isNotEmpty ||
-                    _selectedPaymentGateway == 'razorpay',
-                onTap: _isSubmitting || RazorpayConfig.keyId.isEmpty
+                selected: _selectedPaymentGateway == 'cashfree',
+                enabled: true,
+                onTap: _isSubmitting
                     ? null
                     : () {
                         setState(() {
-                          _selectedPaymentGateway = 'razorpay';
+                          _selectedPaymentGateway = 'cashfree';
                           _shippingQuote = null;
                         });
                         _refreshShippingQuote();
@@ -1016,7 +978,7 @@ class _CheckoutViewState extends State<CheckoutView> {
               height: 52,
               isLoading: _isSubmitting,
               text:
-                  '${_pendingPaymentOrder != null ? 'Check Payment Status' : (_selectedPaymentGateway == 'razorpay' ? 'Pay Securely' : 'Place Order')} • ₹$buttonAmount',
+                  '${_pendingPaymentOrder != null ? 'Check Payment Status' : (_selectedPaymentGateway == 'cashfree' ? 'Pay Securely' : 'Place Order')} • ₹$buttonAmount',
               trailingIcon: const Icon(
                 LucideIcons.arrowRight,
                 size: 20,

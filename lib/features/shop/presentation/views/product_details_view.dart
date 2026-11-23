@@ -5,28 +5,34 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_urls.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/routes/app_destination.dart';
+import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
 import '../../data/services/pincode_delivery_service.dart';
 import '../../data/datasources/commerce_remote_data_source.dart';
 import '../viewmodels/cart_cubit.dart';
 import '../viewmodels/product_details_cubit.dart';
 import '../viewmodels/product_details_state.dart';
-import '../../../../core/widgets/app_toast.dart';
 
 class ProductDetailsView extends StatelessWidget {
   final ProductDetailsCubit? cubit;
   final ProductItem? initialProduct;
   final String? productId;
+  final bool fetchProductDetails;
+  final CommerceRemoteDataSource? commerceDataSource;
 
   const ProductDetailsView({
     super.key,
     this.cubit,
     this.initialProduct,
     this.productId,
+    this.fetchProductDetails = false,
+    this.commerceDataSource,
   });
 
   @override
@@ -34,21 +40,24 @@ class ProductDetailsView extends StatelessWidget {
     if (cubit != null) {
       return BlocProvider<ProductDetailsCubit>.value(
         value: cubit!,
-        child: const _ProductDetailsContent(),
+        child: _ProductDetailsContent(commerceDataSource: commerceDataSource),
       );
     }
     return BlocProvider<ProductDetailsCubit>(
       create: (_) => ProductDetailsCubit(
         initialProduct: initialProduct,
         productId: productId,
+        fetchProductDetails: fetchProductDetails,
       ),
-      child: const _ProductDetailsContent(),
+      child: _ProductDetailsContent(commerceDataSource: commerceDataSource),
     );
   }
 }
 
 class _ProductDetailsContent extends StatefulWidget {
-  const _ProductDetailsContent();
+  final CommerceRemoteDataSource? commerceDataSource;
+
+  const _ProductDetailsContent({this.commerceDataSource});
 
   @override
   State<_ProductDetailsContent> createState() => _ProductDetailsContentState();
@@ -92,24 +101,27 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
     super.dispose();
   }
 
-  void _onShare() {
+  Future<void> _onShare(ProductItem product) async {
     HapticFeedback.lightImpact();
-    AppToast.show(
-      context,
-      SnackBar(
-        //  behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primaryDark,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: const Row(
-          children: [
-            Icon(LucideIcons.check, color: AppColors.success, size: 18),
-            SizedBox(width: 10),
-            Text('Product link copied to clipboard!'),
-          ],
+    final plan = product.supplyPlans.isEmpty ? null : product.supplyPlans.first;
+    final price = plan == null ? '' : '\nStarting at ₹${plan.price}';
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text:
+              '${product.name}$price\n${product.subtitle}\n${AppUrls.websiteUrl}',
+          subject: product.name,
         ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        const SnackBar(
+          content: Text('Unable to share this product right now.'),
+        ),
+      );
+    }
   }
 
   void _openFullscreenViewer(BuildContext context, ProductDetailsState state) {
@@ -162,6 +174,32 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
         }
       },
       builder: (context, state) {
+        if (state.hasLoadError && !state.isNotFound) {
+          final cubit = context.read<ProductDetailsCubit>();
+          return Scaffold(
+            appBar: AppBar(title: const Text('Product details unavailable')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'We could not load this product. Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: cubit.retryLoad,
+                      icon: const Icon(LucideIcons.refreshCw),
+                      label: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         if (state.isNotFound) {
           return Scaffold(
             appBar: AppBar(title: const Text('Product unavailable')),
@@ -263,7 +301,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                         child: _buildHeaderIconButton(
                           icon: LucideIcons.share2,
                           tooltip: 'Share',
-                          onTap: _onShare,
+                          onTap: () => _onShare(product),
                         ),
                       ),
 
@@ -460,24 +498,8 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                             ),
                           ),
                           const SizedBox(height: 14),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary5,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.primary100),
-                            ),
-                            child: const Text(
-                              'Demo catalog: product details and outcome figures are sample content for presentation. They are not a personal recommendation or a medical diagnosis.',
-                              style: TextStyle(
-                                fontSize: 10,
-                                height: 1.35,
-                                color: AppColors.secondaryDark,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
+                          if (product.subtitle.trim().isNotEmpty)
+                            const SizedBox(height: 14),
 
                           // Rating & Stock Row (Wrap prevents any overflow on small devices)
                           Wrap(
@@ -609,7 +631,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Inclusive of all taxes • Authentic Formulation Guaranteed',
+                            'Price and availability are confirmed at checkout.',
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
@@ -625,7 +647,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                             children: [
                               const Expanded(
                                 child: Text(
-                                  'Choose Your Regrowth Plan',
+                                  'Choose a supply plan',
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
@@ -635,24 +657,6 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary5,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Text(
-                                  'Doctor Recommended',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -815,45 +819,11 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
 
                           const SizedBox(height: 24),
 
-                          // Clinical Trust Badges (clean 3-column guarantee)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                              horizontal: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: const Row(
-                              children: [
-                                Expanded(
-                                  child: _TrustBadge(
-                                    icon: LucideIcons.shieldCheck,
-                                    label: 'Doctor\nApproved',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _TrustBadge(
-                                    icon: LucideIcons.leaf,
-                                    label: '100% Vegan\n& Cruelty-Free',
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _TrustBadge(
-                                    icon: LucideIcons.award,
-                                    label: '90-Day Results\nGuarantee',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
                           const SizedBox(height: 18),
                           _PincodeDeliveryCard(
                             productId: product.id,
                             plan: state.selectedSupplyPlan.title,
+                            commerceDataSource: widget.commerceDataSource,
                           ),
                         ],
                       ),
@@ -955,7 +925,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                       ),
                                       SizedBox(height: 2),
                                       Text(
-                                        'Frequently paired clinical essentials (Demo)',
+                                        'Other in-stock products',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -1323,6 +1293,9 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
   Widget _buildTabContent(int tabIndex, ProductItem product) {
     switch (tabIndex) {
       case 0: // Benefits
+        if (product.benefits.isEmpty) {
+          return _buildEmptyProductInfo('Benefit details');
+        }
         return Column(
           key: const ValueKey('benefits_tab'),
           children: product.benefits.map((benefit) {
@@ -1381,9 +1354,21 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
         );
 
       case 1: // Ingredients
+        final ingredients = product.ingredients.where((ingredient) {
+          return _hasCatalogText(ingredient.name);
+        }).toList();
+        if (ingredients.isEmpty) {
+          return _buildEmptyProductInfo('Ingredient details');
+        }
         return Column(
           key: const ValueKey('ingredients_tab'),
-          children: product.ingredients.map((ing) {
+          children: ingredients.map((ing) {
+            final purpose = _hasCatalogText(ing.purpose)
+                ? ing.purpose.trim()
+                : '';
+            final concentration = _hasConcentrationUnit(ing.concentration)
+                ? ing.concentration.trim()
+                : '';
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(12),
@@ -1406,35 +1391,39 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                             color: AppColors.primaryDark,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          ing.purpose,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.secondaryDark,
+                        if (purpose.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            purpose,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.secondaryDark,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary5,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      ing.concentration,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                  if (concentration.isNotEmpty)
+                    Container(
+                      key: ValueKey('ingredient-concentration-$concentration'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary5,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        concentration,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             );
@@ -1442,6 +1431,9 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
         );
 
       case 2: // How to Use
+        if (product.usageSteps.isEmpty) {
+          return _buildEmptyProductInfo('Usage instructions');
+        }
         return Column(
           key: const ValueKey('how_to_use_tab'),
           children: product.usageSteps.map((step) {
@@ -1501,6 +1493,9 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
 
       case 3: // Sample Results
       default:
+        if (product.clinicalMetrics.isEmpty) {
+          return _buildEmptyProductInfo('Clinical results');
+        }
         return Column(
           key: const ValueKey('clinical_tab'),
           children: product.clinicalMetrics.map((metric) {
@@ -1554,33 +1549,46 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
         );
     }
   }
-}
 
-class _TrustBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
+  Widget _buildEmptyProductInfo(String section) => Container(
+    key: ValueKey('empty_${section.toLowerCase().replaceAll(' ', '_')}'),
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Text(
+      '$section are not available for this product yet.',
+      style: const TextStyle(
+        fontSize: 12,
+        color: AppColors.textSecondary,
+        height: 1.4,
+      ),
+    ),
+  );
 
-  const _TrustBadge({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.secondaryDark,
-            height: 1.25,
-          ),
-        ),
-      ],
-    );
+  bool _hasCatalogText(String value) {
+    final normalized = value.trim().toLowerCase();
+    return normalized.isNotEmpty &&
+        !const {
+          'n/a',
+          'na',
+          'none',
+          'null',
+          '-',
+          'test',
+          'sample',
+          'todo',
+          'jdjdjd',
+          'placeholder',
+          'lorem ipsum',
+        }.contains(normalized);
   }
+
+  bool _hasConcentrationUnit(String value) =>
+      _hasCatalogText(value) && RegExp(r'[a-zA-Z%]').hasMatch(value);
 }
 
 class _SuggestedProductCard extends StatelessWidget {
@@ -1823,8 +1831,13 @@ class _FullscreenGalleryViewerState extends State<_FullscreenGalleryViewer> {
 class _PincodeDeliveryCard extends StatefulWidget {
   final String productId;
   final String plan;
+  final CommerceRemoteDataSource? commerceDataSource;
 
-  const _PincodeDeliveryCard({required this.productId, required this.plan});
+  const _PincodeDeliveryCard({
+    required this.productId,
+    required this.plan,
+    this.commerceDataSource,
+  });
 
   @override
   State<_PincodeDeliveryCard> createState() => _PincodeDeliveryCardState();
@@ -1832,15 +1845,18 @@ class _PincodeDeliveryCard extends StatefulWidget {
 
 class _PincodeDeliveryCardState extends State<_PincodeDeliveryCard> {
   late final TextEditingController _controller;
-  final CommerceRemoteDataSource _commerce = CommerceRemoteDataSource();
-  static final Map<String, Map<String, dynamic>> _quoteCache = {};
+  late final CommerceRemoteDataSource _commerce;
+  static final Map<String, _CachedShippingQuote> _quoteCache = {};
+  static const _quoteCacheLifetime = Duration(minutes: 5);
   Map<String, dynamic>? _quote;
   String? _error;
   bool _loading = false;
+  int _requestGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    _commerce = widget.commerceDataSource ?? CommerceRemoteDataSource();
     final saved = PincodeDeliveryService.getSavedPincode() ?? '';
     _controller = TextEditingController(text: saved);
     if (PincodeDeliveryService.isValidPincode(saved)) _checkPincode();
@@ -1859,41 +1875,35 @@ class _PincodeDeliveryCardState extends State<_PincodeDeliveryCard> {
       _quote = null;
       _checkPincode();
     } else if (oldWidget.plan != widget.plan) {
-      final pin = _controller.text.trim();
-      final cacheKey = '$pin-${widget.productId}';
-      if (_quoteCache.containsKey(cacheKey)) {
-        setState(() {
-          _quote = _quoteCache[cacheKey];
-          _error = null;
-        });
-      } else {
-        _checkPincode();
-      }
+      _checkPincode();
     }
   }
 
   Future<void> _checkPincode({bool force = false}) async {
+    final generation = ++_requestGeneration;
     final pin = _controller.text.trim();
     if (!PincodeDeliveryService.isValidPincode(pin)) {
       setState(() {
         _quote = null;
         _error = 'Enter a valid 6-digit PIN code.';
-      });
-      return;
-    }
-
-    final cacheKey = '$pin-${widget.productId}';
-    if (!force && _quoteCache.containsKey(cacheKey)) {
-      setState(() {
-        _quote = _quoteCache[cacheKey];
-        _error = null;
         _loading = false;
       });
       return;
     }
 
+    final cacheKey = _quoteKey(pin);
+    final cached = _quoteCache[cacheKey];
+    if (!force && cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+      setState(() {
+        _quote = cached.quote;
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    _quoteCache.remove(cacheKey);
+
     HapticFeedback.lightImpact();
-    await PincodeDeliveryService.rememberPincode(pin);
     setState(() {
       _loading = true;
       _error = null;
@@ -1901,12 +1911,17 @@ class _PincodeDeliveryCardState extends State<_PincodeDeliveryCard> {
     try {
       final quote = await _commerce.getShippingQuote(
         deliveryPincode: pin,
-        paymentGateway: 'razorpay',
+        paymentGateway: 'cashfree',
         items: [
           {'productId': widget.productId, 'plan': widget.plan, 'quantity': 1},
         ],
       );
-      _quoteCache[cacheKey] = quote;
+      if (!mounted || generation != _requestGeneration) return;
+      _quoteCache[cacheKey] = _CachedShippingQuote(
+        quote: quote,
+        expiresAt: DateTime.now().add(_quoteCacheLifetime),
+      );
+      await PincodeDeliveryService.rememberPincode(pin);
       if (mounted) {
         setState(() {
           _quote = quote;
@@ -1914,10 +1929,23 @@ class _PincodeDeliveryCardState extends State<_PincodeDeliveryCard> {
         });
       }
     } catch (error) {
-      final message = error is DioException && error.response?.data is Map
-          ? ((error.response!.data as Map)['message']?.toString() ??
-                'Delivery is unavailable for this PIN code.')
-          : 'Delivery quote is unavailable. Please try again later.';
+      if (!mounted || generation != _requestGeneration) return;
+      final response = error is DioException && error.response?.data is Map
+          ? error.response!.data as Map
+          : const <dynamic, dynamic>{};
+      final errorBody = response['error'] is Map
+          ? response['error'] as Map
+          : const <dynamic, dynamic>{};
+      final code = (errorBody['code'] ?? response['code'])?.toString();
+      final message = switch (code) {
+        'SHIPROCKET_NOT_CONFIGURED' => 'Delivery estimates are temporarily unavailable. Please try again later or contact support.',
+        'DELIVERY_UNAVAILABLE' =>
+          'No courier is available for this PIN code and package.',
+        _ =>
+          errorBody['message']?.toString() ??
+              response['message']?.toString() ??
+              'Delivery quote is unavailable. Please try again later.',
+      };
       if (mounted) {
         setState(() {
           _quote = null;
@@ -1925,9 +1953,14 @@ class _PincodeDeliveryCardState extends State<_PincodeDeliveryCard> {
         });
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _requestGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
+
+  String _quoteKey(String pin) =>
+      '$pin\u001f${widget.productId}\u001f${widget.plan}\u001fcashfree';
 
   @override
   Widget build(BuildContext context) {
@@ -2100,4 +2133,11 @@ class _PincodeDeliveryCardState extends State<_PincodeDeliveryCard> {
       ),
     );
   }
+}
+
+class _CachedShippingQuote {
+  final Map<String, dynamic> quote;
+  final DateTime expiresAt;
+
+  const _CachedShippingQuote({required this.quote, required this.expiresAt});
 }

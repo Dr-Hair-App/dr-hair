@@ -1,15 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 
-import '../../../../core/config/razorpay_config.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/payment/cashfree_payment_service.dart';
 import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../data/patient_appointment_api.dart';
 
 class AppointmentPaymentResult {
@@ -18,7 +16,6 @@ class AppointmentPaymentResult {
   final String paymentStatus;
   final String transactionId;
   final String? orderId;
-  final String? signature;
 
   const AppointmentPaymentResult({
     required this.amount,
@@ -26,7 +23,6 @@ class AppointmentPaymentResult {
     required this.paymentStatus,
     required this.transactionId,
     this.orderId,
-    this.signature,
   });
 }
 
@@ -75,10 +71,9 @@ class AppointmentPaymentSheet extends StatefulWidget {
     String? patientName,
     PatientAppointmentApi? appointmentApi,
   }) {
-    return showModalBottomSheet<AppointmentPaymentResult>(
-      context: context,
+    return showAppleBottomSheet<AppointmentPaymentResult>(
+      context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => AppointmentPaymentSheet(
         startsAt: startsAt,
         reason: reason,
@@ -102,11 +97,9 @@ class AppointmentPaymentSheet extends StatefulWidget {
 }
 
 class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
-  final Razorpay _razorpay = Razorpay();
   late String _selectedMethod;
   bool _isProcessing = false;
   String? _errorMessage;
-  String? _activeIntentId;
 
   @override
   void initState() {
@@ -117,7 +110,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
     if (widget.fee <= 0) {
       _selectedMethod = 'Free Consultation';
     } else if (canOnline && !canClinic) {
-      _selectedMethod = 'UPI';
+      _selectedMethod = 'Cashfree';
     } else if (canClinic && !canOnline) {
       _selectedMethod = 'Cash at Clinic';
     } else {
@@ -125,65 +118,11 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
           ? 'UPI'
           : 'UPI';
     }
-    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
   }
 
   @override
   void dispose() {
-    _razorpay.clear();
     super.dispose();
-  }
-
-  void _handlePaymentSuccess(PaymentSuccessResponse response) {
-    if (!mounted) return;
-    final paymentId = response.paymentId ?? '';
-    final signature = response.signature ?? '';
-    final orderId = response.orderId ?? _activeIntentId ?? '';
-    final isAuthenticatedPayment =
-        widget.patientToken != null &&
-        widget.patientToken!.trim().isNotEmpty &&
-        widget.patientToken != 'test-token';
-
-    if (isAuthenticatedPayment &&
-        (paymentId.isEmpty || signature.isEmpty || orderId.isEmpty)) {
-      setState(() {
-        _isProcessing = false;
-        _errorMessage = 'Payment returned incomplete verification details. Your appointment is not confirmed. Contact the clinic before trying again.';
-      });
-      return;
-    }
-
-    setState(() => _isProcessing = false);
-
-    Navigator.pop(
-      context,
-      AppointmentPaymentResult(
-        amount: widget.fee,
-        paymentMethod: 'Razorpay',
-        paymentStatus: 'Paid',
-        transactionId: paymentId,
-        orderId: orderId,
-        signature: signature,
-      ),
-    );
-  }
-
-  void _handlePaymentError(PaymentFailureResponse response) {
-    if (!mounted) return;
-    setState(() {
-      _isProcessing = false;
-      _errorMessage = response.message ?? 'Payment was not completed. You can retry with Razorpay or choose pay at clinic.';
-    });
-  }
-
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    if (!mounted) return;
-    AppToast.showInfo(
-      context,
-      'Selected wallet: ${response.walletName ?? 'Wallet'}',
-    );
   }
 
   @override
@@ -204,13 +143,13 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(
         20,
-        14,
+        12,
         20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
+        MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: SafeArea(
         top: false,
@@ -219,13 +158,13 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Drag handle
+              // Minimal iOS Drag handle
               Center(
                 child: Container(
-                  width: 44,
-                  height: 4,
+                  width: 36,
+                  height: 4.5,
                   decoration: BoxDecoration(
-                    color: AppColors.border,
+                    color: Colors.grey.shade300,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -236,10 +175,10 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
                       color: AppColors.primary5,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       LucideIcons.creditCard,
@@ -255,11 +194,13 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                         const Text(
                           'Consultation Checkout',
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppColors.primaryDark,
+                            letterSpacing: -0.2,
                           ),
                         ),
+
                         Text(
                           widget.fee <= 0
                               ? '100% Free Consultation · No payment required'
@@ -277,22 +218,33 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                 ],
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // Appointment Summary Pill
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      LucideIcons.calendarCheck,
-                      size: 18,
-                      color: AppColors.primary,
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Icon(
+                        LucideIcons.calendarCheck,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -302,16 +254,16 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           Text(
                             widget.doctorName,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             '$dateStr at $timeStr · Physical Clinic Visit',
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 10,
                               color: AppColors.secondaryDark,
                             ),
                           ),
@@ -324,7 +276,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
 
               const SizedBox(height: 18),
 
-              // Payment Method Section
+              // Payment Method Section Header
               Text(
                 widget.fee <= 0
                     ? 'FREE CONSULTATION CONFIRMATION'
@@ -334,13 +286,13 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                     ? 'SELECT PAYMENT METHOD'
                     : 'BOOKING CONFIRMATION MODE',
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 10,
                   fontWeight: FontWeight.w800,
                   color: AppColors.secondaryDark,
-                  letterSpacing: 0.7,
+                  letterSpacing: 0.8,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               if (widget.fee <= 0) ...[
                 _buildPaymentOption(
@@ -348,28 +300,16 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                   title: '100% Free Consultation (₹0)',
                   subtitle: 'Complimentary consultation slot reservation',
                   icon: LucideIcons.gift,
+                  badge: 'Complimentary',
                 ),
               ] else ...[
                 if (widget.onlinePayEnabled) ...[
                   _buildPaymentOption(
-                    id: 'UPI',
-                    title: 'UPI (GPay / PhonePe / Paytm / QR)',
-                    subtitle: 'Instant OPD token confirmation with Razorpay',
+                    id: 'Cashfree',
+                    title: 'Online payment (UPI / cards / net banking)',
+                    subtitle: 'Instant OPD token confirmation with Cashfree',
                     icon: LucideIcons.smartphone,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildPaymentOption(
-                    id: 'Card',
-                    title: 'Credit / Debit Card',
-                    subtitle: 'Visa, Mastercard, RuPay',
-                    icon: LucideIcons.creditCard,
-                  ),
-                  const SizedBox(height: 8),
-                  _buildPaymentOption(
-                    id: 'Netbanking',
-                    title: 'Netbanking',
-                    subtitle: 'All major Indian banks supported',
-                    icon: LucideIcons.landmark,
+                    badge: 'Recommended',
                   ),
                 ],
                 if (widget.payAtClinicEnabled) ...[
@@ -379,6 +319,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                     title: 'Pay Cash at Clinic Desk',
                     subtitle: 'Pay ₹${widget.fee} upon arrival at reception',
                     icon: LucideIcons.banknote,
+                    badge: 'Pay Later',
                   ),
                 ],
               ],
@@ -386,10 +327,13 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFFFCA5A5)),
                   ),
                   child: Row(
@@ -404,8 +348,9 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                         child: Text(
                           _errorMessage!,
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: Color(0xFFB91C1C),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
@@ -414,7 +359,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                 ),
               ],
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
               // Fee Breakdown
               Container(
@@ -474,10 +419,10 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                       widget.fee <= 0
                           ? 'No payment is due for this appointment.'
                           : widget.paymentRequired
-                          ? 'Payment is securely processed through the configured payment provider.'
+                          ? 'Payment is securely processed through Cashfree PG.'
                           : 'You can request changes from your appointments screen.',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 10,
                         color: Colors.grey.shade600,
                       ),
                     ),
@@ -489,7 +434,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
 
               // Pay & Confirm Button
               AppButton(
-                height: 48,
+                height: 50,
                 isLoading: _isProcessing,
                 icon: const Icon(
                   LucideIcons.checkCircle2,
@@ -497,7 +442,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                   color: Colors.white,
                 ),
                 text: _isProcessing
-                    ? 'Opening Razorpay Checkout…'
+                    ? 'Opening Cashfree Checkout…'
                     : widget.fee <= 0
                     ? 'Confirm Free Consultation (₹0)'
                     : _selectedMethod == 'Cash at Clinic'
@@ -506,7 +451,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                 variant: AppButtonVariant.filled,
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 onPressed: _isProcessing ? null : _handlePayment,
               ),
             ],
@@ -521,6 +466,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
     required String title,
     required String subtitle,
     required IconData icon,
+    String? badge,
   }) {
     final isSelected = _selectedMethod == id;
 
@@ -529,55 +475,107 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
         _selectedMethod = id;
         _errorMessage = null;
       }),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary5 : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 1.5 : 1,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border(
+            top: BorderSide(
+              color: isSelected ? AppColors.primary : AppColors.border,
+              width: isSelected ? 1.6 : 1,
+            ),
           ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.2),
+                    blurRadius: 4,
+                  ),
+                ]
+              : [],
         ),
         child: Row(
           children: [
-            Icon(
-              icon,
-              size: 20,
-              color: isSelected ? AppColors.primary : AppColors.secondaryDark,
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.12)
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: isSelected ? AppColors.primary : AppColors.secondaryDark,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: isSelected
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                      color: isSelected
-                          ? AppColors.primaryDark
-                          : Colors.grey.shade800,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: isSelected
+                                ? AppColors.primaryDark
+                                : Colors.grey.shade800,
+                          ),
+                        ),
+                      ),
+                      if (badge != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.primary
+                                : const Color(0xFFE2E8F0),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            badge,
+                            style: TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected
+                                  ? Colors.white
+                                  : AppColors.secondaryDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 10,
                       color: AppColors.secondaryDark,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Icon(
               isSelected ? LucideIcons.checkCircle2 : LucideIcons.circle,
-              size: 18,
+              size: 20,
               color: isSelected ? AppColors.primary : Colors.grey.shade400,
             ),
           ],
@@ -650,12 +648,8 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
       return;
     }
 
-    // 3. Online Razorpay Checkout (supports Test Mode & Live Mode)
+    // 3. Open a Cashfree session created and priced by the backend.
     final token = widget.patientToken;
-    String? intentId;
-    String activeKeyId = RazorpayConfig.keyId;
-    int payableAmount = widget.fee * 100;
-    String currency = 'INR';
 
     // If authenticated, request payment intent order from backend
     if (token != null && token.trim().isNotEmpty && token != 'test-token') {
@@ -669,21 +663,71 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
               : widget.reason.trim(),
         );
 
-        intentId = (res['orderId'] ?? res['intent_id'] ?? res['intentId'])
-            ?.toString();
-        final backendKey =
-            ((res['keyId'] ?? res['key_id']) as String?)?.trim() ?? '';
-        if (backendKey.isNotEmpty) activeKeyId = backendKey;
-        payableAmount = (res['amount'] as num?)?.toInt() ?? payableAmount;
-        currency = (res['currency'] as String?) ?? currency;
-        if (intentId == null || intentId.isEmpty) {
+        if (!mounted) return;
+        final intentId =
+            (res['orderId'] ??
+                    res['intent_id'] ??
+                    res['intentId'] ??
+                    res['order_id'])
+                ?.toString();
+        final provider = (res['provider'] ?? res['gateway'])
+            ?.toString()
+            .toLowerCase();
+        final paymentSessionId =
+            (res['payment_session_id'] ?? res['paymentSessionId'])?.toString();
+        if (provider == 'cashfree' ||
+            (paymentSessionId != null && paymentSessionId.isNotEmpty)) {
+          final session = CashfreePaymentSession(
+            orderId:
+                intentId ??
+                (res['order_id'] ?? res['orderId'])?.toString() ??
+                '',
+            paymentSessionId: paymentSessionId ?? '',
+            orderAmount: widget.fee,
+            environment:
+                (res['environment']?.toString().toUpperCase().contains(
+                      'PROD',
+                    ) ??
+                    false)
+                ? CashfreeEnvironment.production
+                : CashfreeEnvironment.sandbox,
+          );
+          final cfResult = await CashfreePaymentService.instance
+              .launchPaymentSession(context: context, session: session);
           if (!mounted) return;
-          setState(() {
-            _isProcessing = false;
-            _errorMessage = 'The secure payment order was not returned. Your appointment has not been booked. Please try again.';
-          });
+          if (cfResult.isCancelled) {
+            setState(() {
+              _isProcessing = false;
+              _errorMessage = 'Online payment was cancelled. You can retry or choose Pay at Clinic.';
+            });
+            return;
+          }
+          if (cfResult.isFailed) {
+            setState(() {
+              _isProcessing = false;
+              _errorMessage =
+                  cfResult.message ??
+                  'Payment failed. You can retry or choose Pay at Clinic.';
+            });
+            return;
+          }
+          setState(() => _isProcessing = false);
+          if (!mounted) return;
+          Navigator.pop(
+            context,
+            AppointmentPaymentResult(
+              amount: widget.fee,
+              paymentMethod: 'Cashfree',
+              paymentStatus: 'Paid',
+              transactionId: cfResult.referenceId ?? cfResult.orderId,
+              orderId: cfResult.orderId,
+            ),
+          );
           return;
         }
+        throw const FormatException(
+          'Backend did not return a Cashfree payment session.',
+        );
       } catch (e) {
         if (!mounted) return;
         final serverMessage = e is DioException && e.response?.data is Map
@@ -700,76 +744,11 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
       }
     }
 
-    if (activeKeyId.isEmpty) {
-      // In Flutter test harness or headless mock runs without RAZORPAY_KEY_ID:
-      if (kDebugMode && (token == null || token == 'test-token')) {
-        await Future.delayed(const Duration(milliseconds: 100));
-        if (!mounted) return;
-        Navigator.pop(
-          context,
-          AppointmentPaymentResult(
-            amount: widget.fee,
-            paymentMethod: _selectedMethod,
-            paymentStatus: 'Paid',
-            transactionId:
-                'TXN-CLINIC-${DateTime.now().millisecondsSinceEpoch}',
-          ),
-        );
-        return;
-      }
-
+    if (token == null || token.trim().isEmpty || token == 'test-token') {
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
-        _errorMessage = 'Razorpay Key ID is not configured. Add RAZORPAY_KEY_ID to .env or backend environment.';
-      });
-      return;
-    }
-
-    _activeIntentId = intentId;
-
-    final options = <String, dynamic>{
-      'key': activeKeyId,
-      if (intentId != null && intentId.isNotEmpty) 'order_id': intentId,
-      'amount': payableAmount,
-      'currency': currency,
-      'name': 'Dr. Hair Clinic',
-      'description':
-          'Consultation & Scalp Trichoscopy with ${widget.doctorName}',
-      'theme': {'color': '#0F766E'},
-      'prefill': {
-        'contact': widget.patientPhone ?? '',
-        'name': widget.patientName ?? '',
-      },
-      'retry': {'enabled': true, 'max_count': 2},
-      'send_sms_hash': true,
-    };
-
-    try {
-      _razorpay.open(options);
-    } catch (e) {
-      if (!mounted) return;
-      // In automated flutter test / headless runner without native plugin channel:
-      if (kDebugMode &&
-          (token == 'test-token' ||
-              widget.patientPhone == 'test-phone' ||
-              token == null)) {
-        Navigator.pop(
-          context,
-          AppointmentPaymentResult(
-            amount: widget.fee,
-            paymentMethod: _selectedMethod,
-            paymentStatus: 'Paid',
-            transactionId:
-                'TXN-CLINIC-${DateTime.now().millisecondsSinceEpoch}',
-            orderId: intentId,
-          ),
-        );
-        return;
-      }
-      setState(() {
-        _isProcessing = false;
-        _errorMessage = 'Could not start Razorpay payment: ${e.toString()}';
+        _errorMessage = 'Sign in to pay securely with Cashfree. You can also choose Pay at Clinic.';
       });
     }
   }

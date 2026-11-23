@@ -44,6 +44,8 @@ class ApiResponseCache {
     'data': data,
   });
 
+  Future<void> delete(String key) => _storage.remove(_key(key));
+
   Future<void> clear({String? namespace}) => _storage.removeByPrefix(
     namespace == null ? _keyPrefix : '$_keyPrefix${namespace}_',
   );

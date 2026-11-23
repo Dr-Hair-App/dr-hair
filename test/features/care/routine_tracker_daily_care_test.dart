@@ -46,6 +46,20 @@ void main() {
     );
   });
 
+  testWidgets('routine tracker opens the daily reminder time picker', (
+    tester,
+  ) async {
+    await pumpRoutine(tester);
+    await tester.ensureVisible(find.text('Set daily reminder'));
+    await tester.tap(find.text('Set daily reminder'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Care Reminder'), findsOneWidget);
+    final titleField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(titleField.controller?.text, 'Daily routine reminder');
+    expect(find.text('8:00 AM'), findsOneWidget);
+  });
+
   testWidgets('symptom check-in with pain recommends clinic contact', (
     tester,
   ) async {

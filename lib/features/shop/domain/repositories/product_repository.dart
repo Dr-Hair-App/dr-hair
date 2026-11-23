@@ -10,7 +10,7 @@ abstract class ProductRepository {
     int limit = 16,
   });
 
-  Future<ProductItem?> getProductById(String id);
+  Future<ProductItem?> getProductById(String id, {bool forceRefresh = false});
 
   Future<List<CategoryItem>> getCategories({String? type});
 }

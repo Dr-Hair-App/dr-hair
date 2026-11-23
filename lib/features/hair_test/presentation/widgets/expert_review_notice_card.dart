@@ -102,9 +102,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
 
   _ReviewStatus _resolveStatus() {
     final reviewed =
-        widget.isReviewed ??
-        (widget.state.assessmentStatus == 'reviewed' ||
-            widget.state.doctorCarePlan != null);
+        widget.isReviewed ?? (widget.state.assessmentStatus == 'reviewed');
     final underReview =
         widget.isUnderReview ?? widget.state.assessmentStatus == 'under_review';
     final aiStatus = widget.state.aiAssessmentStatus.trim().toLowerCase();
@@ -112,6 +110,8 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
     if (reviewed) return _ReviewStatus.reviewed;
     if (underReview) return _ReviewStatus.underReview;
     if (aiStatus == 'failed' ||
+        aiStatus == 'unavailable' ||
+        aiStatus == 'not_available' ||
         widget.state.assessmentStatus.trim().toLowerCase() ==
             'ai_processing_failed') {
       return _ReviewStatus.failed;
@@ -123,6 +123,9 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
     }
 
     final ai = widget.state.aiAssessment;
+    if (ai != null && !ai.isAvailable) {
+      return _ReviewStatus.failed;
+    }
     if (ai?.isAvailable == true && ai!.requiresClinician) {
       return _ReviewStatus.clinicianReview;
     }

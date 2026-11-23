@@ -21,7 +21,9 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
 
   Future<void> _openStore(String? value) async {
     final uri = value == null ? null : Uri.tryParse(value);
-    if (uri == null || uri.scheme != 'https' || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (mounted) {
         AppToast.showError(
           context,
@@ -37,7 +39,10 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
       builder: (context, state) {
         final policy = state.versionCheck;
         final required = policy.updateRequired || policy.maintenanceMode;
-        final showRecommended = policy.updateAvailable && !required && _dismissedVersion != policy.latestVersion;
+        final showRecommended =
+            policy.updateAvailable &&
+            !required &&
+            _dismissedVersion != policy.latestVersion;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -51,18 +56,46 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 420),
                         child: Padding(
-                          padding: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(14),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(policy.maintenanceMode ? Icons.build_circle_outlined : Icons.system_update_alt_rounded, size: 42, color: const Color(0xFF17365D)),
+                              Icon(
+                                policy.maintenanceMode
+                                    ? Icons.build_circle_outlined
+                                    : Icons.system_update_alt_rounded,
+                                size: 42,
+                                color: const Color(0xFF17365D),
+                              ),
                               const SizedBox(height: 20),
-                              Text(policy.maintenanceMode ? 'We’ll be back shortly' : 'Update required', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+                              Text(
+                                policy.maintenanceMode
+                                    ? 'We’ll be back shortly'
+                                    : 'Update required',
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                textAlign: TextAlign.center,
+                              ),
                               const SizedBox(height: 10),
-                              Text(policy.maintenanceMode ? (policy.maintenanceMessage ?? 'The app is temporarily unavailable while we make improvements.') : (policy.updateMessage ?? 'Install the latest version to continue.'), style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
-                              if (!policy.maintenanceMode && policy.latestVersion != null) ...[
+                              Text(
+                                policy.maintenanceMode
+                                    ? (policy.maintenanceMessage ??
+                                          'The app is temporarily unavailable while we make improvements.')
+                                    : (policy.updateMessage ??
+                                          'Install the latest version to continue.'),
+                                style: Theme.of(context).textTheme.bodyMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                              if (!policy.maintenanceMode &&
+                                  policy.latestVersion != null) ...[
                                 const SizedBox(height: 8),
-                                Text('Version ${policy.latestVersion}', style: Theme.of(context).textTheme.labelLarge?.copyWith(color: const Color(0xFF56708D))),
+                                Text(
+                                  'Version ${policy.latestVersion}',
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        color: const Color(0xFF56708D),
+                                      ),
+                                ),
                               ],
                               if (!policy.maintenanceMode) ...[
                                 const SizedBox(height: 24),
@@ -102,11 +135,39 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
                       padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                       child: Row(
                         children: [
-                          const Icon(Icons.system_update_alt_rounded, color: Colors.white),
+                          const Icon(
+                            Icons.system_update_alt_rounded,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 12),
-                          Expanded(child: Text(policy.updateMessage?.isNotEmpty == true ? policy.updateMessage! : 'Version ${policy.latestVersion ?? ''} is available.', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
-                          TextButton(onPressed: () => _openStore(policy.downloadUrl), child: const Text('Update', style: TextStyle(color: Color(0xFF85DED1)))),
-                          IconButton(onPressed: () => setState(() => _dismissedVersion = policy.latestVersion), icon: const Icon(Icons.close_rounded, color: Colors.white70), tooltip: 'Dismiss update'),
+                          Expanded(
+                            child: Text(
+                              policy.updateMessage?.isNotEmpty == true
+                                  ? policy.updateMessage!
+                                  : 'Version ${policy.latestVersion ?? ''} is available.',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => _openStore(policy.downloadUrl),
+                            child: const Text(
+                              'Update',
+                              style: TextStyle(color: Color(0xFF85DED1)),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => setState(
+                              () => _dismissedVersion = policy.latestVersion,
+                            ),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white70,
+                            ),
+                            tooltip: 'Dismiss update',
+                          ),
                         ],
                       ),
                     ),

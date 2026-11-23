@@ -67,18 +67,14 @@ class PatientAppointmentApi {
     required String token,
     required DateTime startsAt,
     required String reason,
-    required String razorpayOrderId,
-    required String razorpayPaymentId,
-    required String razorpaySignature,
+    required String cashfreeOrderId,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.patientAppointmentVerifyAndBook,
       data: {
         'starts_at': startsAt.toUtc().toIso8601String(),
         'reason': reason,
-        'razorpay_order_id': razorpayOrderId,
-        'razorpay_payment_id': razorpayPaymentId,
-        'razorpay_signature': razorpaySignature,
+        'cashfree_order_id': cashfreeOrderId,
       },
       options: _authorized(token),
     );

@@ -21,6 +21,13 @@ class AiAssessmentCards extends StatefulWidget {
   final String? routineError;
   final String? assessmentReferenceNo;
   final AssessmentLanguage language;
+  final double? horizontalPadding;
+  final int? selectedTab;
+  final ValueChanged<int>? onTabChanged;
+  final Key? tabsKey;
+  final bool showHeaderOnly;
+  final bool showTabsOnly;
+  final bool showContentOnly;
 
   const AiAssessmentCards({
     super.key,
@@ -35,6 +42,13 @@ class AiAssessmentCards extends StatefulWidget {
     this.routineError,
     this.assessmentReferenceNo,
     this.language = AssessmentLanguage.english,
+    this.horizontalPadding,
+    this.selectedTab,
+    this.onTabChanged,
+    this.tabsKey,
+    this.showHeaderOnly = false,
+    this.showTabsOnly = false,
+    this.showContentOnly = false,
   });
 
   @override
@@ -42,14 +56,24 @@ class AiAssessmentCards extends StatefulWidget {
 }
 
 class _AiAssessmentCardsState extends State<AiAssessmentCards> {
-  int _selectedTab =
+  int _internalSelectedTab =
       0; // 0: Possible factors, 1: Diet Plan, 2: Lifestyle, 3: Daily Regimen
+
+  int get _selectedTab => widget.selectedTab ?? _internalSelectedTab;
+
+  void _onTabSelected(int id) {
+    if (widget.onTabChanged != null) {
+      widget.onTabChanged!(id);
+    } else {
+      setState(() => _internalSelectedTab = id);
+    }
+  }
 
   @override
   void didUpdateWidget(covariant AiAssessmentCards oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.aiAssessment.nextStepType == 'doctor_appointment') {
-      _selectedTab = 0;
+      _internalSelectedTab = 0;
     }
   }
 
@@ -58,29 +82,107 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
     final ai = widget.aiAssessment;
     if (!ai.isAvailable) return _buildUnavailableCard();
 
+    final hPadding = widget.horizontalPadding ?? 0.0;
+
+    if (widget.showHeaderOnly) {
+      if (hPadding > 0) {
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: hPadding),
+          child: _buildScoreAndSummaryCard(ai),
+        );
+      }
+      return _buildScoreAndSummaryCard(ai);
+    }
+    if (widget.showTabsOnly) {
+      return KeyedSubtree(
+        key: widget.tabsKey,
+        child: _buildNavigationTabs(ai),
+      );
+    }
+    if (widget.showContentOnly) {
+      final content = AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        child: KeyedSubtree(
+          key: ValueKey<int>(_selectedTab),
+          child: _buildActiveTabContent(ai),
+        ),
+      );
+      if (hPadding > 0) {
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: hPadding),
+          child: content,
+        );
+      }
+      return content;
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 1. AI Health Score & Clinical Summary Card
-        _buildScoreAndSummaryCard(ai),
+        if (hPadding > 0)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPadding),
+            child: _buildScoreAndSummaryCard(ai),
+          )
+        else
+          _buildScoreAndSummaryCard(ai),
 
         const SizedBox(height: 16),
 
         // 2. Interactive Navigation Tabs
-        _buildNavigationTabs(ai),
+        KeyedSubtree(
+          key: widget.tabsKey,
+          child: _buildNavigationTabs(ai),
+        ),
 
         const SizedBox(height: 16),
 
         // 3. Tab Content
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: _buildActiveTabContent(ai),
-        ),
+        if (hPadding > 0)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPadding),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: KeyedSubtree(
+                key: ValueKey<int>(_selectedTab),
+                child: _buildActiveTabContent(ai),
+              ),
+            ),
+          )
+        else
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: KeyedSubtree(
+              key: ValueKey<int>(_selectedTab),
+              child: _buildActiveTabContent(ai),
+            ),
+          ),
       ],
     );
   }
 
   Widget _buildUnavailableCard() {
+    final status = widget.aiAssessment.aiStatus.toLowerCase().trim();
+    final (title, message) = switch (status) {
+      'queued' => (
+        'AI assessment queued',
+        'Your assessment is in the queue for AI analysis. You can check back shortly or try refreshing.',
+      ),
+      'processing' => (
+        'AI assessment in progress',
+        'AI is currently analyzing your assessment answers. You can check back shortly or try refreshing.',
+      ),
+      'failed' => (
+        'AI assessment needs retry',
+        'We couldn’t prepare a reliable result, so no AI score, stage, or product recommendation is shown. You can retry or ask a clinician to review your answers.',
+      ),
+      _ => (
+        'AI assessment unavailable',
+        'We couldn’t prepare a reliable result, so no AI score, stage, or product recommendation is shown. You can retry or ask a clinician to review your answers.',
+      ),
+    };
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -92,13 +194,13 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(LucideIcons.info, size: 18, color: Color(0xFF64748B)),
-              SizedBox(width: 8),
+              const Icon(LucideIcons.info, size: 18, color: Color(0xFF64748B)),
+              const SizedBox(width: 8),
               Text(
-                'AI assessment unavailable',
-                style: TextStyle(
+                title,
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF0F172A),
@@ -107,9 +209,9 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             ],
           ),
           const SizedBox(height: 7),
-          const Text(
-            'We couldn’t prepare a reliable result, so no AI score, stage, or product recommendation is shown. You can retry or ask a clinician to review your answers.',
-            style: TextStyle(
+          Text(
+            message,
+            style: const TextStyle(
               fontSize: 12,
               height: 1.45,
               color: Color(0xFF475569),
@@ -159,7 +261,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -182,13 +284,13 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.sparkles, color: Colors.white, size: 13),
+                    Icon(LucideIcons.sparkles, color: Colors.white, size: 12),
                     SizedBox(width: 5),
                     Text(
                       'Dr. Hair Assistant',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
                       ),
@@ -215,7 +317,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
 
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -223,7 +325,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               Text(
                 '$score',
                 style: const TextStyle(
-                  fontSize: 36,
+                  fontSize: 34,
                   height: 1,
                   fontWeight: FontWeight.w800,
                   color: AppColors.primaryDark,
@@ -235,23 +337,23 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 child: Text(
                   '/100',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF64748B),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   AssessmentTranslations.translateStage(
                     ai.stageClassification,
                     widget.language,
                   ),
-                  textAlign: TextAlign.end,
+                  textAlign: TextAlign.justify,
                   style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.3,
+                    fontSize: 12,
+                    height: 1.2,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                   ),
@@ -262,14 +364,19 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
 
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.info, size: 15, color: AppColors.primary),
+                const Icon(
+                  LucideIcons.info,
+                  size: 15,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -318,7 +425,10 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
     final tabs = <({int id, String title, IconData icon})>[
       (
         id: 0,
-        title: AssessmentTranslations.t('tab_possible_factors', widget.language),
+        title: AssessmentTranslations.t(
+          'tab_possible_factors',
+          widget.language,
+        ),
         icon: LucideIcons.activity,
       ),
       (
@@ -338,20 +448,23 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
       ),
     ];
 
+    final double hPadding = widget.horizontalPadding ?? 16.0;
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: EdgeInsets.symmetric(horizontal: hPadding),
       child: Row(
         children: List.generate(tabs.length, (index) {
           final tab = tabs[index];
           final isSelected = _selectedTab == tab.id;
+          final isLast = index == tabs.length - 1;
           return Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: EdgeInsets.only(right: isLast ? 0 : 8),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => setState(() => _selectedTab = tab.id),
+                onTap: () => _onTabSelected(tab.id),
                 borderRadius: BorderRadius.circular(20),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
@@ -367,15 +480,6 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                           ? AppColors.primary
                           : const Color(0xFFE2E8F0),
                     ),
-                    boxShadow: isSelected
-                        ? [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]
-                        : null,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -456,7 +560,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
           (cause) => Container(
             width: double.infinity,
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
@@ -483,7 +587,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                     color: Color(0xFF0F172A),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 2),
                 Text(
                   AssessmentTranslations.translateRootCauseExplanation(
                     cause.factor,
@@ -745,7 +849,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 Text(
                   'Trichology Oiling Guidelines',
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFFB45309),
                   ),
@@ -772,7 +876,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 Text(
                   'Restorative Sleep & Cortisol Management',
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF4338CA),
                   ),

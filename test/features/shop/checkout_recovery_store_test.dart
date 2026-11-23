@@ -31,7 +31,7 @@ void main() {
     await recovery.save(
       ownerLogin: ' Patient@Example.test ',
       idempotencyKey: 'checkout-1',
-      fingerprint: 'address|product|razorpay',
+      fingerprint: 'address|product|cashfree',
       checkout: {
         'order': {'order_id': 'ORD-1'},
         'paymentIntent': {'intentId': 'order_1', 'amount': 50000},
