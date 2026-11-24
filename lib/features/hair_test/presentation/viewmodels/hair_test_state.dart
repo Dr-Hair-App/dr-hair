@@ -213,8 +213,19 @@ class HairTestState {
   static const List<String> requiredPhotoLabels = [
     'Front Hairline',
     'Crown / Top',
-    'Side Profile / Temples',
+    'Left Side / Temple',
+    'Right Side / Temple',
+    'Back Scalp',
   ];
+
+  bool get hasAllRequiredPhotos => requiredPhotoLabels.every((label) {
+    if (hasPhoto(label)) return true;
+    if (label == 'Left Side / Temple') {
+      return hasPhoto('Side Profile / Temples') || hasPhoto('Side Profile');
+    }
+    if (label == 'Back Scalp') return hasPhoto('Back / Vertex');
+    return false;
+  });
 
   bool isPhotoConfirmed(String label, [List<String> aliases = const []]) {
     final allKeys = [label, ...aliases];
@@ -228,23 +239,38 @@ class HairTestState {
   }
 
   bool get areAllPhotosConfirmed {
-    final frontConfirmed = isPhotoConfirmed(
-      'Front Hairline',
-      const ['photo_front', 'front'],
-    );
-    final topConfirmed = isPhotoConfirmed(
-      'Crown / Top',
-      const ['photo_top', 'top', 'crown'],
-    );
-    final sideConfirmed = isPhotoConfirmed(
+    final frontConfirmed = isPhotoConfirmed('Front Hairline', const [
+      'photo_front',
+      'front',
+    ]);
+    final topConfirmed = isPhotoConfirmed('Crown / Top', const [
+      'photo_top',
+      'top',
+      'crown',
+    ]);
+    final leftConfirmed = isPhotoConfirmed('Left Side / Temple', const [
+      'photo_left',
+      'left',
       'Side Profile / Temples',
-      const ['photo_left', 'left', 'side'],
-    );
-    return frontConfirmed && topConfirmed && sideConfirmed;
+      'Side Profile',
+    ]);
+    final rightConfirmed = isPhotoConfirmed('Right Side / Temple', const [
+      'photo_right',
+      'right',
+    ]);
+    final backConfirmed = isPhotoConfirmed('Back Scalp', const [
+      'photo_back',
+      'back',
+      'Back / Vertex',
+    ]);
+    return frontConfirmed &&
+        topConfirmed &&
+        leftConfirmed &&
+        rightConfirmed &&
+        backConfirmed;
   }
 
-  bool get isAnalyzingPhoto =>
-      photoAnalysis.values.any((a) => a.isAnalyzing);
+  bool get isAnalyzingPhoto => photoAnalysis.values.any((a) => a.isAnalyzing);
   bool get hasNonHairPhoto =>
       photoAnalysis.values.any((a) => a.status == HairDetectionStatus.notHair);
   bool get hasPersonMismatchPhoto => photoAnalysis.values.any(

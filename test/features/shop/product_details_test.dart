@@ -8,6 +8,8 @@ import 'package:dr_hair/features/shop/data/models/category_model.dart';
 import 'package:dr_hair/features/shop/data/datasources/commerce_remote_data_source.dart';
 import 'package:dr_hair/features/shop/data/services/pincode_delivery_service.dart';
 import 'package:dr_hair/features/shop/presentation/viewmodels/cart_cubit.dart';
+import 'package:dr_hair/features/reviews/data/datasources/review_remote_data_source.dart';
+import 'package:dr_hair/features/reviews/data/models/review_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,10 +22,17 @@ import '../../helpers/product_test_fixtures.dart';
 class _ProductDetailsRepository implements ProductRepository {
   final ProductItem? product;
   final Object? failure;
+  final List<ProductItem> products;
   bool? lastForceRefresh;
+  bool? lastProductsForceRefresh;
+  String? lastCategory;
   int requests = 0;
 
-  _ProductDetailsRepository({this.product, this.failure});
+  _ProductDetailsRepository({
+    this.product,
+    this.failure,
+    this.products = const [],
+  });
 
   @override
   Future<({List<ProductItem> items, bool hasMore, int total})> getProducts({
@@ -32,7 +41,12 @@ class _ProductDetailsRepository implements ProductRepository {
     String? query,
     int page = 1,
     int limit = 16,
-  }) async => (items: <ProductItem>[], hasMore: false, total: 0);
+    bool forceRefresh = false,
+  }) async {
+    lastCategory = category;
+    lastProductsForceRefresh = forceRefresh;
+    return (items: products, hasMore: false, total: products.length);
+  }
 
   @override
   Future<ProductItem?> getProductById(
@@ -47,6 +61,26 @@ class _ProductDetailsRepository implements ProductRepository {
 
   @override
   Future<List<CategoryItem>> getCategories({String? type}) async => const [];
+}
+
+class _FakeProductReviewRemoteDataSource extends ReviewRemoteDataSource {
+  final List<ReviewModel> reviews;
+  String? requestedProductId;
+  String? requestedCategory;
+
+  _FakeProductReviewRemoteDataSource(this.reviews) : super(dio: Dio());
+
+  @override
+  Future<List<ReviewModel>> getReviews({
+    String? category,
+    String? productId,
+    int? page,
+    bool forceRefresh = false,
+  }) async {
+    requestedCategory = category;
+    requestedProductId = productId;
+    return reviews;
+  }
 }
 
 class _FakeSharePlatform extends SharePlatform {
@@ -113,7 +147,7 @@ class _CartAwareMaterialApp extends StatelessWidget {
 
 void main() {
   group('ProductSupplyPlan backend plans', () {
-    test('preserves one configured plan without inventing other prices', () {
+    test('adds quantity backed 2 and 3 month choices to a one month plan', () {
       final adminPlans = [
         const ProductSupplyPlan(
           title: '1 Month',
@@ -124,10 +158,19 @@ void main() {
       ];
 
       final plans = ProductSupplyPlan.ensureThreePlans(adminPlans);
-      expect(plans.length, 1);
+      expect(plans.length, 3);
       expect(plans[0].title, '1 Month');
       expect(plans[0].price, 1000);
       expect(plans[0].mrp, 1500);
+      expect(plans[1].selectionTitle, '2 Months');
+      expect(plans[1].title, '1 Month');
+      expect(plans[1].packageQuantity, 2);
+      expect(plans[1].packagePrice, 2000);
+      expect(plans[1].packageMrp, 3000);
+      expect(plans[2].selectionTitle, '3 Months');
+      expect(plans[2].packageQuantity, 3);
+      expect(plans[2].packagePrice, 3000);
+      expect(plans[2].monthlyPrice, 1000);
     });
 
     test('when admin provides 3 plans, preserves all admin plans', () {
@@ -191,6 +234,71 @@ void main() {
       expect(cubit.state.activeTab, 0);
       expect(cubit.state.product.name, 'Follicle Booster Serum');
     });
+
+    test(
+      'loads only in stock recommendations from the exact category',
+      () async {
+        final sameCategory = ProductItem.fromJson({
+          ...ProductTestFixtures.follicleSerum.toJson(),
+          'id': 'another-hair-product',
+          'name': 'Another Hair Product',
+        });
+        final repository = _ProductDetailsRepository(
+          products: [sameCategory, ProductTestFixtures.biotinComplex],
+        );
+        final detailCubit = ProductDetailsCubit(
+          initialProduct: ProductTestFixtures.follicleSerum,
+          repository: repository,
+        );
+
+        await detailCubit.loadRecommendations(forceRefresh: true);
+
+        expect(repository.lastCategory, 'Hair');
+        expect(repository.lastProductsForceRefresh, true);
+        expect(detailCubit.state.recommendedProducts, [sameCategory]);
+        await detailCubit.close();
+      },
+    );
+
+    test(
+      'loads reviews lazily for the product and rejects other product IDs',
+      () async {
+        const currentReview = ReviewModel(
+          id: 'current-review',
+          productId: 'test-follicle-serum',
+          name: 'Product patient',
+          rating: 5,
+          category: 'Product',
+          comment: 'Useful review',
+          verified: true,
+        );
+        const unrelatedReview = ReviewModel(
+          id: 'unrelated-review',
+          productId: 'another-product',
+          name: 'Different product patient',
+          rating: 4,
+          category: 'Product',
+          comment: 'Not for this product',
+          verified: true,
+        );
+        final reviews = _FakeProductReviewRemoteDataSource([
+          currentReview,
+          unrelatedReview,
+        ]);
+        final detailCubit = ProductDetailsCubit(
+          initialProduct: ProductTestFixtures.follicleSerum,
+          reviewDataSource: reviews,
+        );
+
+        detailCubit.selectTab(4);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(reviews.requestedCategory, 'product');
+        expect(reviews.requestedProductId, 'test-follicle-serum');
+        expect(detailCubit.state.productReviews, [currentReview]);
+        await detailCubit.close();
+      },
+    );
 
     test(
       'route hydration fetches full product details despite a list item',
@@ -364,17 +472,7 @@ void main() {
           findsOneWidget,
         );
 
-        // Increment quantity (+ button)
-        await tester.tap(find.byIcon(LucideIcons.plus));
-        await tester.pumpAndSettle();
-        expect(find.text('2'), findsWidgets);
-
-        // Decrement quantity (- button)
-        await tester.tap(find.byIcon(LucideIcons.minus));
-        await tester.pumpAndSettle();
-        expect(find.text('1'), findsWidgets);
-
-        // Remove item from cart by tapping minus button on quantity 1 (trash icon)
+        // Remove item from cart by tapping delete button (trash icon)
         await tester.tap(find.byIcon(LucideIcons.trash2));
         await tester.pumpAndSettle();
         expect(find.textContaining('Add to cart'), findsOneWidget);
@@ -490,7 +588,32 @@ void main() {
       tester,
     ) async {
       ProductItem.clearCachedProducts();
-      ProductItem.cacheProducts(ProductTestFixtures.catalog);
+      ProductItem.cacheProducts([
+        ...ProductTestFixtures.catalog,
+        ProductItem(
+          id: 'test-hair-category-shampoo',
+          name: 'Hair Care Shampoo',
+          subtitle: 'Gentle daily cleanser',
+          category: 'Hair',
+          rootCause: 'hair',
+          rating: 4.5,
+          reviewsCount: 3,
+          inStock: true,
+          images: const [],
+          supplyPlans: const [
+            ProductSupplyPlan(
+              title: '1 Month',
+              subtitle: 'One bottle',
+              price: 500,
+              mrp: 700,
+            ),
+          ],
+          benefits: const [],
+          ingredients: const [],
+          usageSteps: const [],
+          clinicalMetrics: const [],
+        ),
+      ]);
       tester.view.physicalSize = const Size(420, 920);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -510,9 +633,63 @@ void main() {
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
       await tester.pumpAndSettle();
 
-      expect(find.text('You May Also Like'), findsOneWidget);
-      // Suggestions should include other catalog items like Biotin Growth Complex
-      expect(find.text('Biotin Growth Complex'), findsOneWidget);
+      expect(find.text('Recommended for you'), findsOneWidget);
+      expect(find.text('More in Hair'), findsOneWidget);
+      expect(find.text('Hair Care Shampoo'), findsOneWidget);
+      expect(find.text('Biotin Growth Complex'), findsNothing);
+    });
+
+    testWidgets('product reviews tab loads and renders verified API reviews', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 920);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final reviews = _FakeProductReviewRemoteDataSource([
+        const ReviewModel(
+          id: 'review-1',
+          productId: 'test-follicle-serum',
+          name: 'Verified patient',
+          rating: 5,
+          category: 'Product',
+          comment: 'The product was easy to use.',
+          verified: false,
+        ),
+      ]);
+      final detailCubit = ProductDetailsCubit(
+        initialProduct: ProductTestFixtures.follicleSerum,
+        reviewDataSource: reviews,
+      );
+      addTearDown(detailCubit.close);
+
+      await tester.pumpWidget(
+        _CartAwareMaterialApp(home: ProductDetailsView(cubit: detailCubit)),
+      );
+      await tester.tap(find.text('(12 reviews)'));
+      await tester.pumpAndSettle();
+      for (var attempt = 0; attempt < 5; attempt++) {
+        if (find.text('Reviews').evaluate().isNotEmpty) break;
+        await tester.drag(
+          find.byType(CustomScrollView).first,
+          const Offset(0, -650),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Reviews'), findsOneWidget);
+      await tester.ensureVisible(find.text('Reviews'));
+      await tester.tap(find.text('Reviews'));
+      await tester.pumpAndSettle();
+      expect(detailCubit.state.activeTab, 4);
+      expect(detailCubit.state.productReviews, hasLength(1));
+      await tester.ensureVisible(find.text('Product patient'));
+
+      expect(reviews.requestedProductId, 'test-follicle-serum');
+      expect(find.text('Product patient'), findsOneWidget);
+      expect(find.text('The product was easy to use.'), findsOneWidget);
+      expect(find.text('Verified'), findsNothing);
     });
 
     testWidgets(
@@ -543,9 +720,8 @@ void main() {
           find.byKey(const ValueKey('product-added-controls')),
           findsOneWidget,
         );
-        expect(find.text('View'), findsOneWidget);
+        expect(find.byIcon(LucideIcons.shoppingBag), findsWidgets);
         expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
-        expect(find.byIcon(LucideIcons.plus), findsOneWidget);
       },
     );
 
@@ -598,7 +774,7 @@ void main() {
     );
 
     testWidgets(
-      'Product with one configured plan does not invent package prices',
+      'Product with one monthly plan offers quantity backed month options',
       (tester) async {
         tester.view.physicalSize = const Size(420, 920);
         tester.view.devicePixelRatio = 1.0;
@@ -631,14 +807,33 @@ void main() {
           clinicalMetrics: const [],
         );
 
+        final cartCubit = CartCubit(
+          cache: AppLocalCache.inMemory(),
+          syncWithBackend: false,
+        );
+        addTearDown(cartCubit.close);
         await tester.pumpWidget(
-          _CartAwareMaterialApp(
-            home: ProductDetailsView(initialProduct: singlePlanProduct),
+          BlocProvider<CartCubit>.value(
+            value: cartCubit,
+            child: MaterialApp(
+              home: ProductDetailsView(initialProduct: singlePlanProduct),
+            ),
           ),
         );
 
         expect(find.text('1 Month'), findsOneWidget);
+        expect(find.text('2 Months'), findsOneWidget);
+        expect(find.text('3 Months'), findsOneWidget);
         expect(find.textContaining('Add to cart · ₹1000'), findsOneWidget);
+        await tester.tap(find.text('3 Months'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Add to cart · ₹3000'), findsOneWidget);
+        await tester.tap(find.textContaining('Add to cart'));
+        await tester.pumpAndSettle();
+        expect(cartCubit.state.items, hasLength(1));
+        expect(cartCubit.state.items.single['plan'], '1 Month');
+        expect(cartCubit.state.items.single['price'], 1000);
+        expect(cartCubit.state.items.single['quantity'], 3);
       },
     );
 

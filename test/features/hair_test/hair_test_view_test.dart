@@ -1,6 +1,7 @@
 import 'package:dr_hair/core/storage/app_local_cache.dart';
 import 'package:dr_hair/features/hair_test/domain/models/hair_photo_analysis.dart';
 import 'package:dr_hair/features/hair_test/presentation/viewmodels/hair_test_cubit.dart';
+import 'package:dr_hair/features/hair_test/presentation/viewmodels/hair_test_state.dart';
 import 'package:dr_hair/features/hair_test/presentation/views/hair_test_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,6 +116,32 @@ void main() {
       // Back on step 0: Back button is smoothly hidden again
       expect(find.text('Back'), findsNothing);
       expect(find.text('Continue'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'shows five scalp photo angles without overflow on compact phones',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final cubit = HairTestCubit();
+      cubit.emit(cubit.state.copyWith(currentStep: 9));
+      await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
+      await tester.pumpAndSettle();
+
+      for (final label in HairTestState.requiredPhotoLabels) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.textContaining('Add all 5 scalp views'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await cubit.close();
     },
   );
 
@@ -360,8 +387,7 @@ void main() {
               photoPath: crownPath,
               status: HairDetectionStatus.personMismatch,
               confidence: 0.96,
-              message:
-                  'Photos appear to be of different people. Please ensure all 3 photos are of the same person.',
+              message: 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
               details: 'Hair texture and skin tone do not match.',
             ),
           },
@@ -374,7 +400,7 @@ void main() {
 
       expect(
         find.text(
-          'Photos appear to be of different people. Please ensure all 3 photos belong to the same person.',
+          'Photos may show different people. Check that all five views are of you, then replace any incorrect photo.',
         ),
         findsOneWidget,
       );

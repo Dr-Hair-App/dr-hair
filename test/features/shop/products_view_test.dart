@@ -40,6 +40,7 @@ class _FakeProductRepo implements ProductRepository {
     String? query,
     int page = 1,
     int limit = 16,
+    bool forceRefresh = false,
   }) async {
     productRequests.add((
       rootCause: rootCause,

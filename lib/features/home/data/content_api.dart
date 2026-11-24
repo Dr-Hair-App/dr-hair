@@ -14,6 +14,7 @@ class ContentItem {
   final String actionUrl;
   final String placement;
   final String status;
+  final Map<String, dynamic> metadata;
   final String? approvedBy;
 
   const ContentItem({
@@ -26,6 +27,7 @@ class ContentItem {
     this.actionUrl = '',
     this.placement = 'home',
     this.status = 'published',
+    this.metadata = const {},
     this.approvedBy,
   });
 
@@ -43,6 +45,9 @@ class ContentItem {
       actionUrl: json['actionUrl']?.toString() ?? '',
       placement: json['placement']?.toString() ?? 'home',
       status: json['status']?.toString() ?? 'published',
+      metadata: json['metadata'] is Map
+          ? Map<String, dynamic>.from(json['metadata'] as Map)
+          : const <String, dynamic>{},
       approvedBy: prov['approved_by']?.toString(),
     );
   }
@@ -57,6 +62,7 @@ class ContentItem {
     'actionUrl': actionUrl,
     'placement': placement,
     'status': status,
+    'metadata': metadata,
     if (approvedBy != null) 'provenance': {'approved_by': approvedBy},
   };
 }

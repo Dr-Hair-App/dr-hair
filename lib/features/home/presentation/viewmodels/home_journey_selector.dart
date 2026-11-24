@@ -38,7 +38,7 @@ class HomeJourneySelector {
     required HairTestState hairState,
     required CareState careState,
   }) {
-    if (!hairState.isCompleted || hairState.isRetesting) {
+    if (!hairState.isCompleted) {
       final inProgress = hasAssessmentProgress(hairState);
       return HomeJourneyAction(
         title: inProgress

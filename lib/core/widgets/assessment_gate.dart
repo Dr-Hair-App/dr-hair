@@ -30,17 +30,13 @@ class _AssessmentRequiredRouteState extends State<AssessmentRequiredRoute> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final assessment = context.read<HairTestCubit?>()?.state;
-      if (assessment != null &&
-          assessment.isCompleted &&
-          !assessment.isRetesting) {
+      if (assessment != null && assessment.isCompleted) {
         return;
       }
       await showAssessmentRequiredSheet(context);
       if (!mounted) return;
       final updatedAssessment = context.read<HairTestCubit?>()?.state;
-      if (updatedAssessment != null &&
-          updatedAssessment.isCompleted &&
-          !updatedAssessment.isRetesting) {
+      if (updatedAssessment != null && updatedAssessment.isCompleted) {
         return;
       }
       if (context.canPop()) context.pop();
@@ -50,8 +46,7 @@ class _AssessmentRequiredRouteState extends State<AssessmentRequiredRoute> {
   @override
   Widget build(BuildContext context) {
     final assessment = context.watch<HairTestCubit?>()?.state;
-    final allowed =
-        assessment != null && assessment.isCompleted && !assessment.isRetesting;
+    final allowed = assessment != null && assessment.isCompleted;
     if (allowed) return widget.child;
     return const Scaffold(
       backgroundColor: AppColors.background,

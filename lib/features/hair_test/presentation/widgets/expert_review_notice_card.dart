@@ -29,6 +29,7 @@ class ExpertReviewNoticeCard extends StatefulWidget {
   final bool showReference;
   final String? titleOverride;
   final String? messageOverride;
+  final String? reviewerNameOverride;
   final String? actionLabel;
   final VoidCallback? onPressed;
   final String? secondaryActionLabel;
@@ -47,6 +48,7 @@ class ExpertReviewNoticeCard extends StatefulWidget {
     this.showReference = false,
     this.titleOverride,
     this.messageOverride,
+    this.reviewerNameOverride,
     this.actionLabel,
     this.onPressed,
     this.secondaryActionLabel,
@@ -225,6 +227,10 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
   };
 
   String? _reviewerName() {
+    if (widget.reviewerNameOverride != null &&
+        widget.reviewerNameOverride!.trim().isNotEmpty) {
+      return widget.reviewerNameOverride!.trim();
+    }
     final plan = widget.state.doctorCarePlan;
     if (plan == null) return null;
     for (final key in ['doctor_name', 'reviewed_by']) {
@@ -261,7 +267,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
       ),
       child: Container(
         width: double.infinity,
-        padding: widget.padding ?? EdgeInsets.all(_isCompact ? 14 : 18),
+        padding: widget.padding ?? EdgeInsets.all(_isCompact ? 14 : 16),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(_isCompact ? 18 : 20),
@@ -348,7 +354,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                               ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Text(
                           title,
                           maxLines: 2,
@@ -381,7 +387,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Padding(
               padding: EdgeInsets.only(left: _isCompact ? 52 : 56),
               child: Text(

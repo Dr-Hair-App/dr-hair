@@ -213,7 +213,7 @@ Widget careCard({
   margin: margin,
   padding: padding,
   decoration: BoxDecoration(
-    color: backgroundColor ?? Colors.white,
+    color: Colors.white,
     borderRadius: borderRadius ?? BorderRadius.circular(20),
     border: border ?? Border.all(color: AppColors.border),
     boxShadow: [

@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import '../../helpers/product_test_fixtures.dart';
 
+import 'package:dio/dio.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,7 @@ import 'package:dr_hair/features/home/domain/models/home_action_card.dart';
 import 'package:dr_hair/features/home/presentation/viewmodels/home_summary_cubit.dart';
 import 'package:dr_hair/features/home/presentation/viewmodels/home_summary_state.dart';
 import 'package:dr_hair/features/home/presentation/views/home_view.dart';
+import 'package:dr_hair/features/home/data/content_api.dart';
 import 'package:dr_hair/core/theme/app_theme.dart';
 import 'package:dr_hair/features/shop/data/models/category_model.dart';
 import 'package:dr_hair/features/shop/data/models/product_model.dart';
@@ -29,7 +34,12 @@ import '../../helpers/video_test_fixtures.dart';
 class _FakeReviewRemoteDataSource extends Fake
     implements ReviewRemoteDataSource {
   @override
-  Future<List<ReviewModel>> getReviews({String? category, int? page}) async {
+  Future<List<ReviewModel>> getReviews({
+    String? category,
+    String? productId,
+    int? page,
+    bool forceRefresh = false,
+  }) async {
     return const [
       ReviewModel(
         id: 'rev-1',
@@ -50,6 +60,7 @@ class _FakeHomeProductRepository implements ProductRepository {
     String? query,
     int page = 1,
     int limit = 20,
+    bool forceRefresh = false,
   }) async {
     final items = ProductTestFixtures.catalog.take(limit).toList();
     return (items: items, hasMore: false, total: items.length);
@@ -85,6 +96,7 @@ class _PendingProductRepository implements ProductRepository {
     String? query,
     int page = 1,
     int limit = 20,
+    bool forceRefresh = false,
   }) => pendingFuture;
 
   @override
@@ -147,6 +159,7 @@ class _CountingProductRepository extends _FakeHomeProductRepository {
     String? query,
     int page = 1,
     int limit = 20,
+    bool forceRefresh = false,
   }) {
     calls++;
     return super.getProducts(
@@ -180,13 +193,110 @@ class _CountingHomeVideoRepository extends _EmptyHomeVideoRepository {
   }
 }
 
+class _BannerContentAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode({
+        'status': 'success',
+        'data': [
+          {
+            'id': 'banner-product-1',
+            'type': 'banner',
+            'title': 'Care starts today',
+            'subtitle': 'A focused hair care plan',
+            'imageUrl': '',
+            'actionUrl': '/products/prd-hero-01',
+            'placement': 'home',
+            'status': 'published',
+            'metadata': {
+              'bannerPlacement': 'Home hero',
+              'category': 'Personal Care',
+              'ctaText': 'Shop this product',
+              'heightPercent': 34,
+              'richTextTitle': true,
+              'titleColor': '#19375e',
+              'titleAccentText': 'today',
+              'titleAccentColor': '#0b8980',
+              'layers': {
+                'image': {
+                  'x': 38,
+                  'y': 30,
+                  'width': 78,
+                  'height': 70,
+                  'z': 0,
+                  'visible': true,
+                  'fit': 'contain',
+                },
+                'badge': {
+                  'x': 6,
+                  'y': 17,
+                  'width': 49,
+                  'height': 12,
+                  'z': 2,
+                  'visible': true,
+                },
+                'title': {
+                  'x': 6,
+                  'y': 33,
+                  'width': 75,
+                  'height': 24,
+                  'z': 3,
+                  'visible': true,
+                },
+                'subtitle': {
+                  'x': 6,
+                  'y': 59,
+                  'width': 70,
+                  'height': 14,
+                  'z': 4,
+                  'visible': true,
+                },
+                'cta': {
+                  'x': 6,
+                  'y': 76,
+                  'width': 52,
+                  'height': 17,
+                  'z': 5,
+                  'visible': true,
+                },
+              },
+            },
+          },
+        ],
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _CountingReviewDataSource extends _FakeReviewRemoteDataSource {
   int calls = 0;
 
   @override
-  Future<List<ReviewModel>> getReviews({String? category, int? page}) {
+  Future<List<ReviewModel>> getReviews({
+    String? category,
+    String? productId,
+    int? page,
+    bool forceRefresh = false,
+  }) {
     calls++;
-    return super.getReviews(category: category, page: page);
+    return super.getReviews(
+      category: category,
+      productId: productId,
+      page: page,
+      forceRefresh: forceRefresh,
+    );
   }
 }
 
@@ -218,6 +328,7 @@ void main() {
   Widget buildHomeView({
     VoidCallback? onStartHairTest,
     ReviewRemoteDataSource? reviewDataSource,
+    ContentApi? contentApi,
   }) {
     return MultiBlocProvider(
       providers: [
@@ -232,6 +343,7 @@ void main() {
             productRepository: _FakeHomeProductRepository(),
             videoRepository: _FakeHomeVideoRepository(),
             reviewDataSource: reviewDataSource ?? _FakeReviewRemoteDataSource(),
+            contentApi: contentApi,
           ),
         ),
       ),
@@ -282,6 +394,67 @@ void main() {
     expect(find.text('Voices of Success'), findsNothing);
     expect(find.text('Real Patient Stories'), findsNothing);
   });
+
+  testWidgets(
+    'managed home banner renders rich title and opens its product route',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ContentApi.clearCache();
+      });
+      ContentApi.clearCache();
+      final dio = Dio()..httpClientAdapter = _BannerContentAdapter();
+      final contentApi = ContentApi(dio: dio);
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => MultiBlocProvider(
+              providers: [
+                BlocProvider<CareCubit>(create: (_) => CareCubit()),
+                BlocProvider<HairTestCubit>(create: (_) => HairTestCubit()),
+              ],
+              child: Scaffold(
+                body: HomeView(
+                  onStartHairTest: () {},
+                  contentApi: contentApi,
+                  productRepository: _FakeHomeProductRepository(),
+                  videoRepository: _EmptyHomeVideoRepository(),
+                  reviewDataSource: _FakeReviewRemoteDataSource(),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/products/:productId',
+            builder: (context, state) => Scaffold(
+              body: Text(
+                'Product destination: ${state.pathParameters['productId']}',
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Care starts today'), findsOneWidget);
+      expect(find.text('today'), findsOneWidget);
+      expect(find.text('Personal Care'), findsOneWidget);
+      expect(find.text('Shop this product'), findsOneWidget);
+      await tester.tap(find.text('Shop this product'));
+      await tester.pumpAndSettle();
+      expect(find.text('Product destination: prd-hero-01'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'HomeView prioritizes products and care access before optional information',

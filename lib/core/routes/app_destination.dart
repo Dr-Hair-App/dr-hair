@@ -57,6 +57,35 @@ class AppDestination {
     return AppDestination.fromJson(data);
   }
 
+  /// Parses the limited set of destinations offered by the home banner editor.
+  /// Keep this narrower than notification routing so banners cannot send
+  /// patients to unrelated account or inbox screens.
+  static AppDestination? fromBannerRoute(String rawRoute) {
+    final uri = Uri.tryParse(rawRoute.trim());
+    if (uri == null ||
+        uri.hasScheme ||
+        uri.hasAuthority ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !uri.path.startsWith('/')) {
+      return null;
+    }
+    const bannerScreens = <String, String>{
+      '/hair-test': 'hair_test',
+      '/products': 'products',
+      '/videos': 'videos',
+      '/reviews': 'reviews',
+      '/clinic-appointment': 'clinic_appointment',
+    };
+    final screen = bannerScreens[uri.path];
+    if (screen != null) return AppDestination.screen(screen);
+    if (uri.pathSegments case ['products', final id]
+        when _safeProductId.hasMatch(id)) {
+      return AppDestination.product(id);
+    }
+    return null;
+  }
+
   String? get location {
     if (type == 'report') {
       final id = entityId?.trim() ?? '';

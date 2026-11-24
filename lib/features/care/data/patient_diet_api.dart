@@ -6,11 +6,13 @@ import '../domain/models/care_models.dart';
 
 class PatientDietPlanResponse {
   final List<DietMeal> meals;
+  final List<DietFoodSuggestion> suggestions;
   final String treatmentName;
   final String doctorName;
 
   const PatientDietPlanResponse({
     required this.meals,
+    this.suggestions = const [],
     this.treatmentName = '',
     this.doctorName = '',
   });
@@ -39,11 +41,43 @@ class PatientDietApi {
         .whereType<Map<String, dynamic>>()
         .map((m) => DietMeal.fromJson(m))
         .toList();
+    final suggestions = (data['patient_diet_suggestions'] as List? ?? const [])
+        .whereType<Map>()
+        .map(
+          (item) =>
+              DietFoodSuggestion.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .where(
+          (item) => item.id.isNotEmpty && item.name.isNotEmpty && item.active,
+        )
+        .toList();
 
     return PatientDietPlanResponse(
       meals: meals,
+      suggestions: suggestions,
       treatmentName: data['treatment_name'] as String? ?? '',
       doctorName: data['doctor_name'] as String? ?? '',
+    );
+  }
+
+  Future<void> savePatientDietSuggestions({
+    required String token,
+    required String referenceNo,
+    required List<DietFoodSuggestion> suggestions,
+  }) async {
+    await _dio.put<Map<String, dynamic>>(
+      '${ApiEndpoints.patientDietPlan}/suggestions',
+      data: {
+        'reference_no': referenceNo,
+        'suggestions': suggestions.map((item) => item.toJson()).toList(),
+      },
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+      ),
     );
   }
 }

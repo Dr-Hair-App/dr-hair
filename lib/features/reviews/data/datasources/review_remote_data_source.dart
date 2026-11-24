@@ -42,10 +42,17 @@ class ReviewRemoteDataSource {
     ApiResponseCache().clear(namespace: 'reviews');
   }
 
-  Future<List<ReviewModel>> getReviews({String? category, int? page}) async {
-    final key = '${category?.trim().toLowerCase() ?? 'all'}|${page ?? 1}';
+  Future<List<ReviewModel>> getReviews({
+    String? category,
+    String? productId,
+    int? page,
+    bool forceRefresh = false,
+  }) async {
+    final cleanProductId = productId?.trim() ?? '';
+    final key =
+        '${category?.trim().toLowerCase() ?? 'all'}|${cleanProductId.toLowerCase()}|${page ?? 1}';
     final cached = _cache[key];
-    if (cached != null && !cached.isExpired) {
+    if (!forceRefresh && cached != null && !cached.isExpired) {
       return cached.items;
     }
 
@@ -61,7 +68,7 @@ class ReviewRemoteDataSource {
               (item) => ReviewModel.fromJson(Map<String, dynamic>.from(item)),
             )
             .toList(growable: false);
-        if (record?['is_fresh'] == true) {
+        if (!forceRefresh && record?['is_fresh'] == true) {
           _cache[key] = _ReviewCacheEntry(stale, _cacheTtl);
           return stale;
         }
@@ -74,6 +81,7 @@ class ReviewRemoteDataSource {
           ApiEndpoints.reviewsGet,
           queryParameters: {
             if (category != null && category != 'All') 'category': category,
+            if (cleanProductId.isNotEmpty) 'product_id': cleanProductId,
             'page': ?page,
           },
           options: Options(extra: const {'silent': true}),
@@ -90,6 +98,9 @@ class ReviewRemoteDataSource {
           throw const FormatException('Review response is invalid.');
         }
 
+        final isProductScopedQuery =
+            category?.trim().toLowerCase() == 'product' &&
+            cleanProductId.isNotEmpty;
         final items = rawList
             .whereType<Map<String, dynamic>>()
             .map(ReviewModel.fromJson)
@@ -99,7 +110,7 @@ class ReviewRemoteDataSource {
                   review.name.trim().isNotEmpty &&
                   review.rating > 0 &&
                   review.comment.trim().isNotEmpty &&
-                  review.verified,
+                  (review.verified || isProductScopedQuery),
             )
             .toList();
         _cache[key] = _ReviewCacheEntry(items, _cacheTtl);

@@ -120,7 +120,8 @@ class HairTestCubit extends Cubit<HairTestState> {
       emit(state.copyWith(patientId: patientId));
     }
     if (sessionToken != null && sessionToken.isNotEmpty) {
-      final hasLocalData = state.aiAssessment != null ||
+      final hasLocalData =
+          state.aiAssessment != null ||
           (state.isCompleted &&
               state.referenceNo != null &&
               state.referenceNo!.isNotEmpty);
@@ -250,7 +251,9 @@ class HairTestCubit extends Cubit<HairTestState> {
               assessmentStatus: serverStatus,
               aiAssessmentStatus: aiStatus,
               isSubmitting: aiPending,
-              isSubmitted: submitted.isNotEmpty && !aiPending,
+              isSubmitted: state.isRetesting
+                  ? false
+                  : (submitted.isNotEmpty && !aiPending),
               doctorCarePlan: activeCarePlan,
               aiAssessment: aiModel,
               clearAiAssessment: aiModel == null,
@@ -368,6 +371,58 @@ class HairTestCubit extends Cubit<HairTestState> {
         ),
       );
     }
+  }
+
+  /// Synchronizes assessment state in real time from the home summary API
+  /// without requiring a full heavy assessment-result fetch.
+  Future<void> syncFromHomeSummary({
+    required String status,
+    String? referenceNo,
+    String? stage,
+    String? doctorReviewNote,
+    Map<String, dynamic>? doctorCarePlan,
+  }) async {
+    if (isClosed) return;
+    final cleanStatus = status.trim().toLowerCase();
+    if (cleanStatus.isEmpty || cleanStatus == 'none') return;
+
+    final isReviewed = cleanStatus == 'reviewed';
+    final isUnderReview = cleanStatus == 'under_review';
+    final completed =
+        isReviewed ||
+        isUnderReview ||
+        cleanStatus == 'submitted' ||
+        state.isCompleted;
+
+    final updated = state.copyWith(
+      assessmentStatus: cleanStatus,
+      isCompleted: completed,
+      isSubmitted: completed || state.isSubmitted,
+      referenceNo: (referenceNo != null && referenceNo.isNotEmpty)
+          ? referenceNo
+          : state.referenceNo,
+      stage: (stage != null && stage.isNotEmpty) ? stage : state.stage,
+      doctorReviewNote:
+          (doctorReviewNote != null && doctorReviewNote.isNotEmpty)
+          ? doctorReviewNote
+          : state.doctorReviewNote,
+      doctorCarePlan: doctorCarePlan ?? state.doctorCarePlan,
+    );
+    emit(updated);
+
+    try {
+      final rawSubmission = _cache.getString(_submissionResultKey);
+      if (rawSubmission != null && rawSubmission.isNotEmpty) {
+        final decoded = jsonDecode(rawSubmission);
+        if (decoded is Map<String, dynamic>) {
+          decoded['assessment_status'] = cleanStatus;
+          if (referenceNo != null && referenceNo.isNotEmpty) {
+            decoded['reference_no'] = referenceNo;
+          }
+          await _cache.put(_submissionResultKey, jsonEncode(decoded));
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> loadSavedState() async {
@@ -524,9 +579,10 @@ class HairTestCubit extends Cubit<HairTestState> {
         emit(
           restored.copyWith(
             isCompleted: true,
-            isSubmitted: true,
+            isSubmitted: restored.isRetesting ? false : true,
             referenceNo: savedSubmission['reference_no']?.toString(),
-            assessmentStatus: 'submitted',
+            assessmentStatus:
+                savedSubmission['assessment_status']?.toString() ?? 'submitted',
             aiAssessmentStatus:
                 savedSubmission['ai_assessment_status']?.toString() ??
                 (savedAiModel == null ? 'queued' : 'ready'),
@@ -694,9 +750,9 @@ class HairTestCubit extends Cubit<HairTestState> {
         const photoFieldPrefix = {
           'Front Hairline': 'photo_front',
           'Crown / Top': 'photo_top',
-          'Side Profile / Temples': 'photo_left',
-          'Side Profile': 'photo_left',
-          'Back / Vertex': 'photo_back',
+          'Left Side / Temple': 'photo_left',
+          'Right Side / Temple': 'photo_right',
+          'Back Scalp': 'photo_back',
         };
         // Leave room for multipart boundaries and the questionnaire fields.
         const maxAssessmentBodyBytes = 89 * 1024 * 1024;
@@ -737,7 +793,14 @@ class HairTestCubit extends Cubit<HairTestState> {
             ),
         };
         for (final entry in photoFieldPrefix.entries) {
-          final originalPath = state.photos[entry.key];
+          final legacyPath = switch (entry.key) {
+            'Left Side / Temple' =>
+              state.photos['Side Profile / Temples'] ??
+                  state.photos['Side Profile'],
+            'Back Scalp' => state.photos['Back / Vertex'],
+            _ => null,
+          };
+          final originalPath = state.photos[entry.key] ?? legacyPath;
           if (originalPath == null || originalPath.isEmpty) continue;
           if (originalPath.startsWith('http://') ||
               originalPath.startsWith('https://')) {
@@ -980,17 +1043,8 @@ class HairTestCubit extends Cubit<HairTestState> {
         }
         return null;
       case 9:
-        if (value.isAnalyzingPhoto) {
-          return 'Please wait for photo verification to finish.';
-        }
-        if (value.hasPersonMismatchPhoto) {
-          return 'Photos appear to be of different people. Please ensure all 3 photos belong to the same person.';
-        }
-        if (value.hasNonHairPhoto) {
-          return 'One or more photos do not clearly show the scalp. Please retake them to continue.';
-        }
-        if (!value.areAllPhotosConfirmed) {
-          return 'Please upload and confirm all 3 scalp photos to submit.';
+        if (!value.hasAllRequiredPhotos) {
+          return 'Please add all 5 scalp views to submit.';
         }
         return null;
       default:
@@ -999,19 +1053,22 @@ class HairTestCubit extends Cubit<HairTestState> {
   }
 
   void startRetest() {
-    unawaited(_cache.remove(_submissionResultKey));
-    unawaited(_cache.remove(_aiAssessmentKey));
     emit(
       state.copyWith(
         isRetesting: true,
         isSubmitted: false,
         currentStep: 0,
-        clearReferenceNo: true,
-        clearAiAssessment: true,
         clearErrorMessage: true,
       ),
     );
     _saveDraft();
+  }
+
+  void cancelRetest() {
+    if (state.isCompleted && state.referenceNo != null) {
+      emit(state.copyWith(isRetesting: false, isSubmitted: true));
+      _saveDraft();
+    }
   }
 
   Future<void> markAssessmentSkipped() async {
@@ -1189,10 +1246,10 @@ class HairTestCubit extends Cubit<HairTestState> {
         updatedAnalysis[label] = HairPhotoAnalysis(
           label: label,
           photoPath: prepared.originalPath,
-          status: HairDetectionStatus.analyzing,
+          status: HairDetectionStatus.awaitingAssessment,
           confidence: 0.0,
-          message: 'Analyzing scalp and hair features...',
-          details: 'Scanning follicular density...',
+          message: 'AI will review this view with your assessment.',
+          details: 'All five angles are reviewed together on submission.',
         );
 
         emit(
@@ -1204,12 +1261,6 @@ class HairTestCubit extends Cubit<HairTestState> {
           ),
         );
         _saveDraft();
-
-        await _analyzeUploadedPhoto(
-          label: label,
-          originalPath: prepared.originalPath,
-          uploadPath: prepared.uploadPath,
-        );
       } else {
         emit(state.copyWith(isPickingImage: false));
       }
@@ -1296,6 +1347,9 @@ class HairTestCubit extends Cubit<HairTestState> {
     const preferredOrder = [
       'Front Hairline',
       'Crown / Top',
+      'Left Side / Temple',
+      'Right Side / Temple',
+      'Back Scalp',
       'Side Profile / Temples',
     ];
 
@@ -1303,7 +1357,8 @@ class HairTestCubit extends Cubit<HairTestState> {
       if (candidate == excludeLabel) continue;
       final analysis = state.photoAnalysis[candidate];
       if (analysis != null && analysis.isHair) {
-        final path = state.optimizedPhotos[candidate] ?? state.photos[candidate];
+        final path =
+            state.optimizedPhotos[candidate] ?? state.photos[candidate];
         if (path != null && path.isNotEmpty) {
           return path;
         }
@@ -1520,10 +1575,10 @@ class HairTestCubit extends Cubit<HairTestState> {
     const labelsByAngle = {
       'front': 'Front Hairline',
       'top': 'Crown / Top',
-      'left': 'Side Profile / Temples',
-      'right': 'Side Profile / Temples',
-      'temples': 'Side Profile / Temples',
-      'back': 'Back / Vertex',
+      'left': 'Left Side / Temple',
+      'right': 'Right Side / Temple',
+      'temples': 'Left Side / Temple',
+      'back': 'Back Scalp',
     };
     final photos = sourcePhotos ?? state.photos;
     final results = <String, HairPhotoAnalysis>{
@@ -1608,10 +1663,10 @@ class HairTestCubit extends Cubit<HairTestState> {
     const labelsByAngle = {
       'front': 'Front Hairline',
       'top': 'Crown / Top',
-      'left': 'Side Profile / Temples',
-      'right': 'Side Profile / Temples',
-      'temples': 'Side Profile / Temples',
-      'back': 'Back / Vertex',
+      'left': 'Left Side / Temple',
+      'right': 'Right Side / Temple',
+      'temples': 'Left Side / Temple',
+      'back': 'Back Scalp',
     };
     final photos = Map<String, String>.from(existingPhotos);
     for (final rawRecord in records.whereType<Map>()) {
@@ -1648,8 +1703,7 @@ class HairTestCubit extends Cubit<HairTestState> {
     HairDetectionStatus.notHair => 'This photo does not appear to show a scalp. Choose a close-up scalp photo.',
     HairDetectionStatus.lowClarity =>
       'The scalp is too unclear to review. Choose a brighter, sharper photo.',
-    HairDetectionStatus.personMismatch =>
-      'Photos appear to be of different people. Please ensure all 3 photos are of the same person.',
+    HairDetectionStatus.personMismatch => 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
     HairDetectionStatus.verificationUnavailable =>
       'Could not visually verify this photo. Please ask the clinic for help.',
     HairDetectionStatus.analyzing => 'Checking your photo…',

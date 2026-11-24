@@ -14,8 +14,12 @@ class _FakeReviewDataSource extends ReviewRemoteDataSource {
   _FakeReviewDataSource(this.load) : super(dio: Dio());
 
   @override
-  Future<List<ReviewModel>> getReviews({String? category, int? page}) =>
-      load(category);
+  Future<List<ReviewModel>> getReviews({
+    String? category,
+    String? productId,
+    int? page,
+    bool forceRefresh = false,
+  }) => load(category);
 }
 
 const _testReviews = [

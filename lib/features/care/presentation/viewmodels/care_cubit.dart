@@ -578,7 +578,7 @@ class CareCubit extends Cubit<CareState> {
     if (activeToken == null || activeToken.isEmpty) return;
 
     if (!isClosed) {
-      emit(state.copyWith(isLoadingDiet: true));
+      emit(state.copyWith(isLoadingDiet: true, clearDietPlanError: true));
     }
 
     try {
@@ -595,21 +595,94 @@ class CareCubit extends Cubit<CareState> {
           final event = completionByKey[_dietEventKey(meal)];
           return meal.copyWith(isCompleted: event?.status == 'completed');
         }).toList();
+        final suggestions = res.suggestions.map((item) {
+          final event = completionByKey['food_${item.id}'];
+          return item.copyWith(isCompleted: event?.status == 'completed');
+        }).toList();
         final List<List<DietMeal>> plans = meals.isNotEmpty ? [meals] : [];
         emit(
           state.copyWith(
             dietPlans: plans,
+            patientDietSuggestions: suggestions,
             dietTreatmentName: res.treatmentName,
             dietDoctorName: res.doctorName,
             isLoadingDiet: false,
+            clearDietPlanError: true,
           ),
         );
       }
     } catch (_) {
       if (!isClosed) {
-        emit(state.copyWith(isLoadingDiet: false));
+        emit(
+          state.copyWith(
+            isLoadingDiet: false,
+            dietPlanError: 'Could not load the diet plan. Check your connection and retry.',
+          ),
+        );
       }
     }
+  }
+
+  Future<bool> savePatientDietSuggestions({
+    required String referenceNo,
+    required List<DietFoodSuggestion> suggestions,
+  }) async {
+    final token = _sessionToken;
+    if (token == null ||
+        token.isEmpty ||
+        referenceNo.trim().isEmpty ||
+        isClosed) {
+      return false;
+    }
+    if (suggestions.length > 20 ||
+        suggestions.any(
+          (item) =>
+              item.name.trim().isEmpty ||
+              (item.frequency == 'weekly' && item.weekdays.isEmpty),
+        )) {
+      return false;
+    }
+    emit(
+      state.copyWith(isSavingDietSuggestions: true, clearDietPlanError: true),
+    );
+    try {
+      await _dietApi.savePatientDietSuggestions(
+        token: token,
+        referenceNo: referenceNo,
+        suggestions: suggestions,
+      );
+      emit(
+        state.copyWith(
+          patientDietSuggestions: suggestions,
+          isSavingDietSuggestions: false,
+        ),
+      );
+      return true;
+    } catch (_) {
+      emit(
+        state.copyWith(
+          isSavingDietSuggestions: false,
+          dietPlanError:
+              'Could not save these food suggestions. Please try again.',
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<void> togglePatientDietSuggestion(String id, bool completed) async {
+    final updated = state.patientDietSuggestions
+        .map(
+          (item) =>
+              item.id == id ? item.copyWith(isCompleted: completed) : item,
+        )
+        .toList();
+    emit(state.copyWith(patientDietSuggestions: updated));
+    await _recordCareEvent(
+      eventType: 'diet',
+      eventKey: 'food_$id',
+      status: completed ? 'completed' : 'pending',
+    );
   }
 
   Future<bool> saveAssistantDietPlan({
@@ -1195,7 +1268,9 @@ class CareCubit extends Cubit<CareState> {
       await notificationService.cancelReminder(reminder.id);
     }
     if (reminder.id == CareNotificationService.routineReminderId) {
-      await notificationService.syncRoutineIncompleteFollowUps(state.routineTasks);
+      await notificationService.syncRoutineIncompleteFollowUps(
+        state.routineTasks,
+      );
     }
     return true;
   }
@@ -1219,7 +1294,9 @@ class CareCubit extends Cubit<CareState> {
     await notificationService.saveReminders(updated);
     await notificationService.cancelReminder(id);
     if (id == CareNotificationService.routineReminderId) {
-      await notificationService.syncRoutineIncompleteFollowUps(state.routineTasks);
+      await notificationService.syncRoutineIncompleteFollowUps(
+        state.routineTasks,
+      );
     }
     return true;
   }
@@ -1322,20 +1399,16 @@ class CareCubit extends Cubit<CareState> {
       return state.orders;
     }
     final token = sessionToken ?? _sessionToken;
-    try {
-      final serverOrders = await _commerceDataSource.fetchPatientOrders(
-        token: token,
-        status: status,
-      );
-      if (status == null || status.isEmpty) {
-        emit(state.copyWith(orders: serverOrders));
-        _persistOrders();
-        _ordersFetchedAt = DateTime.now();
-      }
-      return serverOrders;
-    } catch (_) {
-      return status == null || status.isEmpty ? state.orders : const [];
+    final serverOrders = await _commerceDataSource.fetchPatientOrders(
+      token: token,
+      status: status,
+    );
+    if (status == null || status.isEmpty) {
+      emit(state.copyWith(orders: serverOrders));
+      _persistOrders();
+      _ordersFetchedAt = DateTime.now();
     }
+    return serverOrders;
   }
 
   Future<CareOrderTracking> fetchOrderTracking(

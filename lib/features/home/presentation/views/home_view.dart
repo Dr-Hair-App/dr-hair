@@ -32,6 +32,7 @@ import '../../../app_config/presentation/viewmodels/app_config_state.dart';
 import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../../reviews/data/datasources/review_remote_data_source.dart';
 import '../../../reviews/data/models/review_model.dart';
+import '../../domain/models/home_action_card.dart';
 import '../viewmodels/home_journey_selector.dart';
 import '../viewmodels/home_summary_cubit.dart';
 import '../viewmodels/home_summary_state.dart';
@@ -44,6 +45,7 @@ class HomeView extends StatefulWidget {
   final ProductRepository? productRepository;
   final HomeSummaryCubit? homeSummaryCubit;
   final ReviewRemoteDataSource? reviewDataSource;
+  final ContentApi? contentApi;
 
   const HomeView({
     super.key,
@@ -52,6 +54,7 @@ class HomeView extends StatefulWidget {
     this.productRepository,
     this.homeSummaryCubit,
     this.reviewDataSource,
+    this.contentApi,
   });
 
   @override
@@ -69,7 +72,8 @@ class _HomeViewState extends State<HomeView>
   Future<List<ReviewModel>>? _reviewsFuture;
   Future<List<ContentItem>>? _tipsFuture;
   Future<List<ContentItem>>? _faqsFuture;
-  final ContentApi _contentApi = ContentApi();
+  Future<List<ContentItem>>? _bannersFuture;
+  late final ContentApi _contentApi;
   bool _homeContentLoaded = false;
   bool? _videosEnabled;
   bool? _shopEnabled;
@@ -114,14 +118,15 @@ class _HomeViewState extends State<HomeView>
   }
 
   void _loadHomeContent({bool forceRefresh = false}) {
-    if (_isTestExecution) {
+    if (_isTestExecution && widget.contentApi == null) {
       _tipsFuture = Future.value(const <ContentItem>[]);
       _faqsFuture = Future.value(const <ContentItem>[]);
+      _bannersFuture = Future.value(const <ContentItem>[]);
       _homeContentLoaded = true;
       return;
     }
     final content = _contentApi.getPublishedContent(
-      types: const ['tip', 'faq'],
+      types: const ['tip', 'faq', 'banner'],
       placement: 'home',
       limit: 100,
       forceRefresh: forceRefresh,
@@ -131,6 +136,9 @@ class _HomeViewState extends State<HomeView>
     );
     _faqsFuture = content.then(
       (items) => items.where((item) => item.type == 'faq').toList(),
+    );
+    _bannersFuture = content.then(
+      (items) => items.where((item) => item.type == 'banner').toList(),
     );
     _homeContentLoaded = true;
   }
@@ -180,6 +188,7 @@ class _HomeViewState extends State<HomeView>
   @override
   void initState() {
     super.initState();
+    _contentApi = widget.contentApi ?? ContentApi();
     _entranceController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1150),
@@ -282,18 +291,61 @@ class _HomeViewState extends State<HomeView>
 
     return BlocBuilder<HairTestCubit, HairTestState>(
       builder: (context, hairState) {
-        final completed = hairState.isCompleted && !hairState.isRetesting;
-        final doctorReviewComplete =
-            hairState.assessmentStatus == 'reviewed';
-        final aiReviewComplete =
-            hairState.aiAssessment?.isAvailable == true &&
-            !hairState.aiAssessment!.requiresClinician &&
-            hairState.assessmentStatus != 'under_review';
-        final assessmentReviewComplete =
-            doctorReviewComplete || aiReviewComplete;
         final homeSummaryState = widget.homeSummaryCubit != null
             ? widget.homeSummaryCubit!.state
             : context.watch<HomeSummaryCubit?>()?.state;
+        final summaryData = homeSummaryState?.data;
+        final assessmentSummary = summaryData?.assessment;
+
+        // Sync HairTestCubit silently in real time if home summary has authoritative data
+        if (assessmentSummary != null) {
+          final currentStatus = hairState.assessmentStatus.trim().toLowerCase();
+          final summaryStatus = assessmentSummary.status.trim().toLowerCase();
+          if (currentStatus != summaryStatus || !hairState.isCompleted) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                context.read<HairTestCubit?>()?.syncFromHomeSummary(
+                  status: assessmentSummary.status,
+                  referenceNo: assessmentSummary.referenceNo,
+                  stage: assessmentSummary.hairLossStage,
+                  doctorReviewNote: assessmentSummary.doctorReviewNote,
+                );
+              }
+            });
+          }
+        }
+
+        final completed =
+            hairState.isCompleted ||
+            (summaryData?.hasCompletedAssessment ?? false) ||
+            assessmentSummary != null;
+
+        final doctorReviewComplete =
+            assessmentSummary?.isReviewed ??
+            (summaryData?.isReviewed ??
+                (hairState.assessmentStatus == 'reviewed'));
+
+        final isUnderReview =
+            assessmentSummary?.isUnderReview ??
+            (summaryData?.isUnderReview ??
+                (hairState.assessmentStatus == 'under_review'));
+
+        final aiReviewComplete =
+            assessmentSummary?.aiReviewComplete ??
+            (hairState.aiAssessment?.isAvailable == true &&
+                !hairState.aiAssessment!.requiresClinician &&
+                hairState.assessmentStatus != 'under_review');
+
+        final assessmentReviewComplete =
+            assessmentSummary?.assessmentReviewComplete ??
+            (summaryData?.showTodayCard ??
+                (doctorReviewComplete || aiReviewComplete));
+
+        final showExpertCard =
+            assessmentSummary?.showExpertReviewCard ??
+            (summaryData?.showExpertReviewCard ??
+                (completed && !assessmentReviewComplete));
+
         final hasDynamicCards = homeSummaryState?.hasCards ?? false;
         final showPendingStepper =
             !completed &&
@@ -334,6 +386,7 @@ class _HomeViewState extends State<HomeView>
                 settle(_reviewsFuture ?? Future.value(const <ReviewModel>[])),
               settle(_tipsFuture ?? Future.value(const <ContentItem>[])),
               settle(_faqsFuture ?? Future.value(const <ContentItem>[])),
+              settle(_bannersFuture ?? Future.value(const <ContentItem>[])),
               settle(clinicalRefresh ?? Future<void>.value()),
               settle(cubit?.refresh() ?? Future<void>.value()),
             ]);
@@ -348,6 +401,9 @@ class _HomeViewState extends State<HomeView>
                   delegate: SliverChildListDelegate([
                     _revealSection(0, _buildHeroSection(context)),
 
+                    if (summaryData?.reminders.isNotEmpty == true)
+                      _buildRemindersSection(context, summaryData!.reminders),
+
                     if (showPendingStepper) ...[
                       const SizedBox(height: 16),
                       _buildPendingAssessmentStepper(context, hairState),
@@ -357,14 +413,14 @@ class _HomeViewState extends State<HomeView>
                       const SizedBox(height: 16),
                       if (assessmentReviewComplete)
                         _buildTodayCard(context)
-                      else
+                      else if (showExpertCard)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: ExpertReviewNoticeCard(
                             state: hairState,
                             isReviewed: doctorReviewComplete,
-                            isUnderReview:
-                                hairState.assessmentStatus == 'under_review',
+                            isUnderReview: isUnderReview,
+                            reviewerNameOverride: assessmentSummary?.doctorName,
                             layout: ExpertReviewCardLayout.detailed,
                             showProgress: true,
                             showReviewer: true,
@@ -439,11 +495,516 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
+  Widget _buildRemindersSection(
+    BuildContext context,
+    List<HomeReminder> reminders,
+  ) {
+    if (reminders.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, left: 16, right: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: reminders.map((reminder) {
+          final isHighPriority = reminder.priority == 'high';
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: isHighPriority
+                  ? const Color(0xFFFFFBEB)
+                  : const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isHighPriority
+                    ? const Color(0xFFFDE68A)
+                    : const Color(0xFFBBF7D0),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: reminder.actionRoute != null
+                    ? () {
+                        final route = reminder.actionRoute!;
+                        final targetRoute = route == '/appointments'
+                            ? RouteNames.clinicAppointment
+                            : route;
+                        context.push(targetRoute);
+                      }
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: isHighPriority
+                              ? const Color(0xFFF59E0B)
+                              : AppColors.primary,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          isHighPriority
+                              ? LucideIcons.bellRing
+                              : LucideIcons.calendarClock,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              reminder.title,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: isHighPriority
+                                    ? const Color(0xFF92400E)
+                                    : AppColors.primaryDark,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              reminder.message,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: isHighPriority
+                                    ? const Color(0xFFB45309)
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (reminder.actionRoute != null) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 16,
+                          color: isHighPriority
+                              ? const Color(0xFF92400E)
+                              : AppColors.primary,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   // --- SECTION 1: HERO SECTION ---
   Widget _buildHeroSection(BuildContext context) {
+    final future = _bannersFuture;
+    if (future == null) return _buildDefaultHeroSection(context);
+    return FutureBuilder<List<ContentItem>>(
+      future: future,
+      builder: (context, snapshot) {
+        final now = DateTime.now();
+        final active = (snapshot.data ?? const <ContentItem>[])
+            .where((item) {
+              final start = DateTime.tryParse(
+                item.metadata['startsAt']?.toString() ?? '',
+              );
+              final end = DateTime.tryParse(
+                item.metadata['endsAt']?.toString() ?? '',
+              );
+              return (start == null || !now.isBefore(start)) &&
+                  (end == null ||
+                      !now.isAfter(end.add(const Duration(days: 1))));
+            })
+            .toList(growable: false);
+        final hero = active
+            .where((item) => item.metadata['bannerPlacement'] != 'Home card')
+            .firstOrNull;
+        final cards = active
+            .where((item) => item.metadata['bannerPlacement'] == 'Home card')
+            .toList(growable: false);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            hero == null
+                ? _buildDefaultHeroSection(context)
+                : _buildManagedBanner(context, hero, isHero: true),
+            for (final card in cards)
+              _buildManagedBanner(context, card, isHero: false),
+          ],
+        );
+      },
+    );
+  }
+
+  Color _bannerColor(dynamic value, Color fallback) {
+    if (value is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)) {
+      return fallback;
+    }
+    return Color(int.parse(value.substring(1), radix: 16) | 0xFF000000);
+  }
+
+  Map<String, dynamic> _bannerLayer(
+    ContentItem item,
+    String id,
+    Map<String, dynamic> fallback,
+  ) {
+    final layers = item.metadata['layers'];
+    if (layers is! Map || layers[id] is! Map) return fallback;
+    return {...fallback, ...Map<String, dynamic>.from(layers[id] as Map)};
+  }
+
+  Widget _buildManagedBanner(
+    BuildContext context,
+    ContentItem item, {
+    required bool isHero,
+  }) {
+    final media = MediaQuery.of(context);
+    final placement = isHero ? 'Home hero' : 'Home card';
+    final heroDefaults = <String, Map<String, dynamic>>{
+      'image': {
+        'x': 38,
+        'y': 30,
+        'width': 78,
+        'height': 70,
+        'z': 0,
+        'visible': true,
+        'fit': 'contain',
+      },
+      'badge': {
+        'x': 6,
+        'y': 17,
+        'width': 49,
+        'height': 12,
+        'z': 2,
+        'visible': true,
+      },
+      'title': {
+        'x': 6,
+        'y': 33,
+        'width': 45,
+        'height': 27,
+        'z': 3,
+        'visible': true,
+      },
+      'subtitle': {
+        'x': 6,
+        'y': 59,
+        'width': 48,
+        'height': 14,
+        'z': 4,
+        'visible': false,
+      },
+      'cta': {
+        'x': 6,
+        'y': 76,
+        'width': 48,
+        'height': 17,
+        'z': 5,
+        'visible': true,
+      },
+    };
+    final cardDefaults = <String, Map<String, dynamic>>{
+      'image': {
+        'x': 0,
+        'y': 0,
+        'width': 100,
+        'height': 100,
+        'z': 0,
+        'visible': true,
+        'fit': 'cover',
+      },
+      'badge': {
+        'x': 6,
+        'y': 11,
+        'width': 76,
+        'height': 14,
+        'z': 2,
+        'visible': true,
+      },
+      'title': {
+        'x': 6,
+        'y': 45,
+        'width': 87,
+        'height': 24,
+        'z': 3,
+        'visible': true,
+      },
+      'subtitle': {
+        'x': 6,
+        'y': 68,
+        'width': 87,
+        'height': 16,
+        'z': 4,
+        'visible': true,
+      },
+      'cta': {
+        'x': 6,
+        'y': 84,
+        'width': 62,
+        'height': 14,
+        'z': 5,
+        'visible': true,
+      },
+    };
+    final defaults = isHero ? heroDefaults : cardDefaults;
+    final layers = <String, Map<String, dynamic>>{
+      for (final id in defaults.keys) id: _bannerLayer(item, id, defaults[id]!),
+    };
+    double layerNumber(String id, String key, double fallback) {
+      final value = layers[id]?[key];
+      return value is num ? value.toDouble() : fallback;
+    }
+
+    final layerKeys =
+        layers.keys.where((id) => layers[id]?['visible'] != false).toList()
+          ..sort(
+            (a, b) => layerNumber(a, 'z', 0).compareTo(layerNumber(b, 'z', 0)),
+          );
+    final background = _bannerColor(
+      item.metadata['backgroundColor'],
+      const Color(0xFFFFF7ED),
+    );
+    final titleColor = _bannerColor(
+      item.metadata['titleColor'],
+      isHero ? AppColors.primaryDark : Colors.white,
+    );
+    final accentColor = _bannerColor(
+      item.metadata['titleAccentColor'],
+      AppColors.primary,
+    );
+    final heightPercent =
+        (item.metadata['heightPercent'] is num
+                ? (item.metadata['heightPercent'] as num).toDouble()
+                : (isHero ? 34.0 : 26.0))
+            .clamp(18.0, 52.0);
+    final height = (media.size.height * heightPercent / 100).clamp(
+      140.0,
+      480.0,
+    );
+    final accentText = item.metadata['richTextTitle'] == true
+        ? item.metadata['titleAccentText']?.toString().trim() ?? ''
+        : '';
+    final alignment = switch (item.metadata['contentAlignment']) {
+      'center' => TextAlign.center,
+      'right' => TextAlign.right,
+      _ => TextAlign.left,
+    };
+    final destination = AppDestination.fromBannerRoute(item.actionUrl);
+    final targetLocation = destination?.location;
+
+    Widget renderLayer(String id) {
+      final layer = layers[id]!;
+      final x = layerNumber(id, 'x', 0);
+      final y = layerNumber(id, 'y', 0);
+      switch (id) {
+        case 'image':
+          final url = item.imageUrl.trim();
+          return url.isEmpty
+              ? const SizedBox.shrink()
+              : CustomCachedImage(
+                  imageUrl: url,
+                  fit: layer['fit'] == 'cover' ? BoxFit.cover : BoxFit.contain,
+                  borderRadius: isHero ? 0 : 16,
+                  errorWidget: const SizedBox.expand(),
+                );
+        case 'badge':
+          final badge = item.metadata['category']?.toString().trim() ?? '';
+          if (badge.isEmpty) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .92),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: .2),
+                ),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                badge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          );
+        case 'title':
+          final text = item.title.trim();
+          final accentIndex = accentText.isEmpty
+              ? -1
+              : text.indexOf(accentText);
+          final spans = accentIndex < 0
+              ? <TextSpan>[TextSpan(text: text)]
+              : <TextSpan>[
+                  TextSpan(text: text.substring(0, accentIndex)),
+                  TextSpan(
+                    text: accentText,
+                    style: TextStyle(color: accentColor),
+                  ),
+                  TextSpan(
+                    text: text.substring(accentIndex + accentText.length),
+                  ),
+                ];
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Text.rich(
+              TextSpan(
+                style: TextStyle(
+                  color: titleColor,
+                  fontSize: isHero ? 16 : 18,
+                  fontWeight: FontWeight.w800,
+                  height: 1.16,
+                  letterSpacing: -.3,
+                ),
+                children: spans,
+              ),
+              textAlign: alignment,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+        case 'subtitle':
+          final text = item.subtitle.trim();
+          if (text.isEmpty) return const SizedBox.shrink();
+          return Text(
+            text,
+            textAlign: alignment,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: isHero ? AppColors.secondaryDark : Colors.white,
+              fontSize: 10,
+              height: 1.3,
+            ),
+          );
+        case 'cta':
+          final label = item.metadata['ctaText']?.toString().trim() ?? '';
+          if (label.isEmpty || targetLocation == null)
+            return const SizedBox.shrink();
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => context.push(targetLocation),
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryDark,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          );
+        default:
+          return const SizedBox.shrink();
+      }
+    }
+
+    final canvas = SizedBox(
+      width: double.infinity,
+      height: height,
+      child: ClipRRect(
+        borderRadius: isHero
+            ? const BorderRadius.only(
+                bottomLeft: Radius.circular(36),
+                bottomRight: Radius.circular(36),
+              )
+            : BorderRadius.circular(18),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [background, Color.lerp(background, Colors.white, .15)!],
+            ),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final canvasHeight = constraints.maxHeight;
+              return Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  if (!isHero)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: .52),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  for (final id in layerKeys)
+                    Positioned(
+                      left: width * layerNumber(id, 'x', 0) / 100,
+                      top: canvasHeight * layerNumber(id, 'y', 0) / 100,
+                      width: width * layerNumber(id, 'width', 100) / 100,
+                      height:
+                          canvasHeight * layerNumber(id, 'height', 100) / 100,
+                      child: renderLayer(id),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (isHero) return canvas;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: canvas,
+    );
+  }
+
+  Widget _buildDefaultHeroSection(BuildContext context) {
     final hairState = context.watch<HairTestCubit>().state;
-    final hasCompletedAssessment =
-        hairState.isCompleted && !hairState.isRetesting;
+    final hasCompletedAssessment = hairState.isCompleted;
     final hasAssessmentProgress = HomeJourneySelector.hasAssessmentProgress(
       hairState,
     );
@@ -963,6 +1524,51 @@ class _HomeViewState extends State<HomeView>
                     color: AppColors.secondaryDark,
                   ),
                 ),
+                ...state.patientDietSuggestions
+                    .where((item) => item.isDueOn(DateTime.now()))
+                    .take(3)
+                    .map(
+                      (item) => CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: item.isCompleted,
+                        title: Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        subtitle: const Text(
+                          'Optional food idea',
+                          style: TextStyle(fontSize: 10),
+                        ),
+                        onChanged: (value) => context
+                            .read<CareCubit>()
+                            .togglePatientDietSuggestion(
+                              item.id,
+                              value ?? false,
+                            ),
+                      ),
+                    ),
+                if (state.patientDietSuggestions.any(
+                  (item) => item.isDueOn(DateTime.now()),
+                ))
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => context.push(RouteNames.dietPlan),
+                      child: const Text(
+                        'View food schedule',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                    ),
+                  ),
                 if (state.isCareEventSyncPending) ...[
                   const SizedBox(height: 5),
                   const Text(
@@ -1322,7 +1928,7 @@ class _HomeViewState extends State<HomeView>
     ];
 
     return Padding(
-      padding: const EdgeInsets.only(top: 16, left: 16, right: 16),
+      padding: const EdgeInsets.only(top: 10, left: 16, right: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1619,7 +2225,7 @@ class _HomeViewState extends State<HomeView>
         final compact = constraints.maxWidth < 420;
         return Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
@@ -2207,7 +2813,7 @@ class _EssentialProductsSection extends StatelessWidget {
             _buildHeader(context),
             const SizedBox(height: 12),
             SizedBox(
-              height: 270,
+              height: 260,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 scrollDirection: Axis.horizontal,

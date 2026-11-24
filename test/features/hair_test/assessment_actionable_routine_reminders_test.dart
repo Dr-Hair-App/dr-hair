@@ -19,12 +19,12 @@ Widget _wrapWithProviders(
   return MultiBlocProvider(
     providers: [
       BlocProvider<CareCubit>.value(value: careCubit ?? CareCubit()),
-      BlocProvider<HairTestCubit>.value(value: hairTestCubit ?? HairTestCubit()),
+      BlocProvider<HairTestCubit>.value(
+        value: hairTestCubit ?? HairTestCubit(),
+      ),
     ],
     child: MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(child: child),
-      ),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
     ),
   );
 }
@@ -33,40 +33,51 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AssessmentActionableSuggestionsCard Widget Tests', () {
-    testWidgets('renders critical consultation guidance when scalp health score < 50', (tester) async {
-      const criticalAssessment = AiAssessmentModel(
-        scalpHealthScore: 42,
-        stageClassification: 'Stage 4 - Advanced Thinning',
-        summary: 'Significant hair loss requiring urgent clinical attention.',
-        isCritical: true,
-        rootCauses: [
-          AiRootCause(
-            factor: 'DHT Sensitivity',
-            severity: 'Severe',
-            explanation: 'High androgen sensitivity.',
+    testWidgets(
+      'renders critical consultation guidance when scalp health score < 50',
+      (tester) async {
+        const criticalAssessment = AiAssessmentModel(
+          scalpHealthScore: 42,
+          stageClassification: 'Stage 4 - Advanced Thinning',
+          summary: 'Significant hair loss requiring urgent clinical attention.',
+          isCritical: true,
+          rootCauses: [
+            AiRootCause(
+              factor: 'DHT Sensitivity',
+              severity: 'Severe',
+              explanation: 'High androgen sensitivity.',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            const AssessmentActionableSuggestionsCard(
+              state: HairTestState(primaryConcern: 'dandruff and thinning'),
+              aiAssessment: criticalAssessment,
+            ),
           ),
-        ],
-      );
+        );
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          const AssessmentActionableSuggestionsCard(
-            state: HairTestState(primaryConcern: 'dandruff and thinning'),
-            aiAssessment: criticalAssessment,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        expect(find.text('Actionable Suggestions & AI Plan'), findsOneWidget);
+        expect(
+          find.text('Clinical Trichology Consultation (High Urgency)'),
+          findsOneWidget,
+        );
+        expect(find.text('Book In-Clinic Slot'), findsOneWidget);
+        expect(find.text('Daily Routine Modifications'), findsOneWidget);
+        expect(
+          find.text('Dietary & Nutritional Modifications'),
+          findsOneWidget,
+        );
+        expect(find.text('Add routine to my plan'), findsOneWidget);
+      },
+    );
 
-      expect(find.text('Actionable Suggestions & AI Plan'), findsOneWidget);
-      expect(find.text('Clinical Trichology Consultation (High Urgency)'), findsOneWidget);
-      expect(find.text('Book In-Clinic Slot'), findsOneWidget);
-      expect(find.text('Daily Routine Modifications'), findsOneWidget);
-      expect(find.text('Dietary & Nutritional Modifications'), findsOneWidget);
-      expect(find.text('Auto List / Add to My Routine'), findsOneWidget);
-    });
-
-    testWidgets('renders WhatsApp doctor consultation for non-critical cases', (tester) async {
+    testWidgets('renders WhatsApp doctor consultation for non-critical cases', (
+      tester,
+    ) async {
       const nonCriticalAssessment = AiAssessmentModel(
         scalpHealthScore: 74,
         stageClassification: 'Stage 2 - Early Thinning',
@@ -102,59 +113,67 @@ void main() {
       expect(find.text('Dermal Papilla Massage'), findsOneWidget);
     });
 
-    testWidgets('tapping "Auto List / Add to My Routine" persists tasks and meals to CareCubit', (tester) async {
-      final careCubit = CareCubit();
+    testWidgets(
+      'adding an assessment routine saves care tasks without silently saving diet data',
+      (tester) async {
+        final careCubit = CareCubit();
 
-      const assessment = AiAssessmentModel(
-        scalpHealthScore: 68,
-        stageClassification: 'Stage 2 - Mild Thinning',
-        summary: 'Mild hairline thinning and dry scalp.',
-        recommendedRegimen: AiRecommendedRegimen(
-          dailySteps: [
-            AiRegimenStep(
-              step: 'Morning Scalp Tonic',
-              instruction: 'Apply 1ml tonic to hairline after showering.',
-            ),
-          ],
-        ),
-      );
-
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          const AssessmentActionableSuggestionsCard(
-            state: HairTestState(primaryConcern: 'dry scalp'),
-            aiAssessment: assessment,
+        const assessment = AiAssessmentModel(
+          scalpHealthScore: 68,
+          stageClassification: 'Stage 2 - Mild Thinning',
+          summary: 'Mild hairline thinning and dry scalp.',
+          recommendedRegimen: AiRecommendedRegimen(
+            dailySteps: [
+              AiRegimenStep(
+                step: 'Morning Scalp Tonic',
+                instruction: 'Apply 1ml tonic to hairline after showering.',
+              ),
+            ],
           ),
-          careCubit: careCubit,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
 
-      final autoListButton = find.text('Auto List / Add to My Routine');
-      expect(autoListButton, findsOneWidget);
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            const AssessmentActionableSuggestionsCard(
+              state: HairTestState(primaryConcern: 'dry scalp'),
+              aiAssessment: assessment,
+            ),
+            careCubit: careCubit,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(autoListButton);
-      await tester.pumpAndSettle();
-      await tester.tap(autoListButton);
-      await tester.pumpAndSettle();
+        final autoListButton = find.text('Add routine to my plan');
+        expect(autoListButton, findsOneWidget);
 
-      expect(find.text('Added to Today\'s Routine & Diet Plan!'), findsOneWidget);
-      expect(find.text('Open Routine'), findsOneWidget);
-      expect(find.text('Open Diet Plan'), findsOneWidget);
+        await tester.ensureVisible(autoListButton);
+        await tester.pumpAndSettle();
+        await tester.tap(autoListButton);
+        await tester.pumpAndSettle();
 
-      // Verify that tasks were saved into CareCubit state
-      expect(careCubit.state.routineTasks.isNotEmpty, isTrue);
-      expect(
-        careCubit.state.routineTasks.any((t) => t.title.contains('Scalp')),
-        isTrue,
-      );
-      // Verify that assistant diet meals were saved into CareCubit state
-      expect(careCubit.state.assistantDietMeals.isNotEmpty, isTrue);
-    });
+        expect(
+          find.text('Routine added to your daily care plan.'),
+          findsWidgets,
+        );
+        expect(find.text('Open Routine'), findsOneWidget);
+        expect(find.text('Open Diet Plan'), findsNothing);
+
+        // Verify that tasks were saved into CareCubit state
+        expect(careCubit.state.routineTasks.isNotEmpty, isTrue);
+        expect(
+          careCubit.state.routineTasks.any((t) => t.title.contains('Scalp')),
+          isTrue,
+        );
+        // Diet suggestions require a separate, explicit action.
+        expect(careCubit.state.assistantDietMeals, isEmpty);
+      },
+    );
   });
 
   group('AssessmentProductUsageRemindersCard Widget Tests', () {
-    testWidgets('displays dosage, timing, and application instructions', (tester) async {
+    testWidgets('displays dosage, timing, and application instructions', (
+      tester,
+    ) async {
       const sampleProduct = ProductItem(
         id: 'prod_serum_1',
         name: 'Dr. Hair Follicle Activator Serum',
@@ -201,91 +220,109 @@ void main() {
       expect(find.text('Set Daily Reminder'), findsOneWidget);
     });
 
-    testWidgets('shows active reminder status when reminder exists in CareCubit', (tester) async {
-      final careCubit = CareCubit();
-      const sampleProduct = ProductItem(
-        id: 'prod_serum_1',
-        name: 'Dr. Hair Follicle Activator Serum',
-        subtitle: 'Serum',
-        category: 'Topical Solution',
-        rating: 4.8,
-        reviewsCount: 100,
-        inStock: true,
-        images: [],
-        supplyPlans: [],
-        benefits: [],
-        ingredients: [],
-        usageSteps: [],
-        clinicalMetrics: [],
-      );
+    testWidgets(
+      'shows active reminder status when reminder exists in CareCubit',
+      (tester) async {
+        final careCubit = CareCubit();
+        const sampleProduct = ProductItem(
+          id: 'prod_serum_1',
+          name: 'Dr. Hair Follicle Activator Serum',
+          subtitle: 'Serum',
+          category: 'Topical Solution',
+          rating: 4.8,
+          reviewsCount: 100,
+          inStock: true,
+          images: [],
+          supplyPlans: [],
+          benefits: [],
+          ingredients: [],
+          usageSteps: [],
+          clinicalMetrics: [],
+        );
 
-      // Pre-add an existing reminder to CareCubit
-      await careCubit.addReminder(
-        title: 'Dr. Hair Follicle Activator Serum',
-        subtitle: 'Topical Serum · Daily',
-        time: const TimeOfDay(hour: 21, minute: 30),
-        frequency: 'Daily',
-      );
+        // Pre-add an existing reminder to CareCubit
+        await careCubit.addReminder(
+          title: 'Dr. Hair Follicle Activator Serum',
+          subtitle: 'Topical Serum · Daily',
+          time: const TimeOfDay(hour: 21, minute: 30),
+          frequency: 'Daily',
+        );
 
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          const AssessmentProductUsageRemindersCard(
-            aiAssessment: AiAssessmentModel(scalpHealthScore: 70),
-            recommendedProducts: [sampleProduct],
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            const AssessmentProductUsageRemindersCard(
+              aiAssessment: AiAssessmentModel(scalpHealthScore: 70),
+              recommendedProducts: [sampleProduct],
+            ),
+            careCubit: careCubit,
           ),
-          careCubit: careCubit,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('9:30 PM'), findsOneWidget);
-      expect(find.textContaining('Modify Reminder'), findsOneWidget);
-    });
+        expect(find.text('9:30 PM'), findsOneWidget);
+        expect(find.text('Modify (9:30 PM)'), findsOneWidget);
+        expect(find.text('Remove'), findsOneWidget);
+
+        // Verify tapping the remove control deletes it dynamically
+        await tester.tap(find.text('Remove'));
+        await tester.pumpAndSettle();
+
+        expect(careCubit.state.reminders.isEmpty, isTrue);
+        expect(find.text('Set Daily Reminder'), findsOneWidget);
+      },
+    );
   });
 
   group('AssessmentReminderDialog Widget Tests', () {
-    testWidgets('allows customizing frequency and saving reminder into CareCubit', (tester) async {
-      final careCubit = CareCubit();
+    testWidgets(
+      'allows customizing frequency and saving reminder into CareCubit',
+      (tester) async {
+        final careCubit = CareCubit();
 
-      await tester.pumpWidget(
-        _wrapWithProviders(
-          const AssessmentReminderDialog(
-            productName: 'Dr. Hair Biotin Gummies',
-            treatmentType: 'Oral Supplement',
-            defaultDosage: '2 gummies daily',
-            defaultTiming: 'Morning with breakfast',
-            initialTime: TimeOfDay(hour: 8, minute: 30),
+        await tester.pumpWidget(
+          _wrapWithProviders(
+            const AssessmentReminderDialog(
+              productName: 'Dr. Hair Biotin Gummies',
+              treatmentType: 'Oral Supplement',
+              defaultDosage: '2 gummies daily',
+              defaultTiming: 'Morning with breakfast',
+              initialTime: TimeOfDay(hour: 8, minute: 30),
+            ),
+            careCubit: careCubit,
           ),
-          careCubit: careCubit,
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Set Product Reminder'), findsOneWidget);
-      expect(find.text('Dr. Hair Biotin Gummies'), findsOneWidget);
-      expect(find.text('8:30 AM'), findsOneWidget);
-      expect(find.text('Daily'), findsOneWidget);
-      expect(find.text('Weekdays'), findsOneWidget);
-      expect(find.text('Weekends'), findsOneWidget);
+        expect(find.text('Set Product Reminder'), findsOneWidget);
+        expect(find.text('Dr. Hair Biotin Gummies'), findsOneWidget);
+        expect(find.text('8:30 AM'), findsOneWidget);
+        expect(find.text('Daily'), findsOneWidget);
+        expect(find.text('Weekdays'), findsOneWidget);
+        expect(find.text('Custom'), findsOneWidget);
 
-      // Tap Weekdays frequency
-      await tester.tap(find.text('Weekdays'));
-      await tester.pumpAndSettle();
+        // Tap Custom frequency
+        await tester.tap(find.text('Custom'));
+        await tester.pumpAndSettle();
 
-      // Tap Set Reminder button
-      final saveButton = find.text('Set Reminder');
-      expect(saveButton, findsOneWidget);
-      await tester.tap(saveButton);
-      await tester.pumpAndSettle();
+        // Tap Weekdays frequency
+        await tester.tap(find.text('Weekdays'));
+        await tester.pumpAndSettle();
 
-      // Check that reminder was created in CareCubit
-      expect(careCubit.state.reminders.isNotEmpty, isTrue);
-      final rem = careCubit.state.reminders.firstWhere(
-        (r) => r.title == 'Dr. Hair Biotin Gummies',
-      );
-      expect(rem.title, 'Dr. Hair Biotin Gummies');
-      expect(rem.frequency, 'Weekdays');
-      expect(rem.repeatDays, equals([1, 2, 3, 4, 5]));
-    });
+        // Tap Set Reminder button
+        final saveButton = find.text('Set Reminder');
+        expect(saveButton, findsOneWidget);
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+
+        // Check that reminder was created in CareCubit
+        expect(careCubit.state.reminders.isNotEmpty, isTrue);
+        final rem = careCubit.state.reminders.firstWhere(
+          (r) => r.title == 'Dr. Hair Biotin Gummies',
+        );
+        expect(rem.title, 'Dr. Hair Biotin Gummies');
+        expect(rem.frequency, 'Weekdays');
+        expect(rem.repeatDays, equals([1, 2, 3, 4, 5]));
+      },
+    );
   });
 }

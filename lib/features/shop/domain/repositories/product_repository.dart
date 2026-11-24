@@ -8,6 +8,7 @@ abstract class ProductRepository {
     String? query,
     int page = 1,
     int limit = 16,
+    bool forceRefresh = false,
   });
 
   Future<ProductItem?> getProductById(String id, {bool forceRefresh = false});

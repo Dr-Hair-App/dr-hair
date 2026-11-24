@@ -443,6 +443,92 @@ class DietMeal {
   };
 }
 
+class DietFoodSuggestion {
+  final String id;
+  final String name;
+  final String frequency;
+  final List<int> weekdays;
+  final String startDate;
+  final String assessmentReference;
+  final bool active;
+  final bool isCompleted;
+
+  const DietFoodSuggestion({
+    required this.id,
+    required this.name,
+    required this.frequency,
+    this.weekdays = const [],
+    required this.startDate,
+    this.assessmentReference = '',
+    this.active = true,
+    this.isCompleted = false,
+  });
+
+  bool isDueOn(DateTime date) {
+    if (!active) return false;
+    final start = DateTime.tryParse(startDate);
+    if (start == null ||
+        DateTime.utc(
+          date.year,
+          date.month,
+          date.day,
+        ).isBefore(DateTime.utc(start.year, start.month, start.day))) {
+      return false;
+    }
+    switch (frequency) {
+      case 'alternate_days':
+        return DateTime.utc(date.year, date.month, date.day)
+            .difference(DateTime.utc(start.year, start.month, start.day))
+            .inDays
+            .isEven;
+      case 'weekly':
+        return weekdays.contains(date.weekday);
+      default:
+        return true;
+    }
+  }
+
+  DietFoodSuggestion copyWith({bool? isCompleted, bool? active}) =>
+      DietFoodSuggestion(
+        id: id,
+        name: name,
+        frequency: frequency,
+        weekdays: weekdays,
+        startDate: startDate,
+        assessmentReference: assessmentReference,
+        active: active ?? this.active,
+        isCompleted: isCompleted ?? this.isCompleted,
+      );
+
+  factory DietFoodSuggestion.fromJson(Map<String, dynamic> json) =>
+      DietFoodSuggestion(
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        frequency: json['frequency']?.toString() ?? 'daily',
+        weekdays: (json['weekdays'] as List? ?? const [])
+            .whereType<num>()
+            .map((v) => v.toInt())
+            .where((v) => v >= 1 && v <= 7)
+            .toList(),
+        startDate:
+            json['start_date']?.toString() ??
+            DateTime.now().toIso8601String().substring(0, 10),
+        assessmentReference: json['assessment_reference']?.toString() ?? '',
+        active: json['active'] as bool? ?? true,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'frequency': frequency,
+    'weekdays': weekdays,
+    'start_date': startDate,
+    'assessment_reference': assessmentReference,
+    'active': active,
+    'source': 'assessment_ai',
+  };
+}
+
 /// Represents an active product shipment with tracking timeline.
 class CareOrder {
   final String orderId;
@@ -450,12 +536,21 @@ class CareOrder {
   final String estimatedDelivery;
   final String status;
   final int currentStep;
+  final String? shiprocketStatus;
   final String courierName;
   final String trackingNumber;
   final String shiprocketShipmentId;
   final String deliveryAddress;
   final List<String> items;
   final int totalAmount;
+  final String? cancellationReason;
+  final String? paymentStatus;
+  final String? paymentGateway;
+  final String? refundStatus;
+  final double? refundAmount;
+  final double? refundPendingAmount;
+  final List<CareOrderRefund>? refunds;
+  final List<CareOrderHistoryEvent>? history;
 
   const CareOrder({
     required this.orderId,
@@ -463,12 +558,21 @@ class CareOrder {
     required this.estimatedDelivery,
     required this.status,
     required this.currentStep,
+    this.shiprocketStatus = '',
     required this.courierName,
     required this.trackingNumber,
     this.shiprocketShipmentId = '',
     required this.deliveryAddress,
     required this.items,
     required this.totalAmount,
+    this.cancellationReason = '',
+    this.paymentStatus = 'Pending',
+    this.paymentGateway = '',
+    this.refundStatus = '',
+    this.refundAmount = 0,
+    this.refundPendingAmount = 0,
+    this.refunds = const [],
+    this.history = const [],
   });
 
   Map<String, dynamic> toJson() => {
@@ -477,12 +581,21 @@ class CareOrder {
     'estimatedDelivery': estimatedDelivery,
     'status': status,
     'currentStep': currentStep,
+    'shiprocketStatus': shiprocketStatus ?? '',
     'courierName': courierName,
     'trackingNumber': trackingNumber,
     'shiprocketShipmentId': shiprocketShipmentId,
     'deliveryAddress': deliveryAddress,
     'items': items,
     'totalAmount': totalAmount,
+    'cancellationReason': cancellationReason ?? '',
+    'paymentStatus': paymentStatus ?? 'Pending',
+    'paymentGateway': paymentGateway ?? '',
+    'refundStatus': refundStatus ?? '',
+    'refundAmount': refundAmount ?? 0,
+    'refundPendingAmount': refundPendingAmount ?? 0,
+    'refunds': (refunds ?? const []).map((refund) => refund.toJson()).toList(),
+    'history': (history ?? const []).map((event) => event.toJson()).toList(),
   };
 
   factory CareOrder.fromJson(Map<String, dynamic> json) {
@@ -501,14 +614,18 @@ class CareOrder {
     }
 
     final pricing = json['pricing'] is Map ? json['pricing'] as Map : null;
-    final total =
-        (pricing?['total'] ?? json['totalAmount'] ?? json['total'] ?? 0) as num;
+    final payment = json['payment'] is Map ? json['payment'] as Map : null;
+    final total = _orderNumber(
+      pricing?['total'] ?? json['totalAmount'] ?? json['total'],
+    );
 
     final fulfillment = json['fulfillment'] is Map
         ? json['fulfillment'] as Map
         : null;
     final statusStr = (fulfillment?['status'] ?? json['status'] ?? 'New')
         .toString();
+    final rawRefunds = payment?['refunds'] ?? json['refunds'];
+    final rawHistory = json['timeline'] ?? json['history'];
 
     int step = 0;
     if (statusStr == 'Preparing') {
@@ -534,9 +651,13 @@ class CareOrder {
       orderDate:
           json['created_at'] as String? ?? json['orderDate'] as String? ?? '',
       estimatedDelivery:
-          json['estimatedDelivery'] as String? ?? '3-5 business days',
+          (fulfillment?['shiprocket_eta'] ?? json['estimatedDelivery'] ?? '')
+              .toString(),
       status: statusStr,
       currentStep: (json['currentStep'] as num?)?.toInt() ?? step,
+      shiprocketStatus:
+          (fulfillment?['shiprocket_status'] ?? json['shiprocketStatus'] ?? '')
+              .toString(),
       courierName: (fulfillment?['courier'] ?? json['courierName'] ?? '')
           .toString(),
       trackingNumber:
@@ -550,8 +671,120 @@ class CareOrder {
       deliveryAddress: formattedAddr,
       items: parsedItems,
       totalAmount: total.toInt(),
+      cancellationReason:
+          (fulfillment?['cancellation_reason'] ??
+                  json['cancellationReason'] ??
+                  '')
+              .toString(),
+      paymentStatus:
+          (payment?['payment_status'] ??
+                  json['payment_status'] ??
+                  json['paymentStatus'] ??
+                  'Pending')
+              .toString(),
+      paymentGateway:
+          (payment?['gateway'] ??
+                  json['payment_gateway'] ??
+                  json['paymentGateway'] ??
+                  '')
+              .toString(),
+      refundStatus:
+          (payment?['refund_status'] ??
+                  json['refund_status'] ??
+                  json['refundStatus'] ??
+                  '')
+              .toString(),
+      refundAmount: _orderNumber(
+        payment?['refund_amount'] ?? json['refundAmount'],
+      ),
+      refundPendingAmount: _orderNumber(
+        payment?['refund_pending_amount'] ?? json['refundPendingAmount'],
+      ),
+      refunds: rawRefunds is List
+          ? rawRefunds
+                .whereType<Map>()
+                .map(
+                  (refund) => CareOrderRefund.fromJson(
+                    Map<String, dynamic>.from(refund),
+                  ),
+                )
+                .toList()
+          : const [],
+      history: rawHistory is List
+          ? rawHistory
+                .whereType<Map>()
+                .map(
+                  (event) => CareOrderHistoryEvent.fromJson(
+                    Map<String, dynamic>.from(event),
+                  ),
+                )
+                .toList()
+          : const [],
     );
   }
+}
+
+double _orderNumber(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+class CareOrderRefund {
+  final String id;
+  final double amount;
+  final String status;
+  final String currency;
+  final String updatedAt;
+
+  const CareOrderRefund({
+    required this.id,
+    required this.amount,
+    required this.status,
+    required this.currency,
+    required this.updatedAt,
+  });
+
+  factory CareOrderRefund.fromJson(Map<String, dynamic> json) =>
+      CareOrderRefund(
+        id: (json['id'] ?? json['refund_id'] ?? '').toString(),
+        amount: _orderNumber(json['amount']),
+        status: (json['status'] ?? 'pending').toString(),
+        currency: (json['currency'] ?? 'INR').toString(),
+        updatedAt: (json['updated_at'] ?? json['updatedAt'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'amount': amount,
+    'status': status,
+    'currency': currency,
+    'updated_at': updatedAt,
+  };
+}
+
+class CareOrderHistoryEvent {
+  final String label;
+  final String timestamp;
+  final bool done;
+
+  const CareOrderHistoryEvent({
+    required this.label,
+    required this.timestamp,
+    this.done = true,
+  });
+
+  factory CareOrderHistoryEvent.fromJson(Map<String, dynamic> json) =>
+      CareOrderHistoryEvent(
+        label: (json['label'] ?? json['title'] ?? '').toString(),
+        timestamp: (json['timestamp'] ?? json['created_at'] ?? '').toString(),
+        done: json['done'] is bool ? json['done'] as bool : true,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'label': label,
+    'timestamp': timestamp,
+    'done': done,
+  };
 }
 
 class CareTrackingEvent {
@@ -585,6 +818,8 @@ class CareOrderTracking {
   final String destination;
   final String trackUrl;
   final String updatedAt;
+  final String? trackingMode;
+  final bool? isStaleProviderFallback;
   final List<CareTrackingEvent> events;
 
   const CareOrderTracking({
@@ -596,6 +831,8 @@ class CareOrderTracking {
     required this.destination,
     required this.trackUrl,
     required this.updatedAt,
+    this.trackingMode = '',
+    this.isStaleProviderFallback = false,
     required this.events,
   });
 
@@ -610,6 +847,8 @@ class CareOrderTracking {
       destination: json['destination']?.toString() ?? '',
       trackUrl: json['track_url']?.toString() ?? '',
       updatedAt: json['updated_at']?.toString() ?? '',
+      trackingMode: json['tracking_mode']?.toString() ?? '',
+      isStaleProviderFallback: json['is_stale_provider_fallback'] == true,
       events: rawEvents is List
           ? rawEvents
                 .whereType<Map>()

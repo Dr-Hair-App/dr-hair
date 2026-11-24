@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../domain/models/care_models.dart';
 import '../../data/services/care_notification_service.dart';
@@ -64,10 +65,8 @@ class AddReminderBottomSheet extends StatefulWidget {
     String? initialReminderId,
   }) {
     final careCubit = context.read<CareCubit>();
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+    return showAppleBottomSheet(
+      context,
       builder: (modalContext) => BlocProvider<CareCubit>.value(
         value: careCubit,
         child: AddReminderBottomSheet(
@@ -91,7 +90,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _notesController;
   late final FocusNode _titleFocus;
-  late TimeOfDay _selectedTime;
+  TimeOfDay? _selectedTime;
   late String _treatmentType;
   late List<int> _selectedDays;
   late bool _isEnabled;
@@ -235,15 +234,13 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
       text: rem?.notes ?? widget.initialNotes ?? '',
     );
     _titleFocus = FocusNode();
-    _selectedTime =
-        rem?.time ?? widget.initialTime ?? const TimeOfDay(hour: 20, minute: 0);
-    _treatmentType =
-        rem?.treatmentType ?? widget.initialTreatmentType ?? 'Topical Serum';
+    _selectedTime = rem?.time ?? widget.initialTime;
+    _treatmentType = rem?.treatmentType ?? widget.initialTreatmentType ?? '';
     _selectedDays = rem != null
         ? List<int>.from(rem.repeatDays)
         : (widget.initialRepeatDays != null
               ? List<int>.from(widget.initialRepeatDays!)
-              : [1, 2, 3, 4, 5, 6, 7]);
+              : <int>[]);
     _isEnabled = rem?.isEnabled ?? true;
   }
 
@@ -299,9 +296,11 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
     });
   }
 
-  String _selectedDaysSummary() {
-    if (_selectedDays.length == 7) return 'Daily';
-    final sorted = List<int>.from(_selectedDays)..sort();
+  String _selectedDaysSummary([List<int>? customDays]) {
+    final days = customDays ?? _selectedDays;
+    if (days.length == 7) return 'Daily';
+    final sorted = List<int>.from(days)..sort();
+    if (sorted.isEmpty) return 'Daily';
     if (sorted.length == 5 && sorted.every((d) => d <= 5)) {
       return 'Weekdays';
     }
@@ -320,24 +319,20 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
       return;
     }
 
-    if (_selectedDays.isEmpty) {
-      AppToast.show(
-        context,
-        const SnackBar(
-          content: Text('Please select at least one day for reminder.'),
-          backgroundColor: AppColors.danger,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
     setState(() => _isSaving = true);
     HapticFeedback.mediumImpact();
 
-    final frequency = _selectedDays.length == 7
+    final category =
+        _treatmentType.isNotEmpty ? _treatmentType : 'Care Routine';
+    final effectiveDays =
+        _selectedDays.isNotEmpty ? _selectedDays : const [1, 2, 3, 4, 5, 6, 7];
+    final effectiveTime = _selectedTime ??
+        widget.initialTime ??
+        const TimeOfDay(hour: 20, minute: 0);
+
+    final frequency = effectiveDays.length == 7
         ? 'Daily'
-        : (_selectedDays.length == 5 && _selectedDays.every((d) => d <= 5)
+        : (effectiveDays.length == 5 && effectiveDays.every((d) => d <= 5)
               ? 'Weekdays'
               : 'Custom');
 
@@ -347,11 +342,11 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
           widget.initialReminderId ??
           'rem_${DateTime.now().millisecondsSinceEpoch}',
       title: title,
-      subtitle: '$_treatmentType · ${_selectedDaysSummary()}',
-      time: _selectedTime,
+      subtitle: '$category · ${_selectedDaysSummary(effectiveDays)}',
+      time: effectiveTime,
       frequency: frequency,
-      treatmentType: _treatmentType,
-      repeatDays: _selectedDays,
+      treatmentType: category,
+      repeatDays: effectiveDays,
       isEnabled: _isEnabled,
       notes: _notesController.text.trim(),
     );
@@ -415,9 +410,8 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
     final reminder = widget.reminderToEdit;
     if (reminder == null) return;
 
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: Colors.transparent,
+    final confirmed = await showAppleBottomSheet<bool>(
+      context,
       builder: (sheetContext) => Container(
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
         decoration: const BoxDecoration(
@@ -535,20 +529,18 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
 
   Future<void> _showCupertinoTimePicker(BuildContext context) async {
     HapticFeedback.lightImpact();
-    TimeOfDay tempTime = _selectedTime;
+    TimeOfDay tempTime = _selectedTime ?? const TimeOfDay(hour: 20, minute: 0);
     final now = DateTime.now();
     final initialDateTime = DateTime(
       now.year,
       now.month,
       now.day,
-      _selectedTime.hour,
-      _selectedTime.minute,
+      tempTime.hour,
+      tempTime.minute,
     );
 
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
+    await showAppleBottomSheet<void>(
+      context,
       builder: (sheetContext) {
         return Material(
           color: Colors.transparent,
@@ -670,481 +662,835 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.0, end: 1.0),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            builder: (context, animVal, child) {
+              return Transform.translate(
+                offset: Offset(0, 16 * (1 - animVal)),
+                child: Opacity(
+                  opacity: animVal,
+                  child: child,
+                ),
+              );
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary5,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        LucideIcons.bellRing,
-                        color: AppColors.primary,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _isEditing ? 'Edit Care Reminder' : 'Add Care Reminder',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primaryDark,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                    if (_isEditing)
-                      IconButton(
-                        tooltip: 'Delete reminder',
-                        icon: _isDeleting
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(
-                                LucideIcons.trash2,
-                                color: AppColors.danger,
-                                size: 20,
-                              ),
-                        onPressed: _isDeleting ? null : _confirmDelete,
-                      ),
-                    IconButton(
-                      tooltip: 'Close',
-                      icon: const Icon(
-                        LucideIcons.x,
-                        color: AppColors.textSecondary,
-                        size: 20,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1, color: AppColors.border),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                  child: Row(
                     children: [
-                      // 1. Quick Presets Section (for new reminders)
-                      if (!_isEditing) ...[
-                        Row(
-                          children: [
-                            const Icon(
-                              LucideIcons.sparkles,
-                              size: 14,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'Quick Clinical Suggestions',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryDark,
-                              ),
-                            ),
-                          ],
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary5,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 38,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: _clinicalPresets.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(width: 8),
-                            itemBuilder: (context, index) {
-                              final preset = _clinicalPresets[index];
-                              return ActionChip(
-                                avatar: Icon(
-                                  preset.icon,
+                        child: const Icon(
+                          LucideIcons.bellRing,
+                          color: AppColors.primary,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _isEditing ? 'Edit Care Reminder' : 'Add Care Reminder',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                      if (_isEditing)
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: _isDeleting ? null : _confirmDelete,
+                            child: Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFFECACA),
+                                ),
+                              ),
+                              child: _isDeleting
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.danger,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      LucideIcons.trash2,
+                                      color: AppColors.danger,
+                                      size: 18,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              LucideIcons.x,
+                              color: AppColors.textSecondary,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: AppColors.border),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 1. Quick Presets Section (Edge-to-edge scroll with dedicated 20px padding)
+                        if (!_isEditing) ...[
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 20),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.sparkles,
                                   size: 14,
                                   color: AppColors.primary,
                                 ),
-                                label: Text(
-                                  preset.title.length > 24
-                                      ? '${preset.title.substring(0, 22)}...'
-                                      : preset.title,
+                                SizedBox(width: 6),
+                                Text(
+                                  'Quick Clinical Suggestions',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryDark,
+                                  ),
                                 ),
-                                labelStyle: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primaryDark,
-                                ),
-                                backgroundColor: AppColors.primary5,
-                                side: const BorderSide(color: AppColors.border),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                onPressed: () => _applyPreset(preset),
-                              );
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Row(
+                              children: _clinicalPresets.map((preset) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ActionChip(
+                                    avatar: Icon(
+                                      preset.icon,
+                                      size: 14,
+                                      color: AppColors.primary,
+                                    ),
+                                    label: Text(
+                                      preset.title.length > 24
+                                          ? '${preset.title.substring(0, 22)}...'
+                                          : preset.title,
+                                    ),
+                                    labelStyle: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                    backgroundColor: AppColors.primary5,
+                                    side: const BorderSide(
+                                      color: AppColors.border,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    onPressed: () => _applyPreset(preset),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // 2. Title Field
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: TextField(
+                            controller: _titleController,
+                            focusNode: _titleFocus,
+                            onChanged: (_) {
+                              if (_titleError != null) {
+                                setState(() => _titleError = null);
+                              }
                             },
+                            decoration: InputDecoration(
+                              labelText: 'Reminder Title',
+                              hintText: 'e.g. Dr. Hair 5% Minoxidil Booster',
+                              errorText: _titleError,
+                              prefixIcon: const Icon(LucideIcons.tag, size: 18),
+                              filled: true,
+                              fillColor: AppColors.background,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: AppColors.border,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
-                      ],
 
-                      // 2. Title Field
-                      TextField(
-                        controller: _titleController,
-                        focusNode: _titleFocus,
-                        onChanged: (_) {
-                          if (_titleError != null) {
-                            setState(() => _titleError = null);
-                          }
-                        },
-                        decoration: InputDecoration(
-                          labelText: 'Reminder Title',
-                          hintText: 'e.g. Dr. Hair 5% Minoxidil Booster',
-                          errorText: _titleError,
-                          prefixIcon: const Icon(LucideIcons.tag, size: 18),
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // 3. Treatment Category Chips
-                      const Text(
-                        'Treatment / Regimen Category',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: _treatmentTypeMeta.map((meta) {
-                          final type = meta['name'] as String;
-                          final icon = meta['icon'] as IconData;
-                          final isSelected = _treatmentType == type;
-                          return ChoiceChip(
-                            avatar: Icon(
-                              icon,
-                              size: 14,
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.textSecondary,
-                            ),
-                            label: Text(type),
-                            selected: isSelected,
-                            selectedColor: AppColors.primary5,
-                            labelStyle: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.textSecondary,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : AppColors.border,
-                              ),
-                            ),
-                            onSelected: (val) {
-                              if (val) setState(() => _treatmentType = type);
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 4. Scheduled Time with Quick Time Slots
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Scheduled Time',
+                        // 3. Treatment Category (Animated smooth pills with edge-to-edge scroll)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: Text(
+                            'Treatment / Regimen Category',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
-                          InkWell(
-                            onTap: () => _showCupertinoTimePicker(context),
-                            child: const Text(
-                              'Pick custom time',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: () => _showCupertinoTimePicker(context),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    LucideIcons.clock,
-                                    size: 18,
-                                    color: AppColors.primary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _selectedTime.format(context),
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primaryDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    LucideIcons.chevronDown,
-                                    size: 14,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              child: Row(
-                                children: _quickTimeSlots.map((slot) {
-                                  final time = slot['time'] as TimeOfDay;
-                                  final label = slot['label'] as String;
-                                  final isPicked =
-                                      _selectedTime.hour == time.hour &&
-                                      _selectedTime.minute == time.minute;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: ChoiceChip(
-                                      label: Text(label),
-                                      selected: isPicked,
-                                      labelStyle: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: isPicked
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        color: isPicked
-                                            ? AppColors.primary
-                                            : AppColors.textSecondary,
-                                      ),
-                                      selectedColor: AppColors.primary5,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        side: BorderSide(
-                                          color: isPicked
+                        ),
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            children: _treatmentTypeMeta.map((meta) {
+                              final type = meta['name'] as String;
+                              final icon = meta['icon'] as IconData;
+                              final isSelected = _treatmentType == type;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: AnimatedScale(
+                                  scale: isSelected ? 1.03 : 1.0,
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutBack,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() {
+                                          _treatmentType =
+                                              isSelected ? '' : type;
+                                        });
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
                                               ? AppColors.primary
-                                              : AppColors.border,
+                                              : Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : const Color(0xFFE2E8F0),
+                                            width: isSelected ? 1.5 : 1.0,
+                                          ),
+                                          boxShadow: isSelected
+                                              ? [
+                                                  BoxShadow(
+                                                    color: AppColors.primary
+                                                        .withValues(alpha: 0.28),
+                                                    blurRadius: 8,
+                                                    offset: const Offset(0, 3),
+                                                  ),
+                                                ]
+                                              : [
+                                                  BoxShadow(
+                                                    color: Colors.black
+                                                        .withValues(
+                                                          alpha: 0.02,
+                                                        ),
+                                                    blurRadius: 2,
+                                                    offset: const Offset(0, 1),
+                                                  ),
+                                                ],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              icon,
+                                              size: 15,
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : AppColors.textSecondary,
+                                            ),
+                                            const SizedBox(width: 7),
+                                            Text(
+                                              type,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: isSelected
+                                                    ? Colors.white
+                                                    : AppColors.primaryDark,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      onSelected: (val) {
-                                        if (val) {
-                                          setState(() => _selectedTime = time);
-                                        }
-                                      },
                                     ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
+                        ),
+                        const SizedBox(height: 18),
 
-                      // 5. Repeat Days
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Repeat Days',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                          Row(
+                        // 4. Scheduled Time & Quick Time Slots
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              GestureDetector(
-                                onTap: () =>
-                                    _setPresetDays([1, 2, 3, 4, 5, 6, 7]),
-                                child: const Text(
-                                  'Everyday',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary,
-                                  ),
+                              const Text(
+                                'Scheduled Time',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
                                 ),
                               ),
-                              const Text(
-                                ' · ',
-                                style: TextStyle(color: AppColors.textMuted),
-                              ),
-                              GestureDetector(
-                                onTap: () => _setPresetDays([1, 2, 3, 4, 5]),
-                                child: const Text(
-                                  'Weekdays',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary,
+                              InkWell(
+                                onTap: () => _showCupertinoTimePicker(context),
+                                borderRadius: BorderRadius.circular(6),
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
                                   ),
-                                ),
-                              ),
-                              const Text(
-                                ' · ',
-                                style: TextStyle(color: AppColors.textMuted),
-                              ),
-                              GestureDetector(
-                                onTap: () => _setPresetDays([1, 3, 5]),
-                                child: const Text(
-                                  'Alt Days',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary,
+                                  child: Text(
+                                    'Pick custom time',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                        ],
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: InkWell(
+                            onTap: () => _showCupertinoTimePicker(context),
+                            borderRadius: BorderRadius.circular(14),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _selectedTime != null
+                                    ? Colors.white
+                                    : AppColors.background,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: _selectedTime != null
+                                      ? AppColors.primary200
+                                      : AppColors.border,
+                                  width: _selectedTime != null ? 1.4 : 1.0,
+                                ),
+                                boxShadow: _selectedTime != null
+                                    ? [
+                                        BoxShadow(
+                                          color: AppColors.primary
+                                              .withValues(alpha: 0.08),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(7),
+                                        decoration: BoxDecoration(
+                                          color: _selectedTime != null
+                                              ? AppColors.primary.withValues(
+                                                  alpha: 0.12,
+                                                )
+                                              : const Color(0xFFF1F5F9),
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                        ),
+                                        child: Icon(
+                                          LucideIcons.clock,
+                                          size: 18,
+                                          color: _selectedTime != null
+                                              ? AppColors.primary
+                                              : AppColors.textMuted,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _selectedTime != null
+                                                ? _selectedTime!.format(context)
+                                                : 'Set reminder time',
+                                            style: TextStyle(
+                                              fontSize: _selectedTime != null
+                                                  ? 17
+                                                  : 14.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: _selectedTime != null
+                                                  ? AppColors.primaryDark
+                                                  : AppColors.textSecondary,
+                                            ),
+                                          ),
+                                          if (_selectedTime == null)
+                                            const Text(
+                                              'Tap to select timing',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: AppColors.textMuted,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary5,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppColors.primary.withValues(
+                                          alpha: 0.2,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          _selectedTime != null
+                                              ? 'Change'
+                                              : 'Select',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        const Icon(
+                                          LucideIcons.chevronRight,
+                                          size: 13,
+                                          color: AppColors.primary,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            children: _quickTimeSlots.map((slot) {
+                              final time = slot['time'] as TimeOfDay;
+                              final label = slot['label'] as String;
+                              final icon = slot['icon'] as IconData;
+                              final isPicked = _selectedTime != null &&
+                                  _selectedTime!.hour == time.hour &&
+                                  _selectedTime!.minute == time.minute;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: AnimatedScale(
+                                  scale: isPicked ? 1.03 : 1.0,
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutBack,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() {
+                                          _selectedTime = isPicked ? null : time;
+                                        });
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 7,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isPicked
+                                              ? AppColors.primary
+                                              : Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: isPicked
+                                                ? AppColors.primary
+                                                : const Color(0xFFE2E8F0),
+                                            width: isPicked ? 1.5 : 1.0,
+                                          ),
+                                          boxShadow: isPicked
+                                              ? [
+                                                  BoxShadow(
+                                                    color: AppColors.primary
+                                                        .withValues(
+                                                          alpha: 0.25,
+                                                        ),
+                                                    blurRadius: 6,
+                                                    offset:
+                                                        const Offset(0, 2),
+                                                  ),
+                                                ]
+                                              : [],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              icon,
+                                              size: 13,
+                                              color: isPicked
+                                                  ? Colors.white
+                                                  : AppColors.textSecondary,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: isPicked
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                                color: isPicked
+                                                    ? Colors.white
+                                                    : AppColors.primaryDark,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        // 5. Repeat Days
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Repeat Days',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  GestureDetector(
+                                    onTap: () =>
+                                        _setPresetDays([1, 2, 3, 4, 5, 6, 7]),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _selectedDays.length == 7
+                                            ? AppColors.primary.withValues(
+                                                alpha: 0.1,
+                                              )
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Everyday',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: _selectedDays.length == 7
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: _selectedDays.length == 7
+                                              ? AppColors.primary
+                                              : AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const Text(
+                                    ' · ',
+                                    style:
+                                        TextStyle(color: AppColors.textMuted),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () =>
+                                        _setPresetDays([1, 2, 3, 4, 5]),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _selectedDays.length == 5 &&
+                                                _selectedDays.every(
+                                                  (d) => d <= 5,
+                                                )
+                                            ? AppColors.primary.withValues(
+                                                alpha: 0.1,
+                                              )
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Weekdays',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: _selectedDays.length ==
+                                                      5 &&
+                                                  _selectedDays.every(
+                                                    (d) => d <= 5,
+                                                  )
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: _selectedDays.length == 5 &&
+                                                  _selectedDays.every(
+                                                    (d) => d <= 5,
+                                                  )
+                                              ? AppColors.primary
+                                              : AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const Text(
+                                    ' · ',
+                                    style:
+                                        TextStyle(color: AppColors.textMuted),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => _setPresetDays([1, 3, 5]),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _selectedDays.length == 3 &&
+                                                _selectedDays.contains(1) &&
+                                                _selectedDays.contains(3) &&
+                                                _selectedDays.contains(5)
+                                            ? AppColors.primary.withValues(
+                                                alpha: 0.1,
+                                              )
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Alt Days',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: _selectedDays.length ==
+                                                      3 &&
+                                                  _selectedDays.contains(1) &&
+                                                  _selectedDays.contains(3) &&
+                                                  _selectedDays.contains(5)
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                        color: _selectedDays.length == 3 &&
+                                                _selectedDays.contains(1) &&
+                                                _selectedDays.contains(3) &&
+                                                _selectedDays.contains(5)
+                                            ? AppColors.primary
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: List.generate(7, (index) {
-                          final dayNumber = index + 1;
-                          final isSelected = _selectedDays.contains(dayNumber);
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: index < 6 ? 6 : 0,
-                              ),
-                              child: Semantics(
-                                label:
-                                    '${_fullDayLabels[dayNumber]}, ${isSelected ? "selected" : "not selected"}',
-                                button: true,
-                                child: InkWell(
-                                  onTap: () => _toggleDay(dayNumber),
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? AppColors.primary
-                                          : Colors.white,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(
+                          children: List.generate(7, (index) {
+                            final dayNumber = index + 1;
+                            final isSelected =
+                                _selectedDays.contains(dayNumber);
+                            return Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: index < 6 ? 6 : 0,
+                                ),
+                                child: Semantics(
+                                  label:
+                                      '${_fullDayLabels[dayNumber]}, ${isSelected ? "selected" : "not selected"}',
+                                  button: true,
+                                  child: AnimatedScale(
+                                    scale: isSelected ? 1.04 : 1.0,
+                                    duration:
+                                        const Duration(milliseconds: 180),
+                                    curve: Curves.easeOutBack,
+                                    child: InkWell(
+                                      onTap: () => _toggleDay(dayNumber),
                                       borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? AppColors.primary
-                                            : AppColors.border,
-                                        width: isSelected ? 1.5 : 1.0,
-                                      ),
-                                      boxShadow: isSelected
-                                          ? [
-                                              BoxShadow(
-                                                blurRadius: 4,
-                                                color: AppColors.primary
-                                                    .withValues(alpha: 0.20),
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ]
-                                          : [],
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      _dayLabels[dayNumber]!,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: isSelected
-                                            ? Colors.white
-                                            : AppColors.textPrimary,
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
+                                        height: 42,
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? AppColors.primary
+                                              : Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : AppColors.border,
+                                            width: isSelected ? 1.5 : 1.0,
+                                          ),
+                                          boxShadow: isSelected
+                                              ? [
+                                                  BoxShadow(
+                                                    blurRadius: 4,
+                                                    color: AppColors.primary
+                                                        .withValues(
+                                                          alpha: 0.20,
+                                                        ),
+                                                    offset:
+                                                        const Offset(0, 2),
+                                                  ),
+                                                ]
+                                              : [],
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          _dayLabels[dayNumber]!,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: isSelected
+                                                ? Colors.white
+                                                : AppColors.textPrimary,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        }),
+                            );
+                          }),
+                        ),
                       ),
                       const SizedBox(height: 18),
 
                       // 6. Notes Field
-                      TextField(
-                        controller: _notesController,
-                        maxLines: 2,
-                        decoration: InputDecoration(
-                          labelText: 'Optional Dosage / Application Notes',
-                          hintText: 'e.g. 1ml onto clean dry scalp before bed',
-                          prefixIcon: const Icon(
-                            LucideIcons.notepadText,
-                            size: 18,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(
-                              color: AppColors.border,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: TextField(
+                          controller: _notesController,
+                          maxLines: 2,
+                          decoration: InputDecoration(
+                            labelText: 'Optional Dosage / Application Notes',
+                            hintText: 'e.g. 1ml onto clean dry scalp before bed',
+                            prefixIcon: const Icon(
+                              LucideIcons.notepadText,
+                              size: 18,
+                            ),
+                            filled: true,
+                            fillColor: AppColors.background,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: AppColors.border,
+                              ),
                             ),
                           ),
                         ),
@@ -1152,63 +1498,67 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                       const SizedBox(height: 14),
 
                       // 7. Active Notification Switch
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _isEnabled
-                                  ? LucideIcons.bell
-                                  : LucideIcons.bellOff,
-                              size: 18,
-                              color: _isEnabled
-                                  ? AppColors.primary
-                                  : AppColors.textMuted,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Active Reminder Alert',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryDark,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _isEnabled
-                                        ? 'Notification alarm scheduled'
-                                        : 'Reminder is paused',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.secondaryDark,
-                                    ),
-                                  ),
-                                ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isEnabled
+                                    ? LucideIcons.bell
+                                    : LucideIcons.bellOff,
+                                size: 18,
+                                color: _isEnabled
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Switch.adaptive(
-                              value: _isEnabled,
-                              activeTrackColor: AppColors.primary,
-                              onChanged: (val) {
-                                HapticFeedback.lightImpact();
-                                setState(() => _isEnabled = val);
-                              },
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Active Reminder Alert',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryDark,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _isEnabled
+                                          ? 'Notification alarm scheduled'
+                                          : 'Reminder is paused',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.secondaryDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Switch.adaptive(
+                                value: _isEnabled,
+                                activeTrackColor: AppColors.primary,
+                                onChanged: (val) {
+                                  HapticFeedback.lightImpact();
+                                  setState(() => _isEnabled = val);
+                                },
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -1229,8 +1579,11 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                   child: SizedBox(
                     width: double.infinity,
                     child: AppButton(
+                      height: 48,
                       text: _isEditing ? 'Update Reminder' : 'Save Reminder',
                       variant: AppButtonVariant.filled,
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
                       isLoading: _isSaving,
                       icon: const Icon(
                         LucideIcons.check,
@@ -1246,6 +1599,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }

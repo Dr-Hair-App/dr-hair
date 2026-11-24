@@ -693,95 +693,8 @@ class _AppointmentDatePickerBottomSheetState
                     ),
                   ),
 
-                  const SizedBox(height: 16),
-
-                  // Auto-Allotted Timing & Consultation Reason Section
+                  // Optional Consultation Purpose Section
                   if (_selectedDate != null) ...[
-                    // Auto-Allotted Timing Banner
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary5,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              LucideIcons.calendarClock,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Text(
-                                      'AUTO-ALLOTTED OPD TIMING',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.5,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFDCFCE7),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: const Text(
-                                        'Smart Assigned',
-                                        style: TextStyle(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF15803D),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _selectedSlot != null
-                                      ? '$_selectedSlot · Assigned by clinic schedule'
-                                      : 'No open slots on this date',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: _selectedSlot != null
-                                        ? AppColors.primaryDark
-                                        : AppColors.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
                     const SizedBox(height: 16),
 
                     // Consultation Purpose (Optional)
@@ -882,46 +795,6 @@ class _AppointmentDatePickerBottomSheetState
                       }).toList(),
                     ),
 
-                    const SizedBox(height: 10),
-
-                    // Additional symptoms / notes input
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      child: TextField(
-                        controller: _reasonController,
-                        maxLines: 2,
-                        onChanged: (val) =>
-                            widget.onReasonSelected?.call(val.trim()),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: 'Additional notes or symptoms (e.g. hair thinning, scalp itching)...',
-                          hintStyle: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textMuted,
-                          ),
-                          icon: Icon(
-                            LucideIcons.fileText,
-                            size: 16,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ],
               ),

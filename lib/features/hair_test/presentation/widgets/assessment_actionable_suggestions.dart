@@ -14,7 +14,6 @@ import '../../../care/domain/models/care_models.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
 import '../../domain/models/ai_assessment_model.dart';
 import '../localization/assessment_translations.dart';
-import '../viewmodels/hair_test_cubit.dart';
 import '../viewmodels/hair_test_state.dart';
 
 /// Comprehensive Actionable Suggestions, AI Routine & Diet Generation ('Auto List')
@@ -45,8 +44,12 @@ class _AssessmentActionableSuggestionsCardState
       widget.aiAssessment.isCritical ||
       widget.aiAssessment.scalpHealthScore < 50 ||
       widget.aiAssessment.requiresClinician ||
-      widget.aiAssessment.stageClassification.toLowerCase().contains('stage 4') ||
-      widget.aiAssessment.stageClassification.toLowerCase().contains('stage 5') ||
+      widget.aiAssessment.stageClassification.toLowerCase().contains(
+        'stage 4',
+      ) ||
+      widget.aiAssessment.stageClassification.toLowerCase().contains(
+        'stage 5',
+      ) ||
       widget.aiAssessment.stageClassification.toLowerCase().contains('patchy');
 
   String get _scalpWashCadence {
@@ -95,7 +98,9 @@ class _AssessmentActionableSuggestionsCardState
             title: step.step.isNotEmpty ? step.step : 'Regimen Step ${i + 1}',
             subtitle: step.instruction,
             category: 'Clinical Care',
-            timeOfDay: i == 0 ? 'Morning' : (i == dailySteps.length - 1 ? 'Night' : 'Midday'),
+            timeOfDay: i == 0
+                ? 'Morning'
+                : (i == dailySteps.length - 1 ? 'Night' : 'Midday'),
             createdBy: 'ai_assessment',
           ),
         );
@@ -141,67 +146,16 @@ class _AssessmentActionableSuggestionsCardState
     return tasks;
   }
 
-  List<DietMeal> _buildPersonalizedDietMeals() {
-    final dietPlan = widget.aiAssessment.dietPlan;
-    final foodsToEat = dietPlan.foodsToEat.isNotEmpty
-        ? dietPlan.foodsToEat.join(', ')
-        : 'Eggs, Lentils, Paneer, Spinach, Pumpkin Seeds, Greek Yogurt';
-
-    return [
-      const DietMeal(
-        type: 'Breakfast',
-        name: 'Keratin Protein & Biotin Fuel',
-        nutrients: '20g-25g Protein, Biotin, Zinc',
-        benefit: 'Provides vital amino acids (cysteine & methionine) for active hair shaft synthesis.',
-      ),
-      DietMeal(
-        type: 'Lunch',
-        name: 'Iron & Follicle Oxygenation Plate',
-        nutrients: 'Iron, Vitamin C, Leafy Greens',
-        benefit: 'Optimizes ferritin levels for oxygen and nutrient delivery to hair roots ($foodsToEat).',
-      ),
-      const DietMeal(
-        type: 'Evening Snack',
-        name: 'Omega-3 & Anti-DHT Mineral Mix',
-        nutrients: 'Pumpkin Seeds, Walnuts, Zinc',
-        benefit: 'Natural zinc and phytosterols to help modulate 5-alpha reductase activity.',
-      ),
-      const DietMeal(
-        type: 'Dinner & Hydration',
-        name: 'Microbiome Gut-Scalp Bowl',
-        nutrients: 'Probiotics, Antioxidants, 2.5L Water target',
-        benefit: 'Calms systemic scalp inflammation and supports deep nighttime cellular repair.',
-      ),
-    ];
-  }
-
   Future<void> _handleAutoListToRoutine() async {
     setState(() => _isAutoListing = true);
     HapticFeedback.mediumImpact();
 
     try {
       final careCubit = context.read<CareCubit?>();
-      final hairTestCubit = context.read<HairTestCubit?>();
-
-      // 1. Optionally trigger backend routine and diet generation if reference exists
-      if (hairTestCubit != null &&
-          (widget.state.referenceNo?.isNotEmpty == true)) {
-        await Future.wait([
-          hairTestCubit.generatePersonalizedRoutine(),
-          hairTestCubit.generatePersonalizedDietPlan(),
-        ]);
-      }
-
-      // 2. Persist personalized tasks and meals into CareCubit
+      // Routine is saved separately; food ideas require an explicit opt-in.
       if (careCubit != null) {
         final tasks = _buildPersonalizedTasks();
-        final meals = _buildPersonalizedDietMeals();
-
-        await careCubit.applyAssessmentRegimen(
-          routineTasks: tasks,
-          dietMeals: meals,
-          dietTitle: 'AI Personalized Nutrition & Hair Regimen',
-        );
+        await careCubit.applyAssessmentRegimen(routineTasks: tasks);
       }
 
       if (mounted) {
@@ -213,9 +167,7 @@ class _AssessmentActionableSuggestionsCardState
         AppToast.show(
           context,
           const SnackBar(
-            content: Text(
-              'Personalized Routine & Diet successfully added to your Daily Care plan!',
-            ),
+            content: Text('Routine added to your daily care plan.'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
           ),
@@ -236,18 +188,171 @@ class _AssessmentActionableSuggestionsCardState
     }
   }
 
+  Future<void> _offerFoodIdeas() async {
+    final foods = widget.aiAssessment.dietPlan.foodsToEat
+        .map((food) => food.trim())
+        .where((food) => food.isNotEmpty)
+        .toSet()
+        .take(20)
+        .toList();
+    if (foods.isEmpty || widget.state.referenceNo == null) return;
+    final selected = <String>{};
+    var frequency = 'daily';
+    final weekdays = <int>{
+      DateTime.monday,
+      DateTime.wednesday,
+      DateTime.friday,
+    };
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Optional food ideas'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Choose any ideas to add to your plan. These are general suggestions, not a prescription. Check allergies and dietary restrictions before adding.',
+                  ),
+                  const SizedBox(height: 8),
+                  ...foods.map(
+                    (food) => CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(food),
+                      value: selected.contains(food),
+                      onChanged: (value) => setDialogState(
+                        () => value == true
+                            ? selected.add(food)
+                            : selected.remove(food),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(frequency),
+                    initialValue: frequency,
+                    decoration: const InputDecoration(
+                      labelText: 'Repeat schedule',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'daily',
+                        child: Text('Every day'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'alternate_days',
+                        child: Text('Every other day'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'weekly',
+                        child: Text('Choose days each week'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        setDialogState(() => frequency = value ?? 'daily'),
+                  ),
+                  if (frequency == 'weekly')
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final day in const [1, 2, 3, 4, 5, 6, 7])
+                          FilterChip(
+                            label: Text(
+                              const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][day -
+                                  1],
+                            ),
+                            selected: weekdays.contains(day),
+                            onSelected: (value) => setDialogState(
+                              () => value
+                                  ? weekdays.add(day)
+                                  : weekdays.remove(day),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  selected.isEmpty ||
+                      (frequency == 'weekly' && weekdays.isEmpty)
+                  ? null
+                  : () => Navigator.pop(dialogContext, true),
+              child: const Text('Add selected'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    final careCubit = context.read<CareCubit>();
+    final existing = careCubit.state.patientDietSuggestions;
+    final ref = widget.state.referenceNo!;
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    final additions = selected.map(
+      (food) => DietFoodSuggestion(
+        id: 'assessment_${DateTime.now().millisecondsSinceEpoch}_${foods.indexOf(food)}',
+        name: food,
+        frequency: frequency,
+        weekdays: frequency == 'weekly'
+            ? (weekdays.toList()..sort())
+            : const [],
+        startDate: date,
+        assessmentReference: ref,
+      ),
+    );
+    final merged = [
+      ...existing.where(
+        (item) => !additions.any(
+          (added) => added.name.toLowerCase() == item.name.toLowerCase(),
+        ),
+      ),
+      ...additions,
+    ];
+    final saved = await careCubit.savePatientDietSuggestions(
+      referenceNo: ref,
+      suggestions: merged,
+    );
+    if (!mounted) return;
+    AppToast.show(
+      context,
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Selected food ideas added to your plan.'
+              : (careCubit.state.dietPlanError ??
+                    'Could not save the food ideas.'),
+        ),
+        backgroundColor: saved ? AppColors.success : AppColors.danger,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> _contactDoctorOnWhatsApp() async {
     final aiAssessment = widget.aiAssessment;
     final authUser = context.read<AuthCubit?>()?.state.user;
     final patientId = (widget.state.patientId?.trim().isNotEmpty == true)
         ? widget.state.patientId!.trim()
         : (aiAssessment.patientCode?.trim().isNotEmpty == true
-            ? aiAssessment.patientCode!.trim()
-            : (aiAssessment.patientId?.trim().isNotEmpty == true
-                ? aiAssessment.patientId!.trim()
-                : (authUser?.patientId.trim().isNotEmpty == true
-                    ? authUser!.patientId.trim()
-                    : (widget.state.referenceNo ?? 'Patient'))));
+              ? aiAssessment.patientCode!.trim()
+              : (aiAssessment.patientId?.trim().isNotEmpty == true
+                    ? aiAssessment.patientId!.trim()
+                    : (authUser?.patientId.trim().isNotEmpty == true
+                          ? authUser!.patientId.trim()
+                          : (widget.state.referenceNo ?? 'Patient'))));
     final patientName = widget.state.name.trim().isNotEmpty
         ? widget.state.name.trim()
         : 'Patient';
@@ -384,7 +489,9 @@ class _AssessmentActionableSuggestionsCardState
           Row(
             children: [
               Icon(
-                isCritical ? LucideIcons.stethoscope : LucideIcons.messageCircle,
+                isCritical
+                    ? LucideIcons.stethoscope
+                    : LucideIcons.messageCircle,
                 size: 18,
                 color: isCritical
                     ? const Color(0xFFD97706)
@@ -551,8 +658,7 @@ class _AssessmentActionableSuggestionsCardState
           _buildRoutineItem(
             icon: LucideIcons.sparkles,
             title: 'Dermal Papilla Massage',
-            description:
-                'Spend 4-5 minutes daily performing inverted circular fingertip massage to boost follicular blood supply.',
+            description: 'Spend 4-5 minutes daily performing inverted circular fingertip massage to boost follicular blood supply.',
           ),
         ],
       ),
@@ -644,8 +750,7 @@ class _AssessmentActionableSuggestionsCardState
           _buildDietItem(
             badge: 'PROTEIN TARGET',
             title: '50g - 65g Daily (Keratin Foundation)',
-            subtitle:
-                'Incorporate paneer, boiled eggs, lentils/dal, sprouts, and Greek yogurt to fuel active follicle cells.',
+            subtitle: 'Incorporate paneer, boiled eggs, lentils/dal, sprouts, and Greek yogurt to fuel active follicle cells.',
             badgeColor: const Color(0xFF059669),
           ),
           const SizedBox(height: 10),
@@ -654,8 +759,7 @@ class _AssessmentActionableSuggestionsCardState
           _buildDietItem(
             badge: 'BIOTIN & ZINC',
             title: 'Micronutrient Density',
-            subtitle:
-                '1 handful of raw pumpkin seeds + walnuts daily for bioavailable zinc and natural DHT suppression.',
+            subtitle: '1 handful of raw pumpkin seeds + walnuts daily for bioavailable zinc and natural DHT suppression.',
             badgeColor: const Color(0xFFD97706),
           ),
           const SizedBox(height: 10),
@@ -664,8 +768,7 @@ class _AssessmentActionableSuggestionsCardState
           _buildDietItem(
             badge: 'GUT & HYDRATION',
             title: 'Microbiome Support ($hydration)',
-            subtitle:
-                'Probiotic yogurt / kefir supports gut-hair axis integrity and lowers systemic follicle inflammation.',
+            subtitle: 'Probiotic yogurt / kefir supports gut-hair axis integrity and lowers systemic follicle inflammation.',
             badgeColor: const Color(0xFF2563EB),
           ),
         ],
@@ -746,10 +849,14 @@ class _AssessmentActionableSuggestionsCardState
             const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(LucideIcons.checkCircle2, color: Color(0xFF059669), size: 18),
+                Icon(
+                  LucideIcons.checkCircle2,
+                  color: Color(0xFF059669),
+                  size: 18,
+                ),
                 SizedBox(width: 8),
                 Text(
-                  'Added to Today\'s Routine & Diet Plan!',
+                  'Routine added to your daily care plan.',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
@@ -759,32 +866,14 @@ class _AssessmentActionableSuggestionsCardState
               ],
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    height: 40,
-                    text: 'Open Routine',
-                    variant: AppButtonVariant.outlined,
-                    foregroundColor: const Color(0xFF065F46),
-                    borderColor: const Color(0xFF059669),
-                    borderRadius: BorderRadius.circular(10),
-                    onPressed: () => context.push(RouteNames.routine),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: AppButton(
-                    height: 40,
-                    text: 'Open Diet Plan',
-                    variant: AppButtonVariant.outlined,
-                    foregroundColor: const Color(0xFF065F46),
-                    borderColor: const Color(0xFF059669),
-                    borderRadius: BorderRadius.circular(10),
-                    onPressed: () => context.push(RouteNames.dietPlan),
-                  ),
-                ),
-              ],
+            AppButton(
+              height: 40,
+              text: 'Open Routine',
+              variant: AppButtonVariant.outlined,
+              foregroundColor: const Color(0xFF065F46),
+              borderColor: const Color(0xFF059669),
+              borderRadius: BorderRadius.circular(10),
+              onPressed: () => context.push(RouteNames.routine),
             ),
           ],
         ),
@@ -795,9 +884,7 @@ class _AssessmentActionableSuggestionsCardState
       children: [
         AppButton(
           height: 48,
-          text: _isAutoListing
-              ? 'Generating Routine & Meals...'
-              : 'Auto List / Add to My Routine',
+          text: _isAutoListing ? 'Adding routine...' : 'Add routine to my plan',
           variant: AppButtonVariant.filled,
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
@@ -814,13 +901,17 @@ class _AssessmentActionableSuggestionsCardState
           onPressed: _isAutoListing ? null : _handleAutoListToRoutine,
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Generates personalized routine tasks & diet steps into your daily tracker in 1-tap.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11,
-            color: AppColors.textSecondary,
+        if (widget.aiAssessment.dietPlan.foodsToEat.isNotEmpty &&
+            widget.state.referenceNo != null)
+          TextButton.icon(
+            onPressed: _isAutoListing ? null : _offerFoodIdeas,
+            icon: const Icon(LucideIcons.utensils, size: 16),
+            label: const Text('Choose optional AI food ideas'),
           ),
+        const Text(
+          'Routine steps and optional food ideas are saved separately. You choose what to add.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
       ],
     );

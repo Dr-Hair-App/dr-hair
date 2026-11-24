@@ -94,10 +94,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
       return _buildScoreAndSummaryCard(ai);
     }
     if (widget.showTabsOnly) {
-      return KeyedSubtree(
-        key: widget.tabsKey,
-        child: _buildNavigationTabs(ai),
-      );
+      return KeyedSubtree(key: widget.tabsKey, child: _buildNavigationTabs(ai));
     }
     if (widget.showContentOnly) {
       final content = AnimatedSwitcher(
@@ -131,10 +128,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
         const SizedBox(height: 16),
 
         // 2. Interactive Navigation Tabs
-        KeyedSubtree(
-          key: widget.tabsKey,
-          child: _buildNavigationTabs(ai),
-        ),
+        KeyedSubtree(key: widget.tabsKey, child: _buildNavigationTabs(ai)),
 
         const SizedBox(height: 16),
 
@@ -350,7 +344,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                     ai.stageClassification,
                     widget.language,
                   ),
-                  textAlign: TextAlign.justify,
+                  textAlign: TextAlign.right,
                   style: const TextStyle(
                     fontSize: 12,
                     height: 1.2,
@@ -365,7 +359,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
           Container(
             width: double.infinity,
             margin: const EdgeInsets.only(top: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(10),
@@ -374,10 +368,10 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               children: [
                 const Icon(
                   LucideIcons.info,
-                  size: 15,
+                  size: 14,
                   color: AppColors.primary,
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     AssessmentTranslations.t(
@@ -385,7 +379,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                       widget.language,
                     ),
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primaryDark,
                     ),
@@ -408,7 +402,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               child: Text(
                 ai.summary,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   height: 1.45,
                   color: Color(0xFF334155),
                   fontWeight: FontWeight.w400,
@@ -550,7 +544,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
           child: Text(
             'Possible contributors based on your answers. These are not confirmed causes; ask a clinician if you are unsure.',
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 11,
               height: 1.4,
               color: Color(0xFF64748B),
             ),
@@ -595,7 +589,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                     widget.language,
                   ),
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     height: 1.45,
                     color: Color(0xFF475569),
                   ),

@@ -83,4 +83,86 @@ void main() {
       throwsA(isA<DioException>()),
     );
   });
+
+  test('requests approved reviews scoped to the requested product', () async {
+    final dio = Dio();
+    RequestOptions? capturedRequest;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          capturedRequest = options;
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              data: {
+                'data': {
+                  'items': [
+                    {
+                      'id': 'product-review',
+                      'product_id': 'product-123',
+                      'name': 'Patient',
+                      'rating': 5,
+                      'category': 'Product',
+                      'message': 'Helpful product review',
+                      'is_verified': true,
+                    },
+                  ],
+                },
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    final reviews = await ReviewRemoteDataSource(dio: dio).getReviews(
+      category: 'product',
+      productId: 'product-123',
+      forceRefresh: true,
+    );
+
+    expect(capturedRequest?.queryParameters['category'], 'product');
+    expect(capturedRequest?.queryParameters['product_id'], 'product-123');
+    expect(reviews.single.productId, 'product-123');
+  });
+
+  test(
+    'product scope does not label consent-approved content as verified',
+    () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              data: {
+                'data': {
+                  'items': [
+                    {
+                      'id': 'consented-product-review',
+                      'product_id': 'product-123',
+                      'name': 'Patient',
+                      'rating': 4,
+                      'category': 'Product',
+                      'message': 'Shared with permission.',
+                      'is_verified': false,
+                    },
+                  ],
+                },
+              },
+            ),
+          ),
+        ),
+      );
+
+      final reviews = await ReviewRemoteDataSource(dio: dio).getReviews(
+        category: 'product',
+        productId: 'product-123',
+        forceRefresh: true,
+      );
+
+      expect(reviews, hasLength(1));
+      expect(reviews.single.verified, isFalse);
+    },
+  );
 }

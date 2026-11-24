@@ -97,7 +97,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
                       'Doctor Consultation Required',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF92400E),
                       ),
                     ),
@@ -115,17 +115,17 @@ class AssessmentRecommendationCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             reason,
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 13,
               height: 1.45,
               color: Color(0xFF78350F),
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
@@ -145,7 +145,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
                   child: Text(
                     'To protect patient clinical safety, online product self-purchase is paused until a doctor evaluates your condition.',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF92400E),
                     ),
@@ -154,7 +154,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           AppButton(
             height: 48,
             text: 'Book In-Clinic Consultation',

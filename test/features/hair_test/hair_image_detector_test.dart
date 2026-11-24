@@ -90,8 +90,7 @@ void main() {
                     'status': 'personMismatch',
                     'confidence': 0.95,
                     'same_person': false,
-                    'message':
-                        'Photos appear to be of different people. Please ensure all 3 photos are of the same person.',
+                    'message': 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
                     'details': 'Hair color does not match reference photo.',
                   },
                 },

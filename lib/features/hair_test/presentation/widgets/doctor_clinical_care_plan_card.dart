@@ -35,7 +35,7 @@ class DoctorClinicalCarePlanCard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(20),
@@ -73,17 +73,17 @@ class DoctorClinicalCarePlanCard extends StatelessWidget {
                     Text(
                       AssessmentTranslations.t('clinical_care_plan', language),
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF14532D),
                       ),
                     ),
                     if (reviewer != null) ...[
-                      const SizedBox(height: 2),
+                      //const SizedBox(height: 2),
                       Text(
                         'Prepared by $reviewer',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           color: Color(0xFF15803D),
                           fontWeight: FontWeight.w600,
                         ),
@@ -94,7 +94,7 @@ class DoctorClinicalCarePlanCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             AssessmentTranslations.t('regimen_instructions', language),
             style: const TextStyle(
@@ -107,14 +107,14 @@ class DoctorClinicalCarePlanCard extends StatelessWidget {
           Text(
             instructions,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
               height: 1.45,
               color: Color(0xFF14532D),
               fontWeight: FontWeight.w500,
             ),
           ),
           if (medications.isNotEmpty) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Text(
               AssessmentTranslations.t('prescribed_formulations', language),
               style: const TextStyle(

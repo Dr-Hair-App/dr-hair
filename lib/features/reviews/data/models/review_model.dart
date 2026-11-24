@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 @immutable
 class ReviewModel {
   final String id;
+  final String productId;
   final String name;
   final int rating;
   final String category;
@@ -14,6 +15,7 @@ class ReviewModel {
 
   const ReviewModel({
     required this.id,
+    this.productId = '',
     required this.name,
     required this.rating,
     required this.category,
@@ -32,6 +34,7 @@ class ReviewModel {
 
     return ReviewModel(
       id: json['id']?.toString() ?? json['_id']?.toString() ?? '',
+      productId: json['product_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       rating: ratingNum.clamp(0, 5),
       category: json['category']?.toString() ?? 'General',
@@ -52,6 +55,7 @@ class ReviewModel {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    if (productId.isNotEmpty) 'product_id': productId,
     'name': name,
     'rating': rating,
     'category': category,

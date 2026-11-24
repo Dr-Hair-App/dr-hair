@@ -1,4 +1,5 @@
 import '../../data/models/product_model.dart';
+import '../../../reviews/data/models/review_model.dart';
 
 export '../../data/models/product_model.dart'
     show
@@ -21,6 +22,14 @@ class ProductDetailsState {
   final bool isLoading;
   final bool isNotFound;
   final bool hasLoadError;
+  final List<ProductItem> recommendedProducts;
+  final bool isLoadingRecommendations;
+  final bool hasLoadedRecommendations;
+  final String? recommendationsError;
+  final List<ReviewModel> productReviews;
+  final bool isLoadingProductReviews;
+  final bool hasLoadedProductReviews;
+  final String? productReviewsError;
 
   const ProductDetailsState({
     required this.product,
@@ -34,6 +43,14 @@ class ProductDetailsState {
     this.isLoading = false,
     this.isNotFound = false,
     this.hasLoadError = false,
+    this.recommendedProducts = const [],
+    this.isLoadingRecommendations = false,
+    this.hasLoadedRecommendations = false,
+    this.recommendationsError,
+    this.productReviews = const [],
+    this.isLoadingProductReviews = false,
+    this.hasLoadedProductReviews = false,
+    this.productReviewsError,
   });
 
   factory ProductDetailsState.initial({
@@ -42,12 +59,19 @@ class ProductDetailsState {
     bool isNotFound = false,
   }) {
     final prod = product ?? ProductItem.empty;
-    final plans = ProductSupplyPlan.ensureThreePlans(prod.supplyPlans);
     return ProductDetailsState(
       product: prod,
-      selectedSupplyIndex: plans.length > 1 ? 1 : 0,
+      selectedSupplyIndex: prod.supplyPlans.length > 1 ? 1 : 0,
       isLoading: isLoading,
       isNotFound: isNotFound,
+      recommendedProducts: ProductItem.getSuggestedProducts(
+        prod.id,
+        category: prod.category,
+      ),
+      hasLoadedRecommendations: ProductItem.getSuggestedProducts(
+        prod.id,
+        category: prod.category,
+      ).isNotEmpty,
     );
   }
 
@@ -65,8 +89,12 @@ class ProductDetailsState {
 
   int get currentUnitPrice => selectedSupplyPlan.price;
   int get currentUnitMrp => selectedSupplyPlan.mrp;
-  int get totalPrice => currentUnitPrice * quantity;
-  int get totalSavings => (currentUnitMrp - currentUnitPrice) * quantity;
+  int get totalPrice =>
+      currentUnitPrice * selectedSupplyPlan.packageQuantity * quantity;
+  int get totalSavings =>
+      (currentUnitMrp - currentUnitPrice) *
+      selectedSupplyPlan.packageQuantity *
+      quantity;
   int get discountPercentage => currentUnitMrp > 0
       ? (((currentUnitMrp - currentUnitPrice) / currentUnitMrp) * 100).round()
       : 0;
@@ -83,6 +111,16 @@ class ProductDetailsState {
     bool? isLoading,
     bool? isNotFound,
     bool? hasLoadError,
+    List<ProductItem>? recommendedProducts,
+    bool? isLoadingRecommendations,
+    bool? hasLoadedRecommendations,
+    String? recommendationsError,
+    bool clearRecommendationsError = false,
+    List<ReviewModel>? productReviews,
+    bool? isLoadingProductReviews,
+    bool? hasLoadedProductReviews,
+    String? productReviewsError,
+    bool clearProductReviewsError = false,
   }) {
     return ProductDetailsState(
       product: product ?? this.product,
@@ -96,6 +134,22 @@ class ProductDetailsState {
       isLoading: isLoading ?? this.isLoading,
       isNotFound: isNotFound ?? this.isNotFound,
       hasLoadError: hasLoadError ?? this.hasLoadError,
+      recommendedProducts: recommendedProducts ?? this.recommendedProducts,
+      isLoadingRecommendations:
+          isLoadingRecommendations ?? this.isLoadingRecommendations,
+      hasLoadedRecommendations:
+          hasLoadedRecommendations ?? this.hasLoadedRecommendations,
+      recommendationsError: clearRecommendationsError
+          ? null
+          : recommendationsError ?? this.recommendationsError,
+      productReviews: productReviews ?? this.productReviews,
+      isLoadingProductReviews:
+          isLoadingProductReviews ?? this.isLoadingProductReviews,
+      hasLoadedProductReviews:
+          hasLoadedProductReviews ?? this.hasLoadedProductReviews,
+      productReviewsError: clearProductReviewsError
+          ? null
+          : productReviewsError ?? this.productReviewsError,
     );
   }
 }

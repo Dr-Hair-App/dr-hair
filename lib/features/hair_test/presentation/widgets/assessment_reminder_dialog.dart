@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoDatePicker, CupertinoDatePickerMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -6,6 +8,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
+import '../../../auth/presentation/viewmodels/auth_cubit.dart';
+import '../../../care/domain/models/care_models.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
 
 /// Modal dialog allowing patients to customize and schedule product usage reminders
@@ -16,6 +21,9 @@ class AssessmentReminderDialog extends StatefulWidget {
   final String defaultDosage;
   final String defaultTiming;
   final TimeOfDay initialTime;
+  final List<int>? initialDays;
+  final String? initialFrequency;
+  final String? existingReminderId;
 
   const AssessmentReminderDialog({
     super.key,
@@ -24,6 +32,9 @@ class AssessmentReminderDialog extends StatefulWidget {
     this.defaultDosage = '1ml dropper',
     this.defaultTiming = 'Night (before sleep)',
     this.initialTime = const TimeOfDay(hour: 21, minute: 30),
+    this.initialDays,
+    this.initialFrequency,
+    this.existingReminderId,
   });
 
   static Future<bool?> show(
@@ -33,14 +44,15 @@ class AssessmentReminderDialog extends StatefulWidget {
     String defaultDosage = '1ml dropper',
     String defaultTiming = 'Night (before sleep)',
     TimeOfDay initialTime = const TimeOfDay(hour: 21, minute: 30),
+    List<int>? initialDays,
+    String? initialFrequency,
+    String? existingReminderId,
   }) {
     final careCubit = context.read<CareCubit?>();
     if (careCubit == null) return Future.value(false);
 
-    return showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+    return showAppleBottomSheet<bool>(
+      context,
       builder: (modalContext) => BlocProvider<CareCubit>.value(
         value: careCubit,
         child: AssessmentReminderDialog(
@@ -49,6 +61,9 @@ class AssessmentReminderDialog extends StatefulWidget {
           defaultDosage: defaultDosage,
           defaultTiming: defaultTiming,
           initialTime: initialTime,
+          initialDays: initialDays,
+          initialFrequency: initialFrequency,
+          existingReminderId: existingReminderId,
         ),
       ),
     );
@@ -79,8 +94,21 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
   void initState() {
     super.initState();
     _selectedTime = widget.initialTime;
-    _selectedDays = [1, 2, 3, 4, 5, 6, 7];
-    _frequency = 'Daily';
+    _selectedDays = widget.initialDays != null && widget.initialDays!.isNotEmpty
+        ? List<int>.from(widget.initialDays!)
+        : [1, 2, 3, 4, 5, 6, 7];
+
+    if (widget.initialFrequency != null &&
+        widget.initialFrequency!.isNotEmpty) {
+      _frequency = widget.initialFrequency!;
+    } else if (_selectedDays.length == 7) {
+      _frequency = 'Daily';
+    } else if (_selectedDays.length == 5 &&
+        _selectedDays.every((d) => d <= 5)) {
+      _frequency = 'Weekdays';
+    } else {
+      _frequency = 'Custom';
+    }
   }
 
   void _onFrequencyChanged(String freq) {
@@ -91,8 +119,10 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
         _selectedDays = [1, 2, 3, 4, 5, 6, 7];
       } else if (freq == 'Weekdays') {
         _selectedDays = [1, 2, 3, 4, 5];
-      } else if (freq == 'Weekends') {
-        _selectedDays = [6, 7];
+      } else if (freq == 'Custom') {
+        if (_selectedDays.length == 7) {
+          _selectedDays = [1, 3, 5];
+        }
       }
     });
   }
@@ -114,9 +144,6 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
       } else if (_selectedDays.length == 5 &&
           _selectedDays.every((d) => d <= 5)) {
         _frequency = 'Weekdays';
-      } else if (_selectedDays.length == 2 &&
-          _selectedDays.every((d) => d >= 6)) {
-        _frequency = 'Weekends';
       } else {
         _frequency = 'Custom';
       }
@@ -125,26 +152,117 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
 
   Future<void> _pickTime() async {
     HapticFeedback.lightImpact();
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              onSurface: AppColors.primaryDark,
+    TimeOfDay tempTime = _selectedTime;
+    final now = DateTime.now();
+    final initialDateTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
+    );
+
+    await showAppleBottomSheet<void>(
+      context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return Material(
+          color: Colors.transparent,
+          child: Container(
+            height: 360,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 20,
+                  offset: Offset(0, -4),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Center(
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 10, bottom: 4),
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'Select Time',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedTime = tempTime);
+                            Navigator.pop(sheetContext);
+                          },
+                          child: const Text(
+                            'Done',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: AppColors.border),
+                  Expanded(
+                    child: CupertinoDatePicker(
+                      mode: CupertinoDatePickerMode.time,
+                      initialDateTime: initialDateTime,
+                      use24hFormat: false,
+                      onDateTimeChanged: (DateTime newDateTime) {
+                        tempTime = TimeOfDay(
+                          hour: newDateTime.hour,
+                          minute: newDateTime.minute,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          child: child ?? const SizedBox.shrink(),
         );
       },
     );
-
-    if (picked != null && mounted) {
-      setState(() => _selectedTime = picked);
-    }
   }
 
   String _formatTime(TimeOfDay time) {
@@ -160,24 +278,46 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
 
     try {
       final careCubit = context.read<CareCubit>();
+      final token = context.read<AuthCubit?>()?.state.sessionToken;
       final notes = '${widget.defaultDosage} · ${widget.defaultTiming}';
 
-      await careCubit.addReminder(
-        title: widget.productName,
-        subtitle: '${widget.treatmentType} · $_frequency',
-        time: _selectedTime,
-        frequency: _frequency,
-        treatmentType: widget.treatmentType,
-        repeatDays: _selectedDays,
-        notes: notes,
-      );
+      if (widget.existingReminderId != null &&
+          widget.existingReminderId!.isNotEmpty) {
+        final updatedReminder = CareReminder(
+          id: widget.existingReminderId!,
+          title: widget.productName,
+          subtitle: '${widget.treatmentType} · $_frequency',
+          time: _selectedTime,
+          frequency: _frequency,
+          treatmentType: widget.treatmentType,
+          repeatDays: _selectedDays,
+          notes: notes,
+          isEnabled: true,
+        );
+        await careCubit.saveReminder(updatedReminder, sessionToken: token);
+      } else {
+        await careCubit.addReminder(
+          title: widget.productName,
+          subtitle: '${widget.treatmentType} · $_frequency',
+          time: _selectedTime,
+          frequency: _frequency,
+          treatmentType: widget.treatmentType,
+          repeatDays: _selectedDays,
+          notes: notes,
+        );
+      }
 
       if (mounted) {
+        final isEdit =
+            widget.existingReminderId != null &&
+            widget.existingReminderId!.isNotEmpty;
         AppToast.show(
           context,
           SnackBar(
             content: Text(
-              'Reminder set for ${widget.productName} at ${_formatTime(_selectedTime)} ($_frequency)',
+              isEdit
+                  ? 'Reminder updated for ${widget.productName} at ${_formatTime(_selectedTime)} ($_frequency)'
+                  : 'Reminder set for ${widget.productName} at ${_formatTime(_selectedTime)} ($_frequency)',
             ),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
@@ -203,7 +343,10 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom + 5;
+    final isEditing =
+        widget.existingReminderId != null &&
+        widget.existingReminderId!.isNotEmpty;
 
     return Container(
       decoration: const BoxDecoration(
@@ -226,7 +369,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
           // Header
           Row(
@@ -248,10 +391,10 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Set Product Reminder',
-                      style: TextStyle(
-                        fontSize: 17,
+                    Text(
+                      isEditing ? 'Modify Reminder' : 'Set Product Reminder',
+                      style: const TextStyle(
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark,
                       ),
@@ -262,7 +405,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 11,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w500,
                       ),
@@ -280,7 +423,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
 
           // Timing selector card
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16).copyWith(top: 10),
             decoration: BoxDecoration(
               color: const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(16),
@@ -292,13 +435,13 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                 const Text(
                   'REMINDER TIME',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 InkWell(
                   onTap: _pickTime,
                   borderRadius: BorderRadius.circular(12),
@@ -327,8 +470,8 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                               _formatTime(_selectedTime),
                               style: const TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
@@ -340,7 +483,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Text(
                             'Change',
@@ -355,7 +498,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     const Icon(
@@ -368,7 +511,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                       child: Text(
                         'Recommended: ${widget.defaultTiming} (${widget.defaultDosage})',
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 10,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
@@ -393,7 +536,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
           ),
           const SizedBox(height: 8),
           Row(
-            children: ['Daily', 'Weekdays', 'Weekends'].map((freq) {
+            children: ['Daily', 'Weekdays', 'Custom'].map((freq) {
               final isSelected = _frequency == freq;
               return Expanded(
                 child: Padding(
@@ -441,27 +584,35 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
               return InkWell(
                 onTap: () => _toggleDay(day),
                 borderRadius: BorderRadius.circular(8),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: Duration(milliseconds: 200),
                   width: 42,
                   height: 38,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.primaryDark
-                        : const Color(0xFFF8FAFC),
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isSelected
-                          ? AppColors.primaryDark
-                          : const Color(0xFFCBD5E1),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isSelected
+                            ? AppColors.primary
+                            : const Color(0xFFCBD5E1),
+                        width: isSelected ? 2 : 1,
+                      ),
+                      top: BorderSide(
+                        color: isSelected
+                            ? AppColors.primary
+                            : const Color(0xFFCBD5E1),
+                        width: isSelected ? 2 : 1,
+                      ),
                     ),
                   ),
                   child: Text(
                     _dayLabels[day] ?? '',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: isSelected ? Colors.white : AppColors.textSecondary,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -473,7 +624,9 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
           // Save button
           AppButton(
             height: 48,
-            text: _isSaving ? 'Scheduling...' : 'Set Reminder',
+            text: _isSaving
+                ? (isEditing ? 'Updating...' : 'Scheduling...')
+                : (isEditing ? 'Update Reminder' : 'Set Reminder'),
             variant: AppButtonVariant.filled,
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,

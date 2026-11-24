@@ -28,7 +28,7 @@ class ProfileView extends StatelessWidget {
   void _openPersonalizedFeature(BuildContext context, String route) {
     final state =
         context.read<HairTestCubit?>()?.state ?? const HairTestState();
-    if (!state.isCompleted || state.isRetesting) {
+    if (!state.isCompleted) {
       showAssessmentRequiredSheet(context);
       return;
     }
@@ -142,7 +142,7 @@ class ProfileView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildPatientCard(context),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           _buildSectionHeader(
             title: 'YOUR CARE',
             subtitle: 'The tools for your hair health journey',
@@ -183,21 +183,11 @@ class ProfileView extends StatelessWidget {
                   icon: LucideIcons.clipboardPlus,
                   iconColor: AppColors.primary,
                   iconBgColor: AppColors.primary5,
-                  title: 'Treatment plan',
-                  subtitle: 'View your regimen and dosage',
+                  title: 'Treatment plan & reports',
+                  subtitle: 'View your regimen, prescription & clinic reports',
                   onTap: () => _openPersonalizedFeature(
                     context,
                     RouteNames.treatmentDetails,
-                  ),
-                ),
-                _ProfileMenuTile(
-                  icon: LucideIcons.fileText,
-                  iconColor: const Color(0xFF0D9488),
-                  iconBgColor: const Color(0xFFF0FDFA),
-                  title: 'Medical reports',
-                  subtitle: 'Open reports shared by your clinic',
-                  onTap: () => context.push(
-                    '${RouteNames.treatmentDetails}?tab=reports',
                   ),
                 ),
                 if (showRoutine)

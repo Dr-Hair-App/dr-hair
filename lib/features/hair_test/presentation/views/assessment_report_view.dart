@@ -299,7 +299,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                   color: AppColors.primaryDark,
                   size: 20,
                 ),
-                onPressed: () => AssessmentPdfGenerator.sharePdf(widget.state),
+                onPressed: () => AssessmentPdfGenerator.sharePdf(state),
               ),
               const SizedBox(width: 4),
             ],
@@ -449,7 +449,8 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
                                             ),
-                                            onPressed: _contactDoctorOnWhatsApp,
+                                            onPressed: () =>
+                                                _contactDoctorOnWhatsApp(state),
                                             icon: Icon(
                                               LucideIcons.messageCircle,
                                               color: Colors.white,
@@ -467,7 +468,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                               // 3. AI Clinical Trichology & Recommendations
                               if (state.aiAssessment != null &&
                                   state.aiAssessment!.isAvailable) ...[
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 16),
                                 AiAssessmentCards(
                                   aiAssessment: state.aiAssessment!,
                                   assessmentReferenceNo: state.referenceNo,
@@ -496,7 +497,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                       state.isGeneratingRoutine,
                                   routineError: state.routineError,
                                 ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 16),
                                 Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: horizontalPadding,
@@ -575,7 +576,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                             size: 18,
                                           ),
                                         ),
-                                        const SizedBox(width: 12),
+                                        const SizedBox(width: 10),
                                         const Expanded(
                                           child: Column(
                                             crossAxisAlignment:
@@ -584,7 +585,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                               Text(
                                                 'Assessment Summary (PDF)',
                                                 style: TextStyle(
-                                                  fontSize: 13,
+                                                  fontSize: 12,
                                                   fontWeight: FontWeight.w800,
                                                   color: Color(0xFF134E4A),
                                                 ),
@@ -593,7 +594,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                               Text(
                                                 'AI-generated summary for your records. Not a signed clinical report.',
                                                 style: TextStyle(
-                                                  fontSize: 11,
+                                                  fontSize: 10,
                                                   color: Color(0xFF0F766E),
                                                 ),
                                               ),
@@ -623,7 +624,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                           ),
                                           onPressed: () =>
                                               AssessmentPdfGenerator.downloadOrPrint(
-                                                widget.state,
+                                                state,
                                               ),
                                         ),
                                       ],
@@ -799,10 +800,9 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                 ),
                               ),
 
-                              const SizedBox(height: 24),
-
                               // 8. Next steps & routine setup
                               if (!isCritical) ...[
+                                const SizedBox(height: 16),
                                 Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: horizontalPadding,
@@ -947,7 +947,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                 ),
                               ],
 
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 16),
 
                               // 9. Return to Home
                               Padding(

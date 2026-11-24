@@ -8,12 +8,22 @@ class ProductSupplyPlan {
   final int mrp;
   final String? badge;
 
+  /// Number of configured one-month packs represented by this UI option.
+  /// Checkout still sends the configured backend plan and this pack count as
+  /// quantity, so prices remain server-authoritative.
+  final int packageQuantity;
+  final String? displayTitle;
+  final int? displayDurationMonths;
+
   const ProductSupplyPlan({
     required this.title,
     required this.subtitle,
     required this.price,
     required this.mrp,
     this.badge,
+    this.packageQuantity = 1,
+    this.displayTitle,
+    this.displayDurationMonths,
   });
 
   factory ProductSupplyPlan.fromJson(Map<String, dynamic> json) {
@@ -44,6 +54,9 @@ class ProductSupplyPlan {
   };
 
   int get durationMonths {
+    if (displayDurationMonths != null && displayDurationMonths! > 0) {
+      return displayDurationMonths!;
+    }
     final lower = title.toLowerCase();
     if (lower.contains('1') || lower.contains('one')) return 1;
     if (lower.contains('2') || lower.contains('two')) return 2;
@@ -52,9 +65,15 @@ class ProductSupplyPlan {
     return 1;
   }
 
+  String get selectionTitle => displayTitle ?? title;
+
+  int get packagePrice => price * packageQuantity;
+
+  int get packageMrp => mrp * packageQuantity;
+
   int get monthlyPrice {
     final months = durationMonths;
-    return months > 0 ? (price / months).round() : price;
+    return months > 0 ? (packagePrice / months).round() : packagePrice;
   }
 
   int get savings => mrp > price ? mrp - price : 0;
@@ -62,10 +81,38 @@ class ProductSupplyPlan {
   int get discountPercent =>
       mrp > price ? (((mrp - price) / mrp) * 100).round() : 0;
 
-  /// Returns only the plans configured by the backend.
+  /// Keep backend-configured variants authoritative. When the backend only
+  /// exposes a single one-month supply, offer 2/3 month selections by sending
+  /// quantity 2/3 of that exact server plan (no client-side discount or price).
   static List<ProductSupplyPlan> ensureThreePlans(
     List<ProductSupplyPlan> plans,
-  ) => List<ProductSupplyPlan>.unmodifiable(plans);
+  ) {
+    if (plans.length != 1 || !_isOneMonthSupply(plans.single)) {
+      return List<ProductSupplyPlan>.unmodifiable(plans);
+    }
+    final monthly = plans.single;
+    return List<ProductSupplyPlan>.unmodifiable([
+      monthly,
+      for (final months in const [2, 3])
+        ProductSupplyPlan(
+          title: monthly.title,
+          subtitle: '$months monthly packs • ${monthly.subtitle}'.trim(),
+          price: monthly.price,
+          mrp: monthly.mrp,
+          badge: null,
+          packageQuantity: months,
+          displayTitle: '$months Months',
+          displayDurationMonths: months,
+        ),
+    ]);
+  }
+
+  static bool _isOneMonthSupply(ProductSupplyPlan plan) {
+    final text = '${plan.title} ${plan.subtitle}'.toLowerCase();
+    return RegExp(r'\b1\s*[- ]?(month|months|mo)\b').hasMatch(text) ||
+        RegExp(r'\bone\s+month\b').hasMatch(text) ||
+        RegExp(r'\bmonthly\b').hasMatch(text);
+  }
 }
 
 @immutable
@@ -366,9 +413,21 @@ class ProductItem {
     return _cachedProducts[id];
   }
 
-  static List<ProductItem> getSuggestedProducts(String currentProductId) {
+  static List<ProductItem> getSuggestedProducts(
+    String currentProductId, {
+    String? category,
+  }) {
+    final cleanCategory = category?.trim().toLowerCase() ?? '';
     final cached = _cachedProducts.values
-        .where((p) => p.id.isNotEmpty && p.id != currentProductId && p.inStock && p.supplyPlans.isNotEmpty)
+        .where(
+          (p) =>
+              p.id.isNotEmpty &&
+              p.id != currentProductId &&
+              p.inStock &&
+              p.supplyPlans.isNotEmpty &&
+              (cleanCategory.isEmpty ||
+                  p.category.trim().toLowerCase() == cleanCategory),
+        )
         .toList();
     return cached;
   }

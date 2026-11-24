@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../../care/domain/models/care_models.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
 import '../../../shop/data/models/product_model.dart';
@@ -519,59 +522,185 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Interactive Set / Edit Reminder Button
-          InkWell(
-            onTap: () => AssessmentReminderDialog.show(
-              context,
-              productName: spec.productName,
-              treatmentType: spec.treatmentType,
-              defaultDosage: spec.dosage,
-              defaultTiming: spec.timing,
-              initialTime: existingReminder?.time ?? spec.suggestedTime,
-            ),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: BoxDecoration(
-                color: hasActiveReminder
-                    ? const Color(0xFFF1F5F9)
-                    : AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: hasActiveReminder
-                      ? const Color(0xFFCBD5E1)
-                      : AppColors.primary200,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    hasActiveReminder ? LucideIcons.bell : LucideIcons.bellPlus,
-                    size: 14,
-                    color: hasActiveReminder
-                        ? AppColors.primaryDark
-                        : AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    hasActiveReminder
-                        ? 'Modify Reminder (${existingReminder.timeFormatted})'
-                        : 'Set Daily Reminder',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: hasActiveReminder
-                          ? AppColors.primaryDark
-                          : AppColors.primary,
+          // Interactive Set / Modify / Remove Reminder Buttons
+          if (hasActiveReminder) ...[
+            Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: InkWell(
+                    onTap: () => AssessmentReminderDialog.show(
+                      context,
+                      productName: spec.productName,
+                      treatmentType: spec.treatmentType,
+                      defaultDosage: spec.dosage,
+                      defaultTiming: spec.timing,
+                      initialTime: existingReminder.time,
+                      initialDays: existingReminder.repeatDays,
+                      initialFrequency: existingReminder.frequency,
+                      existingReminderId: existingReminder.id,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            LucideIcons.filePenLine,
+                            size: 13,
+                            color: AppColors.primaryDark,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              'Modify (${existingReminder.timeFormatted})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: InkWell(
+                    onTap: () => _removeReminder(context, existingReminder),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            LucideIcons.trash2,
+                            size: 13,
+                            color: Color(0xFFDC2626),
+                          ),
+                          SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              'Remove',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            InkWell(
+              onTap: () => AssessmentReminderDialog.show(
+                context,
+                productName: spec.productName,
+                treatmentType: spec.treatmentType,
+                defaultDosage: spec.dosage,
+                defaultTiming: spec.timing,
+                initialTime: spec.suggestedTime,
+              ),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.primary200),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      LucideIcons.bellPlus,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
+                    SizedBox(width: 6),
+                    Text(
+                      'Set Daily Reminder',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _removeReminder(
+    BuildContext context,
+    CareReminder reminder,
+  ) async {
+    final careCubit = context.read<CareCubit?>();
+    if (careCubit == null) return;
+    HapticFeedback.mediumImpact();
+    final token = context.read<AuthCubit?>()?.state.sessionToken;
+
+    try {
+      await careCubit.deleteReminder(reminder.id, sessionToken: token);
+      if (context.mounted) {
+        AppToast.show(
+          context,
+          SnackBar(
+            content: Text('Removed reminder for ${reminder.title}.'),
+            backgroundColor: AppColors.primaryDark,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AppToast.show(
+          context,
+          const SnackBar(
+            content: Text('Could not remove reminder. Please try again.'),
+            backgroundColor: AppColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 }

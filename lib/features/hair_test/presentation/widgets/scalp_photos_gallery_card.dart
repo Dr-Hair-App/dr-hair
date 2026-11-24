@@ -78,7 +78,8 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
       for (final item in aiAssessment!.scalpPhotoVerification) {
         final angle = item['angle']?.toString().toLowerCase() ?? '';
         final fileName = item['file_name']?.toString().toLowerCase() ?? '';
-        final url = item['url']?.toString() ??
+        final url =
+            item['url']?.toString() ??
             item['photo_url']?.toString() ??
             item['path']?.toString() ??
             item['image_url']?.toString();
@@ -333,13 +334,15 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
       'sides',
     ]);
 
-    final hasAnyPhotos = frontPhoto != null ||
+    final hasAnyPhotos =
+        frontPhoto != null ||
         topPhoto != null ||
         backPhoto != null ||
         sidePhoto != null;
 
     // AI Scalp Verification check
-    final isVerified = aiAssessment != null &&
+    final isVerified =
+        aiAssessment != null &&
         aiAssessment!.isAvailable &&
         aiAssessment!.scalpPhotoVerification.any(
           (p) =>
@@ -350,8 +353,8 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
     final rawStage = state.stage?.trim();
     final stageText = rawStage != null && rawStage.isNotEmpty
         ? (rawStage.toLowerCase().startsWith('stage')
-            ? rawStage.split(RegExp(r'[-–—]')).first.trim()
-            : 'Stage $rawStage')
+              ? rawStage.split(RegExp(r'[-–—]')).first.trim()
+              : 'Stage $rawStage')
         : 'Assessment';
 
     final now = DateTime.now();
@@ -398,7 +401,7 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                   Text(
                     AssessmentTranslations.t('scalp_photos_notice', language),
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       color: AppColors.secondaryDark,
                     ),
                   ),
@@ -488,7 +491,9 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 110),
+                                constraints: const BoxConstraints(
+                                  maxWidth: 110,
+                                ),
                                 child: Text(
                                   stageText,
                                   maxLines: 1,
@@ -508,8 +513,10 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: isVerified
                           ? const Color(0xFFECFDF5)
@@ -525,7 +532,9 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          isVerified ? LucideIcons.sparkles : LucideIcons.camera,
+                          isVerified
+                              ? LucideIcons.sparkles
+                              : LucideIcons.camera,
                           size: 12,
                           color: isVerified
                               ? const Color(0xFF059669)

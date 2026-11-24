@@ -25,11 +25,7 @@ class DietPlanView extends StatelessWidget {
 
         final hasPlans = state.dietPlans.isNotEmpty;
 
-        const dayTitles = [
-          'Day 1: High Protein',
-          'Day 2: Zinc & Folate',
-          'Day 3: Iron & Omega-3',
-        ];
+        const dayTitles = ['Clinician plan'];
 
         return CarePageScaffold(
           title: 'Nutrition & Diet Guide',
@@ -114,14 +110,14 @@ class DietPlanView extends StatelessWidget {
                                           const Text(
                                             'Scalp Hydration Tracker',
                                             style: TextStyle(
-                                              fontSize: 15,
+                                              fontSize: 14,
                                               fontWeight: FontWeight.w800,
                                             ),
                                           ),
                                           Text(
                                             '${state.waterCups}/8 glasses (${state.waterCups * 300} ml)',
                                             style: const TextStyle(
-                                              fontSize: 11.5,
+                                              fontSize: 10,
                                               color: AppColors.secondaryDark,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -132,24 +128,26 @@ class DietPlanView extends StatelessWidget {
                                   ),
                                   Row(
                                     children: [
-                                      IconButton(
-                                        icon: const Icon(
-                                          LucideIcons.minusCircle,
-                                        ),
-                                        color: AppColors.primary,
-                                        onPressed: () {
+                                      GestureDetector(
+                                        onTap: () {
                                           HapticFeedback.lightImpact();
                                           context
                                               .read<CareCubit>()
                                               .decrementWater();
                                         },
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          LucideIcons.plusCircle,
+                                        child: const Icon(
+                                          LucideIcons.minusCircle,
+                                          color: AppColors.primary,
                                         ),
-                                        color: AppColors.primary,
-                                        onPressed: () {
+                                      ),
+                                      const SizedBox(width: 12),
+                                      GestureDetector(
+                                        child: const Icon(
+                                          LucideIcons.plusCircle,
+                                          color: AppColors.primary,
+                                        ),
+
+                                        onTap: () {
                                           HapticFeedback.lightImpact();
                                           context
                                               .read<CareCubit>()
@@ -164,35 +162,43 @@ class DietPlanView extends StatelessWidget {
                               // 8-Glass Tap-to-Log Grid
                               LayoutBuilder(
                                 builder: (context, constraints) {
-                                  final itemWidth = (constraints.maxWidth - 28) / 8;
+                                  final itemWidth =
+                                      (constraints.maxWidth - 28) / 8;
                                   return Row(
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: List.generate(8, (index) {
                                       final glassNumber = index + 1;
-                                      final isFilled = state.waterCups >= glassNumber;
+                                      final isFilled =
+                                          state.waterCups >= glassNumber;
                                       return Semantics(
-                                        label: 'Glass $glassNumber, 300 ml. ${isFilled ? 'Filled' : 'Empty'}',
+                                        label:
+                                            'Glass $glassNumber, 300 ml. ${isFilled ? 'Filled' : 'Empty'}',
                                         button: true,
                                         child: GestureDetector(
                                           onTap: () {
                                             HapticFeedback.lightImpact();
-                                            final cubit = context.read<CareCubit>();
-                                            if (state.waterCups == glassNumber) {
+                                            final cubit = context
+                                                .read<CareCubit>();
+                                            if (state.waterCups ==
+                                                glassNumber) {
                                               cubit.setWater(glassNumber - 1);
                                             } else {
                                               cubit.setWater(glassNumber);
                                             }
                                           },
                                           child: AnimatedContainer(
-                                            duration: const Duration(milliseconds: 200),
+                                            duration: const Duration(
+                                              milliseconds: 200,
+                                            ),
                                             width: itemWidth.clamp(28.0, 42.0),
                                             height: 52,
                                             decoration: BoxDecoration(
                                               color: isFilled
                                                   ? const Color(0xFF0284C7)
                                                   : const Color(0xFFF8FAFC),
-                                              borderRadius: BorderRadius.circular(10),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
                                               border: Border.all(
                                                 color: isFilled
                                                     ? const Color(0xFF0284C7)
@@ -202,10 +208,17 @@ class DietPlanView extends StatelessWidget {
                                               boxShadow: isFilled
                                                   ? [
                                                       BoxShadow(
-                                                        color: const Color(0xFF0284C7)
-                                                            .withValues(alpha: 0.25),
+                                                        color:
+                                                            const Color(
+                                                              0xFF0284C7,
+                                                            ).withValues(
+                                                              alpha: 0.25,
+                                                            ),
                                                         blurRadius: 6,
-                                                        offset: const Offset(0, 2),
+                                                        offset: const Offset(
+                                                          0,
+                                                          2,
+                                                        ),
                                                       ),
                                                     ]
                                                   : null,
@@ -229,7 +242,9 @@ class DietPlanView extends StatelessWidget {
                                                     fontWeight: FontWeight.w700,
                                                     color: isFilled
                                                         ? Colors.white
-                                                        : const Color(0xFF64748B),
+                                                        : const Color(
+                                                            0xFF64748B,
+                                                          ),
                                                   ),
                                                 ),
                                               ],
@@ -288,10 +303,10 @@ class DietPlanView extends StatelessWidget {
                         ),
 
                         careSectionHeader(
-                          title: 'DAILY ROTATING MEAL PLAN',
+                          title: 'CLINICIAN DIET PLAN',
                           subtitle: hasPlans
-                              ? 'Tap each meal once completed'
-                              : 'Personalized clinical nutrition',
+                              ? 'Tap a meal to mark it completed'
+                              : 'Clinician-curated meal guidance',
                         ),
                       ],
                     ),
@@ -368,6 +383,116 @@ class DietPlanView extends StatelessWidget {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+
+                  if (state.patientDietSuggestions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      child: careCard(
+                        backgroundColor: const Color(0xFFF0FDFA),
+                        border: Border.all(color: const Color(0xFFCCFBF1)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'My optional food schedule',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'General AI food ideas you chose to track · not a prescription',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ...state.patientDietSuggestions.map((item) {
+                              final due = item.isDueOn(DateTime.now());
+                              final cadence = item.frequency == 'alternate_days'
+                                  ? 'Every other day'
+                                  : item.frequency == 'weekly'
+                                  ? 'Weekly'
+                                  : 'Daily';
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  children: [
+                                    Checkbox(
+                                      value: item.isCompleted,
+                                      onChanged: due
+                                          ? (value) => context
+                                                .read<CareCubit>()
+                                                .togglePatientDietSuggestion(
+                                                  item.id,
+                                                  value ?? false,
+                                                )
+                                          : null,
+                                    ),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.name,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.primaryDark,
+                                            ),
+                                          ),
+                                          Text(
+                                            due
+                                                ? cadence
+                                                : '$cadence · not due today',
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Done today: ${state.patientDietSuggestions.where((item) => item.isDueOn(DateTime.now()) && item.isCompleted).length} / ${state.patientDietSuggestions.where((item) => item.isDueOn(DateTime.now())).length}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  if (state.dietPlanError != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: MaterialBanner(
+                        content: Text(state.dietPlanError!),
+                        actions: [
+                          TextButton(
+                            onPressed: () => context
+                                .read<CareCubit>()
+                                .fetchPatientDietPlan(),
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
                     ),
 

@@ -890,7 +890,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                   letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
               // 1. Date & Slot Picker Custom Reusable Bottom Sheet trigger
               InkWell(
@@ -900,25 +900,19 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                   duration: motionDuration,
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                    horizontal: 16,
+                    vertical: 10,
+                    horizontal: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: _startsAt != null
-                        ? const Color(0xFFF0FDFA)
-                        : Colors.white,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: _startsAt != null
-                          ? AppColors.primary
-                          : const Color(0xFFCBD5E1),
-                      width: _startsAt != null ? 1.6 : 1,
+                      color: const Color(0xFFCBD5E1),
+                      width: 1,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: _startsAt != null
-                            ? const Color(0x140F766E)
-                            : const Color(0x060F172A),
+                        color: const Color(0x060F172A),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -929,16 +923,12 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: _startsAt != null
-                              ? AppColors.primary
-                              : const Color(0xFFF1F5F9),
+                          color: const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
                           LucideIcons.calendarDays,
-                          color: _startsAt != null
-                              ? Colors.white
-                              : AppColors.primary,
+                          color: AppColors.primary,
                           size: 20,
                         ),
                       ),
@@ -981,12 +971,14 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                     ),
                                   ),
                                   if (_startsAt != null &&
-                                      _reasonController.text.trim().isNotEmpty) ...[
+                                      _reasonController.text
+                                          .trim()
+                                          .isNotEmpty) ...[
                                     const SizedBox(height: 2),
                                     Text(
                                       'Purpose: ${_reasonController.text.trim()}',
                                       style: const TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 10,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.primary,
                                       ),
@@ -1041,7 +1033,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // Patient's Existing Requests Section
               const Text(

@@ -268,7 +268,7 @@ class _HairTestContent extends StatelessWidget {
               final double backOpacity = animValue.clamp(0.0, 1.0);
               final double slideOffset = -20.0 * (1.0 - animValue);
               final isPhotoStep = state.currentStep == state.totalSteps - 1;
-              final canSubmit = !isPhotoStep || state.areAllPhotosConfirmed;
+              final canSubmit = !isPhotoStep || state.hasAllRequiredPhotos;
 
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -454,7 +454,7 @@ class _HairTestContent extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Add clear, close-up photos. AI will check that each image shows your scalp.',
+              'Add five clear scalp views. AI reviews all angles together with your answers after submission; it does not diagnose.',
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.secondaryDark,
@@ -476,7 +476,7 @@ class _HairTestContent extends StatelessWidget {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Photos appear to be of different people. Please ensure all 3 photos belong to the same person.',
+                        'Photos may show different people. Check that all five views are of you, then replace any incorrect photo.',
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFFB91C1C),
@@ -520,47 +520,50 @@ class _HairTestContent extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildPhotoUploadBox(
-                    context,
-                    'Front Hairline',
-                    LucideIcons.scanFace,
-                    state,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _buildPhotoUploadBox(
-                    context,
-                    'Crown / Top',
-                    LucideIcons.scanSearch,
-                    state,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _buildPhotoUploadBox(
-              context,
-              'Side Profile / Temples',
-              LucideIcons.userRound,
-              state,
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 12.0;
+                final columns = constraints.maxWidth < 340 ? 1 : 2;
+                final width = columns == 1
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - gap) / 2;
+                final slots = [
+                  ('Front Hairline', LucideIcons.scanFace),
+                  ('Back Scalp', LucideIcons.userRound),
+                  ('Left Side / Temple', LucideIcons.scanFace),
+                  ('Right Side / Temple', LucideIcons.scanFace),
+                  ('Crown / Top', LucideIcons.scanSearch),
+                ];
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final (label, icon) in slots)
+                      SizedBox(
+                        width: width,
+                        child: _buildPhotoUploadBox(
+                          context,
+                          label,
+                          icon,
+                          state,
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               decoration: BoxDecoration(
-                color: state.areAllPhotosConfirmed
+                color: state.hasAllRequiredPhotos
                     ? const Color(0xFFF0FDF4)
                     : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: state.areAllPhotosConfirmed
+                  color: state.hasAllRequiredPhotos
                       ? const Color(0xFF86EFAC)
                       : const Color(0xFFE2E8F0),
                 ),
@@ -568,24 +571,24 @@ class _HairTestContent extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    state.areAllPhotosConfirmed
+                    state.hasAllRequiredPhotos
                         ? LucideIcons.circleCheck
                         : LucideIcons.camera,
                     size: 16,
-                    color: state.areAllPhotosConfirmed
+                    color: state.hasAllRequiredPhotos
                         ? const Color(0xFF16A34A)
                         : AppColors.secondaryDark,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      state.areAllPhotosConfirmed
-                          ? 'All 3 scalp photos confirmed. You can now submit.'
-                          : 'Upload & confirm all 3 scalp photos to enable submission.',
+                      state.hasAllRequiredPhotos
+                          ? 'All 5 photos added. AI will review them together when you submit.'
+                          : 'Add all 5 scalp views to continue. AI will review them together on submission.',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: state.areAllPhotosConfirmed
+                        color: state.hasAllRequiredPhotos
                             ? const Color(0xFF15803D)
                             : AppColors.secondaryDark,
                       ),
@@ -704,10 +707,22 @@ class _HairTestContent extends StatelessWidget {
     IconData icon,
     HairTestState state,
   ) {
-    final photoPath = state.getPhoto(label);
-    final previewPath = state.optimizedPhotos[label] ?? photoPath;
+    final legacyLabel = switch (label) {
+      'Left Side / Temple' => 'Side Profile / Temples',
+      'Back Scalp' => 'Back / Vertex',
+      _ => null,
+    };
+    final photoPath =
+        state.getPhoto(label) ??
+        (legacyLabel == null ? null : state.getPhoto(legacyLabel));
+    final previewPath =
+        state.optimizedPhotos[label] ??
+        (legacyLabel == null ? null : state.optimizedPhotos[legacyLabel]) ??
+        photoPath;
     final hasPhoto = photoPath != null && photoPath.isNotEmpty;
-    final analysis = state.getAnalysis(label);
+    final analysis =
+        state.getAnalysis(label) ??
+        (legacyLabel == null ? null : state.getAnalysis(legacyLabel));
 
     Color borderColor = AppColors.primary100;
     if (hasPhoto && analysis != null) {

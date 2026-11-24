@@ -92,7 +92,9 @@ class MedicineCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Icon(
-                                isAyurveda ? LucideIcons.leaf : LucideIcons.pill,
+                                isAyurveda
+                                    ? LucideIcons.leaf
+                                    : LucideIcons.pill,
                                 color: isAyurveda
                                     ? AppColors.success
                                     : AppColors.primary,
@@ -198,7 +200,7 @@ class MedicineCard extends StatelessWidget {
                         children: [
                           Text(
                             title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 14,
@@ -212,7 +214,7 @@ class MedicineCard extends StatelessWidget {
                           // Description
                           Text(
                             desc,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 11.5,

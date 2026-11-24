@@ -14,7 +14,8 @@ class HairImageDetector {
     String path, {
     String label,
     String? referencePhotoPath,
-  })? analyzerOverride;
+  })?
+  analyzerOverride;
 
   static Future<HairPhotoAnalysis> analyze(
     String path, {
@@ -165,8 +166,7 @@ class HairImageDetector {
       'This photo does not show a scalp. Please choose another photo.',
     HairDetectionStatus.lowClarity =>
       'The photo is unclear. Try brighter light and a closer view.',
-    HairDetectionStatus.personMismatch =>
-      'Photos appear to be of different people. Please ensure all 3 photos are of the same person.',
+    HairDetectionStatus.personMismatch => 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
     HairDetectionStatus.analyzing => 'Checking your photo…',
     HairDetectionStatus.awaitingAssessment =>
       'Your photo will be reviewed with the assessment.',

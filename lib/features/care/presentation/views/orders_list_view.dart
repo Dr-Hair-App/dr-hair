@@ -26,6 +26,7 @@ class _OrdersListViewState extends State<OrdersListView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isRefreshing = false;
+  String? _loadError;
 
   @override
   void initState() {
@@ -44,9 +45,18 @@ class _OrdersListViewState extends State<OrdersListView>
 
   Future<void> _loadOrders() async {
     if (!mounted) return;
-    setState(() => _isRefreshing = true);
+    setState(() {
+      _isRefreshing = true;
+      _loadError = null;
+    });
     try {
       await context.read<CareCubit>().fetchPatientOrders();
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _loadError = 'Orders could not be refreshed. Check your connection and try again.',
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _isRefreshing = false);
@@ -535,7 +545,7 @@ class _OrdersListViewState extends State<OrdersListView>
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        emptyTitle,
+                        _loadError == null ? emptyTitle : 'Orders unavailable',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -544,15 +554,27 @@ class _OrdersListViewState extends State<OrdersListView>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        emptySubtitle,
+                        _loadError ?? emptySubtitle,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           color: AppColors.neutral600,
                           height: 1.4,
                         ),
                       ),
-                      if (category != OrderCategory.cancelled) ...[
+                      if (_loadError != null) ...[
+                        const SizedBox(height: 18),
+                        AppButton(
+                          height: 44,
+                          text: 'Retry loading orders',
+                          icon: const Icon(LucideIcons.refreshCw, size: 16),
+                          variant: AppButtonVariant.outlined,
+                          foregroundColor: AppColors.primary,
+                          borderColor: AppColors.border,
+                          borderRadius: BorderRadius.circular(12),
+                          onPressed: _isRefreshing ? null : _loadOrders,
+                        ),
+                      ] else if (category != OrderCategory.cancelled) ...[
                         const SizedBox(height: 24),
                         AppButton(
                           height: 44,
@@ -570,7 +592,9 @@ class _OrdersListViewState extends State<OrdersListView>
                             horizontal: 20,
                             vertical: 12,
                           ),
-                          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                          ),
                           onPressed: () => context.push(RouteNames.products),
                         ),
                       ],
@@ -592,10 +616,44 @@ class _OrdersListViewState extends State<OrdersListView>
         physics: const BouncingScrollPhysics(
           parent: AlwaysScrollableScrollPhysics(),
         ),
-        itemCount: orders.length,
+        itemCount: orders.length + (_loadError == null ? 0 : 1),
         separatorBuilder: (_, _) => const SizedBox(height: 14),
         itemBuilder: (context, index) {
-          final order = orders[index];
+          if (_loadError != null && index == 0) {
+            return Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    LucideIcons.wifiOff,
+                    size: 16,
+                    color: AppColors.starGold,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Could not refresh orders. Showing saved orders.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondaryDark,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _isRefreshing ? null : _loadOrders,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
+          final orderIndex = index - (_loadError == null ? 0 : 1);
+          final order = orders[orderIndex];
           return _buildOrderCard(order);
         },
       ),
@@ -643,6 +701,7 @@ class _OrdersListViewState extends State<OrdersListView>
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
+                    flex: 2,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -702,6 +761,43 @@ class _OrdersListViewState extends State<OrdersListView>
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Divider(height: 1, color: AppColors.neutral200),
               ),
+
+              if ((order.cancellationReason ?? '').isNotEmpty ||
+                  (order.refundAmount ?? 0) > 0 ||
+                  (order.refundStatus ?? '').isNotEmpty) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if ((order.cancellationReason ?? '').isNotEmpty)
+                        Text(
+                          'Cancellation reason: ${order.cancellationReason}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondaryDark,
+                          ),
+                        ),
+                      if ((order.refundAmount ?? 0) > 0 ||
+                          (order.refundStatus ?? '').isNotEmpty)
+                        Text(
+                          'Refund ${order.refundStatus == null || order.refundStatus!.isEmpty ? 'status' : '· ${order.refundStatus}'}${(order.refundAmount ?? 0) > 0 ? ' · ₹${order.refundAmount!.toStringAsFixed(2)}' : ''}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               // Items summary
               if (order.items.isNotEmpty) ...[

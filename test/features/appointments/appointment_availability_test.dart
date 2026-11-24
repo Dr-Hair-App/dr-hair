@@ -54,11 +54,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -420));
       await tester.pumpAndSettle();
 
-      expect(find.text('AUTO-ALLOTTED OPD TIMING'), findsOneWidget);
-      expect(
-        find.textContaining('10:30 AM · Assigned by clinic schedule'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('10:30 AM'), findsOneWidget);
       expect(find.text('Consultation Purpose (Optional)'), findsOneWidget);
       expect(find.text('Consultation'), findsOneWidget);
       expect(find.text('Confirm Slot'), findsOneWidget);
@@ -91,11 +87,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -420));
       await tester.pumpAndSettle();
 
-      expect(find.text('AUTO-ALLOTTED OPD TIMING'), findsOneWidget);
-      expect(
-        find.textContaining('10:00 AM · Assigned by clinic schedule'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('10:00 AM'), findsOneWidget);
 
       // Select consultation service chip
       await tester.tap(find.text('Consultation'));
@@ -121,11 +113,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: AppointmentDatePickerBottomSheet(
-              api: api,
-            ),
-          ),
+          home: Scaffold(body: AppointmentDatePickerBottomSheet(api: api)),
         ),
       );
       await tester.pumpAndSettle();

@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 // ignore: implementation_imports
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -92,8 +91,7 @@ class _CheckoutViewState extends State<CheckoutView> {
     if (result.isCancelled) {
       setState(() {
         _isSubmitting = false;
-        _pendingPaymentError =
-            'Online payment was cancelled. You can retry payment or switch to Cash on Delivery.';
+        _pendingPaymentError = 'Online payment was cancelled. You can retry payment or switch to Cash on Delivery.';
       });
       return;
     }
@@ -101,8 +99,7 @@ class _CheckoutViewState extends State<CheckoutView> {
     if (result.isFailed) {
       setState(() {
         _isSubmitting = false;
-        _pendingPaymentError = result.message ??
-            'Online payment could not be processed. You can retry or choose Cash on Delivery.';
+        _pendingPaymentError = result.message ?? 'Online payment could not be processed. You can retry or choose Cash on Delivery.';
       });
       return;
     }
@@ -547,13 +544,24 @@ class _CheckoutViewState extends State<CheckoutView> {
           : <String, dynamic>{};
       if (_selectedPaymentGateway == 'cashfree' ||
           _selectedPaymentGateway == 'online') {
-        final intent = result['paymentIntent'];
+        final intent = result['paymentIntent'] ??
+            result['payment_intent'] ??
+            rawOrder['payment'];
         if (intent is! Map) {
           throw const FormatException(
             'Backend did not return a valid online payment session.',
           );
         }
         final intentMap = Map<String, dynamic>.from(intent);
+        if (!intentMap.containsKey('orderId') &&
+            !intentMap.containsKey('order_id')) {
+          final rawOrderId = rawOrder['order_id'] ??
+              result['orderId'] ??
+              result['order_id'];
+          if (rawOrderId != null) {
+            intentMap['orderId'] = rawOrderId.toString();
+          }
+        }
         _pendingPaymentOrder = result;
         _pendingPaymentToken = token;
         _pendingPaymentError = null;
@@ -627,14 +635,22 @@ class _CheckoutViewState extends State<CheckoutView> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Checkout'),
+        centerTitle: true,
+        title: const Text(
+          'Checkout',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDark,
+          ),
+        ),
         leading: IconButton(
           icon: const Icon(LucideIcons.arrowLeft),
           onPressed: () => Navigator.pop(context),
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -711,12 +727,12 @@ class _CheckoutViewState extends State<CheckoutView> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
 
             const Text(
               'Select your verified delivery address. Orders are dispatched with live courier tracking.',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10,
                 height: 1.35,
                 color: AppColors.secondaryDark,
               ),
@@ -727,7 +743,7 @@ class _CheckoutViewState extends State<CheckoutView> {
             GestureDetector(
               onTap: _openAddressSheet,
               child: Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
@@ -771,7 +787,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                                 Text(
                                   'Add a saved address before placing an order.',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 10,
                                     color: AppColors.secondaryDark,
                                     height: 1.4,
                                   ),
@@ -868,7 +884,7 @@ class _CheckoutViewState extends State<CheckoutView> {
               ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 16),
 
             // Payment Options
             const Text(
@@ -896,25 +912,24 @@ class _CheckoutViewState extends State<CheckoutView> {
                       _refreshShippingQuote();
                     },
             ),
-            if (!kIsWeb) ...[
-              const SizedBox(height: 8),
-              _PaymentMethodCard(
-                title: 'Pay Online (Cashfree)',
-                subtitle: 'Cards, UPI and wallets through secure test checkout.',
-                icon: LucideIcons.creditCard,
-                selected: _selectedPaymentGateway == 'cashfree',
-                enabled: true,
-                onTap: _isSubmitting
-                    ? null
-                    : () {
-                        setState(() {
-                          _selectedPaymentGateway = 'cashfree';
-                          _shippingQuote = null;
-                        });
-                        _refreshShippingQuote();
-                      },
-              ),
-            ],
+            const SizedBox(height: 8),
+            _PaymentMethodCard(
+              title: 'Pay Online (Cashfree)',
+              subtitle:
+                  'Cards, UPI and wallets through secure test checkout.',
+              icon: LucideIcons.creditCard,
+              selected: _selectedPaymentGateway == 'cashfree',
+              enabled: true,
+              onTap: _isSubmitting
+                  ? null
+                  : () {
+                      setState(() {
+                        _selectedPaymentGateway = 'cashfree';
+                        _shippingQuote = null;
+                      });
+                      _refreshShippingQuote();
+                    },
+            ),
             if (_pendingPaymentError != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -927,7 +942,7 @@ class _CheckoutViewState extends State<CheckoutView> {
 
             // Order Breakdown
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
@@ -971,11 +986,11 @@ class _CheckoutViewState extends State<CheckoutView> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             // Place Order Button
             AppButton(
-              height: 52,
+              height: 48,
               isLoading: _isSubmitting,
               text:
                   '${_pendingPaymentOrder != null ? 'Check Payment Status' : (_selectedPaymentGateway == 'cashfree' ? 'Pay Securely' : 'Place Order')} • ₹$buttonAmount',
@@ -990,12 +1005,11 @@ class _CheckoutViewState extends State<CheckoutView> {
               borderRadius: BorderRadius.circular(28),
               onPressed:
                   _isSubmitting ||
-                          (_pendingPaymentOrder == null &&
-                              _shippingQuote == null)
-                      ? null
-                      : _handlePlaceOrder,
+                      (_pendingPaymentOrder == null && _shippingQuote == null)
+                  ? null
+                  : _handlePlaceOrder,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             // Verified Clinical Order Note
             Container(
@@ -1017,7 +1031,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                     child: Text(
                       'Orders are verified with server-determined pricing and inventory is reserved atomically upon placement.',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 10,
                         color: AppColors.secondaryDark,
                         height: 1.35,
                       ),
@@ -1026,7 +1040,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                 ],
               ),
             ),
-            const SizedBox(height: 36),
+            const SizedBox(height: 20),
 
             // Policy Links
             Center(
@@ -1079,7 +1093,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            SafeArea(child: const SizedBox(height: 12)),
           ],
         ),
       ),
@@ -1097,7 +1111,7 @@ class _SummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -1144,13 +1158,13 @@ class _PaymentMethodCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = enabled ? AppColors.primary : AppColors.secondaryDark;
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary5 : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? AppColors.primary : AppColors.border,
           ),

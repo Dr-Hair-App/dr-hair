@@ -335,29 +335,53 @@ class _ShellBottomNavBarState extends State<ShellBottomNavBar> {
           'View cart, $count ${count == 1 ? 'item' : 'items'}${subtotal != null && subtotal > 0 ? ', total ₹$subtotal' : ''}',
       child: Material(
         key: const ValueKey('cart-summary'),
-        color: AppColors.primary5,
+        color: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.primary100),
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.2),
         ),
+        elevation: 0,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            widget.onCartPressed?.call();
-          },
-          child: SizedBox(
-            height: 48,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              widget.onCartPressed?.call();
+            },
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(
-                    LucideIcons.shoppingBag,
-                    size: 18,
-                    color: AppColors.primary,
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary5,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primary100),
+                    ),
+                    child: const Icon(
+                      LucideIcons.shoppingBag,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
                   ),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -371,8 +395,9 @@ class _ShellBottomNavBarState extends State<ShellBottomNavBar> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.primaryDark,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
                         ),
                         const Text(
@@ -381,26 +406,47 @@ class _ShellBottomNavBarState extends State<ShellBottomNavBar> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.secondaryDark,
-                            fontSize: 10,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'View Cart',
-                    style: TextStyle(
+                  Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
                       color: AppColors.primary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    LucideIcons.arrowRight,
-                    size: 15,
-                    color: AppColors.primary,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'View Cart',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          LucideIcons.arrowRight,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

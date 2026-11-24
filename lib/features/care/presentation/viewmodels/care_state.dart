@@ -7,11 +7,14 @@ class CareState {
   final List<CareReminder> reminders;
   final List<List<DietMeal>> dietPlans;
   final List<DietMeal> assistantDietMeals;
+  final List<DietFoodSuggestion> patientDietSuggestions;
   final String assistantDietTitle;
   final int currentDietDay;
   final String dietTreatmentName;
   final String dietDoctorName;
   final bool isLoadingDiet;
+  final bool isSavingDietSuggestions;
+  final String? dietPlanError;
   final int waterCups;
   final List<String> routineCompletionDays;
   final List<CareOrder> orders;
@@ -26,11 +29,14 @@ class CareState {
     this.reminders = const [],
     this.dietPlans = const [],
     this.assistantDietMeals = const [],
+    this.patientDietSuggestions = const [],
     this.assistantDietTitle = '',
     this.currentDietDay = 0,
     this.dietTreatmentName = '',
     this.dietDoctorName = '',
     this.isLoadingDiet = false,
+    this.isSavingDietSuggestions = false,
+    this.dietPlanError,
     this.waterCups = 0,
     this.routineCompletionDays = const [],
     this.orders = const [],
@@ -67,11 +73,15 @@ class CareState {
     List<CareReminder>? reminders,
     List<List<DietMeal>>? dietPlans,
     List<DietMeal>? assistantDietMeals,
+    List<DietFoodSuggestion>? patientDietSuggestions,
     String? assistantDietTitle,
     int? currentDietDay,
     String? dietTreatmentName,
     String? dietDoctorName,
     bool? isLoadingDiet,
+    bool? isSavingDietSuggestions,
+    String? dietPlanError,
+    bool clearDietPlanError = false,
     int? waterCups,
     List<String>? routineCompletionDays,
     List<CareOrder>? orders,
@@ -86,11 +96,18 @@ class CareState {
       reminders: reminders ?? this.reminders,
       dietPlans: dietPlans ?? this.dietPlans,
       assistantDietMeals: assistantDietMeals ?? this.assistantDietMeals,
+      patientDietSuggestions:
+          patientDietSuggestions ?? this.patientDietSuggestions,
       assistantDietTitle: assistantDietTitle ?? this.assistantDietTitle,
       currentDietDay: currentDietDay ?? this.currentDietDay,
       dietTreatmentName: dietTreatmentName ?? this.dietTreatmentName,
       dietDoctorName: dietDoctorName ?? this.dietDoctorName,
       isLoadingDiet: isLoadingDiet ?? this.isLoadingDiet,
+      isSavingDietSuggestions:
+          isSavingDietSuggestions ?? this.isSavingDietSuggestions,
+      dietPlanError: clearDietPlanError
+          ? null
+          : dietPlanError ?? this.dietPlanError,
       waterCups: waterCups ?? this.waterCups,
       routineCompletionDays:
           routineCompletionDays ?? this.routineCompletionDays,

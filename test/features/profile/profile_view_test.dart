@@ -58,7 +58,7 @@ void main() {
       find.text('Review your assessment answers and summary'),
       findsOneWidget,
     );
-    expect(find.text('Treatment plan'), findsOneWidget);
+    expect(find.text('Treatment plan & reports'), findsOneWidget);
     expect(find.text('Daily routine'), findsOneWidget);
     expect(find.text('Progress journal'), findsOneWidget);
     expect(find.text('Nutrition guide'), findsOneWidget);

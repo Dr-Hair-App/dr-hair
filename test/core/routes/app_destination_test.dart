@@ -51,6 +51,22 @@ void main() {
     );
   });
 
+  test('banner routes only allow relevant app screens and exact products', () {
+    expect(
+      AppDestination.fromBannerRoute('/hair-test')?.location,
+      '/hair-test',
+    );
+    expect(AppDestination.fromBannerRoute('/products')?.location, '/products');
+    expect(
+      AppDestination.fromBannerRoute('/products/prd_custom.01')?.location,
+      '/products/prd_custom.01',
+    );
+    expect(AppDestination.fromBannerRoute('/notifications'), isNull);
+    expect(AppDestination.fromBannerRoute('/profile'), isNull);
+    expect(AppDestination.fromBannerRoute('https://example.test'), isNull);
+    expect(AppDestination.fromBannerRoute('/products/../profile'), isNull);
+  });
+
   test(
     'report pushes open the clinical reports tab with the report selected',
     () {
@@ -97,10 +113,7 @@ void main() {
       AppDestination.fromJson({'screen': 'care_plan'}).location,
       '/profile',
     );
-    expect(
-      AppDestination.fromJson({'screen': 'routine'}).location,
-      '/routine',
-    );
+    expect(AppDestination.fromJson({'screen': 'routine'}).location, '/routine');
     expect(
       AppDestination.fromJson({'screen': 'assessment'}).location,
       '/hair-test',

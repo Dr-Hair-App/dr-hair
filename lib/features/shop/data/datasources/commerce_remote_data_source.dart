@@ -175,27 +175,25 @@ class CommerceRemoteDataSource {
     int limit = 20,
     String? status,
   }) async {
-    try {
-      final headers = await _buildHeaders(token: token);
-      final queryParams = <String, dynamic>{'page': page, 'limit': limit};
-      if (status != null && status.isNotEmpty) {
-        queryParams['status'] = status;
-      }
-      final response = await _dio.get<Map<String, dynamic>>(
-        ApiEndpoints.patientOrders,
-        queryParameters: queryParams,
-        options: Options(headers: headers),
-      );
-      final data = response.data?['data'];
-      final items = data is Map ? data['items'] : data;
-      if (items is List) {
-        return items
-            .whereType<Map<String, dynamic>>()
-            .map((item) => CareOrder.fromJson(item))
-            .toList();
-      }
-    } catch (_) {}
-    return [];
+    final headers = await _buildHeaders(token: token);
+    final queryParams = <String, dynamic>{'page': page, 'limit': limit};
+    if (status != null && status.isNotEmpty) {
+      queryParams['status'] = status;
+    }
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.patientOrders,
+      queryParameters: queryParams,
+      options: Options(headers: headers),
+    );
+    final data = response.data?['data'];
+    final items = data is Map ? data['items'] : data;
+    if (items is List) {
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map((item) => CareOrder.fromJson(item))
+          .toList();
+    }
+    throw const FormatException('Invalid patient order list response format');
   }
 
   Future<CareOrder?> cancelOrder({

@@ -185,5 +185,68 @@ void main() {
       expect(cubit.sessionToken, isNull);
       cubit.close();
     });
+
+    test('loadHomeSummary parses real-time assessment, reminders, and reports', () async {
+      final cubit = HomeSummaryCubit(
+        clinicalApi: _FakePatientClinicalApi(
+          mockResponse: {
+            'action_cards': [],
+            'assessment': {
+              'id': 'assess_123',
+              'reference_no': 'REF-123',
+              'status': 'under_review',
+              'is_reviewed': false,
+              'is_under_review': true,
+              'show_expert_review_card': true,
+              'show_today_card': false,
+              'doctor_name': 'Dr. Jai Bansal',
+            },
+            'reports_summary': {
+              'total_count': 2,
+              'shared_count': 1,
+              'has_new_report': true,
+              'latest_shared_id': 'rpt-1',
+            },
+            'reminders': [
+              {
+                'id': 'rem-1',
+                'type': 'assessment_under_review',
+                'title': 'Assessment Under Review',
+                'message': 'Our team is reviewing your assessment.',
+                'priority': 'medium',
+                'action_route': '/assessment-result',
+              },
+            ],
+            'patient_status': {
+              'has_completed_assessment': true,
+              'assessment_status': 'under_review',
+              'is_under_review': true,
+              'is_reviewed': false,
+              'show_expert_review_card': true,
+              'show_today_card': false,
+            },
+          },
+        ),
+      );
+
+      await cubit.loadHomeSummary('token');
+      final data = cubit.state.data;
+      expect(data, isNotNull);
+      expect(data!.hasCompletedAssessment, isTrue);
+      expect(data.isUnderReview, isTrue);
+      expect(data.isReviewed, isFalse);
+      expect(data.showExpertReviewCard, isTrue);
+      expect(data.showTodayCard, isFalse);
+      expect(data.assessment?.referenceNo, 'REF-123');
+      expect(data.assessment?.doctorName, 'Dr. Jai Bansal');
+
+      expect(data.reportsSummary?.sharedCount, 1);
+      expect(data.reportsSummary?.hasNewReport, isTrue);
+
+      expect(data.reminders.length, 1);
+      expect(data.reminders.first.title, 'Assessment Under Review');
+      expect(data.reminders.first.actionRoute, '/assessment-result');
+      cubit.close();
+    });
   });
 }
