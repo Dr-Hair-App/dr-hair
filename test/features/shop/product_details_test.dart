@@ -639,7 +639,7 @@ void main() {
       expect(find.text('Biotin Growth Complex'), findsNothing);
     });
 
-    testWidgets('product reviews tab loads and renders verified API reviews', (
+    testWidgets('product reviews tab renders scoped API reviews accurately', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(420, 920);
@@ -652,7 +652,7 @@ void main() {
         const ReviewModel(
           id: 'review-1',
           productId: 'test-follicle-serum',
-          name: 'Verified patient',
+          name: 'Product patient',
           rating: 5,
           category: 'Product',
           comment: 'The product was easy to use.',
@@ -684,7 +684,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(detailCubit.state.activeTab, 4);
       expect(detailCubit.state.productReviews, hasLength(1));
-      await tester.ensureVisible(find.text('Product patient'));
+      expect(
+        find.byKey(const ValueKey('product-reviews-loaded')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('product-reviews-loaded')),
+      );
+      await tester.pumpAndSettle();
 
       expect(reviews.requestedProductId, 'test-follicle-serum');
       expect(find.text('Product patient'), findsOneWidget);

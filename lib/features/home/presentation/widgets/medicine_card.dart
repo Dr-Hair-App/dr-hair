@@ -217,7 +217,7 @@ class MedicineCard extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 11,
                               color: AppColors.secondaryDark,
                             ),
                           ),

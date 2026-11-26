@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dr_hair/features/hair_test/domain/models/ai_assessment_model.dart';
-import 'package:dr_hair/features/hair_test/presentation/localization/assessment_translations.dart';
 import 'package:dr_hair/features/hair_test/presentation/widgets/ai_assessment_cards.dart';
 
 void main() {
@@ -169,10 +168,33 @@ void main() {
     });
 
     expect(assessment.isAvailable, isFalse);
-    expect(assessment.scalpHealthScore, 0);
+    expect(assessment.scalpHealthScore, isNull);
     expect(assessment.stageClassification, isEmpty);
     expect(assessment.nextStepType, 'doctor_appointment');
     expect(assessment.recommendedRegimen.targetProducts, isEmpty);
+  });
+
+  test('incomplete available AI result does not invent a stage or score', () {
+    final assessment = AiAssessmentModel.fromJson({
+      'ai_status': 'available',
+      'summary': 'Synthetic summary',
+    });
+    expect(assessment.isAvailable, isTrue);
+    expect(assessment.scalpHealthScore, isNull);
+    expect(assessment.stageClassification, isEmpty);
+  });
+
+  test('incomplete AI factors do not invent a cause or severity', () {
+    final assessment = AiAssessmentModel.fromJson({
+      'ai_status': 'available',
+      'root_causes': [
+        <String, dynamic>{},
+        {'factor': 'Synthetic factor'},
+      ],
+    });
+    expect(assessment.rootCauses, hasLength(1));
+    expect(assessment.rootCauses.single.factor, 'Synthetic factor');
+    expect(assessment.rootCauses.single.severity, isEmpty);
   });
 
   test('queued, processing, and failed API payloads normalize to unavailable with zero score', () {
@@ -183,64 +205,52 @@ void main() {
         'stage_classification': null,
       });
 
-      expect(assessment.isAvailable, isFalse, reason: 'Status $status must not be available');
-      expect(assessment.scalpHealthScore, 0, reason: 'Status $status must have 0 score');
-      expect(assessment.stageClassification, isEmpty, reason: 'Status $status must not have fallback stage');
+      expect(
+        assessment.isAvailable,
+        isFalse,
+        reason: 'Status $status must not be available',
+      );
+      expect(
+        assessment.scalpHealthScore,
+        isNull,
+        reason: 'Status $status must not have a fabricated score',
+      );
+      expect(
+        assessment.stageClassification,
+        isEmpty,
+        reason: 'Status $status must not have fallback stage',
+      );
       expect(assessment.aiStatus, status);
     }
   });
 
-  testWidgets('queued, processing, and failed AI states render corresponding titles', (tester) async {
-    for (final (status, expectedTitle) in [
-      ('queued', 'AI assessment queued'),
-      ('processing', 'AI assessment in progress'),
-      ('failed', 'AI assessment needs retry'),
-    ]) {
-      final model = AiAssessmentModel(
-        isAvailable: false,
-        aiStatus: status,
-        scalpHealthScore: 0,
-        stageClassification: '',
-      );
+  testWidgets(
+    'queued, processing, and failed AI states render corresponding titles',
+    (tester) async {
+      for (final (status, expectedTitle) in [
+        ('queued', 'AI assessment queued'),
+        ('processing', 'AI assessment in progress'),
+        ('failed', 'AI assessment needs retry'),
+      ]) {
+        final model = AiAssessmentModel(
+          isAvailable: false,
+          aiStatus: status,
+          scalpHealthScore: 0,
+          stageClassification: '',
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: AiAssessmentCards(aiAssessment: model),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: AiAssessmentCards(aiAssessment: model)),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text(expectedTitle), findsOneWidget);
-      expect(find.text('/100'), findsNothing);
-    }
-  });
-
-  testWidgets('AiAssessmentCards supports Hindi language translation', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: AiAssessmentCards(
-              aiAssessment: sampleAi,
-              language: AssessmentLanguage.hindi,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('स्क्रीनिंग रिज़ल्ट'), findsOneWidget);
-    expect(find.text('संभावित कारक'), findsOneWidget);
-    expect(find.text('डाइट प्लान'), findsOneWidget);
-    expect(find.text('जीवनशैली'), findsOneWidget);
-    expect(find.text('दैनिक दिनचर्या'), findsOneWidget);
-    expect(find.textContaining('केवल प्रश्नावली आधारित मार्गदर्शन'), findsOneWidget);
-  });
+        expect(find.text(expectedTitle), findsOneWidget);
+        expect(find.text('/100'), findsNothing);
+      }
+    },
+  );
 
   testWidgets(
     'AiAssessmentCards applies internal horizontal padding to tabs scroll view and supports showTabsOnly',

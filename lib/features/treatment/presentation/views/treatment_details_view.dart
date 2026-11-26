@@ -916,7 +916,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
           child: Text(
             'Prescribed medicines & products',
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w800,
               color: AppColors.primaryDark,
               letterSpacing: -0.2,
@@ -1479,10 +1479,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               onPressed: onRetry,
             ),
           ],

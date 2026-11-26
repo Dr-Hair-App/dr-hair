@@ -30,7 +30,11 @@ class AssessmentPdfGenerator {
         : 'Not provided';
     final rootCauses =
         ai?.rootCauses
-            .map((cause) => '${cause.factor}: ${cause.severity}')
+            .map(
+              (cause) => cause.severity.trim().isEmpty
+                  ? cause.factor
+                  : '${cause.factor}: ${cause.severity}',
+            )
             .toList(growable: false) ??
         const <String>[];
     final dailySteps = ai?.recommendedRegimen.dailySteps ?? const [];

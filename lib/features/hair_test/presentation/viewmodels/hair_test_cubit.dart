@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,10 +33,14 @@ class HairTestCubit extends Cubit<HairTestState> {
   final SmartImageUploadService _imageUploadService;
   final Dio? _dio;
   final PatientClinicalApi _clinicalApi;
+  Future<void> Function()? onSessionExpired;
   String? _patientId;
   String? _sessionToken;
   final Set<String> _aiStatusPollingReferences = <String>{};
   final Map<String, int> _photoCheckGeneration = {};
+  HairTestState? _retestDraft;
+  HairTestState? _reportBeforeRetest;
+  Future<void>? _pendingRecoveryCacheWrites;
 
   String get _draftKey => _patientId != null && _patientId!.isNotEmpty
       ? 'hair_test_draft_${_patientId}_v2'
@@ -68,6 +74,20 @@ class HairTestCubit extends Cubit<HairTestState> {
   PatientClinicalApi get clinicalApi => _clinicalApi;
   String? get sessionToken => _sessionToken;
 
+  /// Retains this patient's draft for reauthentication while removing all
+  /// patient information from the visible and in-memory assessment state.
+  Future<void> suspendForReauthentication() async {
+    if (_patientId != null && !state.isSubmitted) {
+      await _cache.put(_draftKey, jsonEncode(_draftJson()));
+    }
+    _patientId = null;
+    _sessionToken = null;
+    _retestDraft = null;
+    _reportBeforeRetest = null;
+    _photoCheckGeneration.clear();
+    if (!isClosed) emit(const HairTestState());
+  }
+
   HairTestCubit({
     ImagePicker? imagePicker,
     AppLocalCache? cache,
@@ -99,12 +119,26 @@ class HairTestCubit extends Cubit<HairTestState> {
         (previousPatientId != null ||
             (patientId != null && patientId.isNotEmpty))) {
       final previousState = state;
+      final previousDraft = _retestDraft;
+      final previousReport = _reportBeforeRetest;
+      _retestDraft = null;
+      _reportBeforeRetest = null;
       // Clear visible patient data before any asynchronous cleanup or load for
       // the next identity, so a new account can never briefly see the old draft.
       emit(const HairTestState());
       _patientId = null;
       _sessionToken = null;
-      await _clearPatientScopedData(previousPatientId, previousState);
+      final pendingRecovery = _pendingRecoveryCacheWrites;
+      if (pendingRecovery != null) {
+        try {
+          await pendingRecovery;
+        } catch (_) {}
+      }
+      await _clearPatientScopedData(
+        previousPatientId,
+        previousState,
+        additionalStates: [?previousDraft, ?previousReport],
+      );
       if (isClosed) return;
     }
     if (patientId == null || patientId.isEmpty) {
@@ -133,18 +167,26 @@ class HairTestCubit extends Cubit<HairTestState> {
 
   Future<void> _clearPatientScopedData(
     String? patientId,
-    HairTestState previousState,
-  ) async {
+    HairTestState previousState, {
+    List<HairTestState> additionalStates = const [],
+  }) async {
     final photoDeletes = <Future<void>>[];
-    for (final entry in previousState.photos.entries) {
-      final path = entry.value;
-      if (path.startsWith('http://') || path.startsWith('https://')) continue;
-      photoDeletes.add(
-        _imageUploadService.deletePrepared(
-          path,
-          previousState.optimizedPhotos[entry.key],
-        ),
-      );
+    final deletedPaths = <String>{};
+    for (final snapshot in [previousState, ...additionalStates]) {
+      for (final entry in snapshot.photos.entries) {
+        final path = entry.value;
+        if (path.startsWith('http://') ||
+            path.startsWith('https://') ||
+            !deletedPaths.add(path)) {
+          continue;
+        }
+        photoDeletes.add(
+          _imageUploadService.deletePrepared(
+            path,
+            snapshot.optimizedPhotos[entry.key],
+          ),
+        );
+      }
     }
     await Future.wait(photoDeletes);
     final scopedKeys = patientId == null || patientId.isEmpty
@@ -152,6 +194,7 @@ class HairTestCubit extends Cubit<HairTestState> {
         : [
             'hair_test_draft_${patientId}_v2',
             'hair_test_draft_${patientId}_v1',
+            'hair_test_language_$patientId',
             'has_completed_hair_test_$patientId',
             'hair_test_stage_$patientId',
             'hair_test_dandruff_$patientId',
@@ -164,6 +207,7 @@ class HairTestCubit extends Cubit<HairTestState> {
       ...scopedKeys,
       'hair_test_draft_v2',
       'hair_test_draft_v1',
+      'hair_test_language',
       'has_completed_hair_test',
       'has_skipped_hair_test',
       'hair_test_stage',
@@ -177,9 +221,38 @@ class HairTestCubit extends Cubit<HairTestState> {
     }
   }
 
+  Future<void>? _inFlightSyncFuture;
+  DateTime? _lastSyncAt;
+  DateTime? _lastAiStatusCheckAt;
+
   Future<void> _syncWithBackend(String token) async {
+    final inFlight = _inFlightSyncFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _performSyncWithBackend(token);
+    _inFlightSyncFuture = future;
     try {
+      await future;
+      _lastSyncAt = DateTime.now();
+    } finally {
+      if (identical(_inFlightSyncFuture, future)) {
+        _inFlightSyncFuture = null;
+      }
+    }
+  }
+
+  Future<void> _performSyncWithBackend(String token) async {
+    try {
+      if (state.submissionConflictReference != null && !state.isSubmitted) {
+        return;
+      }
       final record = await _clinicalApi.getClinicalRecord(token);
+      if (isClosed || _sessionToken != token) return;
+      if ((state.isRetesting || state.submissionConflictReference != null) &&
+          !state.isSubmitted) {
+        return;
+      }
       final rawReports = record['reports'] as List? ?? [];
       final reports = rawReports
           .whereType<Map>()
@@ -229,16 +302,23 @@ class HairTestCubit extends Cubit<HairTestState> {
             : const <dynamic>[];
         final serverPhotos = _photosFromScalpPhotoRecords(
           photoRecords,
-          state.photos,
+          refNo == state.referenceNo ? state.photos : const {},
         );
         final photoAnalysis = _photoVerificationForAssessment(
           aiModel,
           markMissingUnavailable: !aiPending,
           sourcePhotos: serverPhotos,
+          previousAnalysis: refNo == state.referenceNo
+              ? state.photoAnalysis
+              : const {},
           photoRecords: photoRecords,
         );
 
-        if (!isClosed) {
+        if (!isClosed &&
+            _sessionToken == token &&
+            !((state.isRetesting ||
+                    state.submissionConflictReference != null) &&
+                !state.isSubmitted)) {
           emit(
             state.copyWith(
               isCompleted: submitted.isNotEmpty ? true : state.isCompleted,
@@ -250,10 +330,10 @@ class HairTestCubit extends Cubit<HairTestState> {
               clinicalReports: reports,
               assessmentStatus: serverStatus,
               aiAssessmentStatus: aiStatus,
-              isSubmitting: aiPending,
+              isSubmitting: false,
               isSubmitted: state.isRetesting
-                  ? false
-                  : (submitted.isNotEmpty && !aiPending),
+                  ? state.isSubmitted
+                  : submitted.isNotEmpty,
               doctorCarePlan: activeCarePlan,
               aiAssessment: aiModel,
               clearAiAssessment: aiModel == null,
@@ -261,6 +341,9 @@ class HairTestCubit extends Cubit<HairTestState> {
               photoAnalysis: photoAnalysis,
             ),
           );
+          if (state.isRetesting && state.isSubmitted) {
+            _reportBeforeRetest = state;
+          }
         }
         if (aiPending && refNo != null && refNo.isNotEmpty) {
           unawaited(_pollAiAssessmentStatus(refNo, token));
@@ -277,19 +360,31 @@ class HairTestCubit extends Cubit<HairTestState> {
     // backend is called once, with the final multipart submission.
   }
 
-  Future<void> loadAssessmentByReference(String referenceNo) async {
+  Future<bool> loadAssessmentByReference(
+    String referenceNo, {
+    bool allowDraftReplacement = false,
+  }) async {
     final cleanRef = referenceNo.trim();
-    if (cleanRef.isEmpty) return;
+    if (cleanRef.isEmpty) return false;
 
-    if (state.referenceNo == cleanRef &&
+    if (!allowDraftReplacement &&
+        state.referenceNo == cleanRef &&
+        !(state.isRetesting && !state.isSubmitted) &&
         (state.isCompleted || state.aiAssessment != null)) {
-      return;
+      return true;
     }
 
     final token = _sessionToken;
     if (token != null && token.isNotEmpty) {
       try {
         final record = await _clinicalApi.getClinicalRecord(token);
+        if (isClosed ||
+            _sessionToken != token ||
+            (!allowDraftReplacement &&
+                state.isRetesting &&
+                !state.isSubmitted)) {
+          return false;
+        }
         final rawReports = record['reports'] as List? ?? [];
         final reports = rawReports
             .whereType<Map>()
@@ -312,7 +407,6 @@ class HairTestCubit extends Cubit<HairTestState> {
               aiModel = AiAssessmentModel.fromJson(
                 Map<String, dynamic>.from(rawAi),
               );
-              await _cache.put(_aiAssessmentKey, jsonEncode(aiModel.toJson()));
             } catch (_) {}
           }
           final aiStatus =
@@ -324,31 +418,58 @@ class HairTestCubit extends Cubit<HairTestState> {
               : const <dynamic>[];
           final serverPhotos = _photosFromScalpPhotoRecords(
             photoRecords,
-            state.photos,
+            cleanRef == state.referenceNo && !allowDraftReplacement
+                ? state.photos
+                : const {},
           );
           final photoAnalysis = _photoVerificationForAssessment(
             aiModel,
             markMissingUnavailable: !aiPending,
             sourcePhotos: serverPhotos,
+            previousAnalysis:
+                cleanRef == state.referenceNo && !allowDraftReplacement
+                ? state.photoAnalysis
+                : const {},
             photoRecords: photoRecords,
           );
 
-          if (!isClosed) {
+          if (!isClosed &&
+              _sessionToken == token &&
+              (allowDraftReplacement ||
+                  !(state.isRetesting && !state.isSubmitted))) {
             emit(
-              state.copyWith(
+              HairTestState(
+                patientId: state.patientId,
                 isCompleted: true,
-                isSubmitted: !aiPending,
+                isSubmitted: true,
                 referenceNo: cleanRef,
-                stage: matching['hair_loss_stage']?.toString() ?? state.stage,
-                name: matching['full_name']?.toString() ?? state.name,
-                age: matching['age']?.toString() ?? state.age,
-                dandruff: matching['dandruff']?.toString() ?? state.dandruff,
+                stage: matching['hair_loss_stage']?.toString(),
+                primaryConcern: matching['main_concern']?.toString(),
+                duration: matching['duration']?.toString(),
+                selectedGender: matching['gender']?.toString(),
+                name: matching['full_name']?.toString() ?? '',
+                age: matching['age']?.toString() ?? '',
+                dandruff: matching['dandruff']?.toString(),
+                stressLevel: matching['stress_level']?.toString(),
+                gutHealth: matching['gut_health']?.toString(),
+                familyHistory: matching['family_history']?.toString(),
+                hairFallTrend: matching['hair_fall_increasing']?.toString(),
+                scalpSymptoms:
+                    (matching['scalp_symptoms'] is List &&
+                        (matching['scalp_symptoms'] as List).isNotEmpty)
+                    ? (matching['scalp_symptoms'] as List).first.toString()
+                    : null,
+                allergyStatus: matching['allergy_status']?.toString(),
+                allergyDetails: matching['allergy_details']?.toString() ?? '',
+                currentMedicationsStatus: matching['current_medications_status']
+                    ?.toString(),
+                currentMedications:
+                    matching['current_medications']?.toString() ?? '',
                 clinicalReports: reports,
                 assessmentStatus: matching['status']?.toString() ?? 'submitted',
                 aiAssessmentStatus: aiStatus,
-                isSubmitting: aiPending,
+                isSubmitting: false,
                 aiAssessment: aiModel,
-                clearAiAssessment: aiModel == null,
                 photos: serverPhotos,
                 photoAnalysis: photoAnalysis,
               ),
@@ -357,20 +478,157 @@ class HairTestCubit extends Cubit<HairTestState> {
           if (aiPending) {
             unawaited(_pollAiAssessmentStatus(cleanRef, token));
           }
-          return;
+          return !isClosed && state.referenceNo == cleanRef;
         }
       } catch (_) {}
     }
 
-    if (!isClosed && state.referenceNo != cleanRef) {
+    return false;
+  }
+
+  /// Opens the already-sent assessment while keeping edited answers as a new
+  /// unfinished retest. A new retry key is created only after the patient has
+  /// explicitly chosen to open the confirmed earlier submission.
+  Future<void> openConflictingSubmission() async {
+    if (isClosed) return;
+    final reference = state.submissionConflictReference?.trim() ?? '';
+    if (reference.isEmpty || state.isSubmitting) return;
+    final patient = _patientId;
+    final token = _sessionToken;
+    final resultKey = _submissionResultKey;
+    final completedKey = _completedKey;
+    final nameKey = _nameKey;
+    final ageKey = _ageKey;
+    final stageKey = _stageKey;
+    final dandruffKey = _dandruffKey;
+    final aiKey = _aiAssessmentKey;
+    final draftKey = _draftKey;
+    bool sameSession() =>
+        !isClosed && _patientId == patient && _sessionToken == token;
+    Future<void> write(Future<void> Function() operation) async {
+      if (!sameSession()) throw StateError('Assessment session changed.');
+      await operation();
+      if (!sameSession()) throw StateError('Assessment session changed.');
+    }
+
+    final priorDraft = state;
+    emit(state.copyWith(isSubmitting: true, clearErrorMessage: true));
+    final loaded = await loadAssessmentByReference(
+      reference,
+      allowDraftReplacement: true,
+    );
+    if (!sameSession()) return;
+    if (!loaded) {
       emit(
-        state.copyWith(
-          referenceNo: cleanRef,
-          isCompleted: true,
-          isSubmitted: true,
+        priorDraft.copyWith(
+          isSubmitting: false,
+          errorMessage: 'Could not load the sent assessment. Your edited draft is still saved.',
         ),
       );
+      return;
     }
+    final report = state;
+    final draft = priorDraft.copyWith(
+      isSubmitting: false,
+      isSubmitted: false,
+      isCompleted: true,
+      isRetesting: true,
+      referenceNo: reference,
+      clearSubmissionKey: true,
+      clearSubmissionConflictReference: true,
+      clearErrorMessage: true,
+    );
+    const angles = {
+      'Front Hairline': 'front',
+      'Crown / Top': 'top',
+      'Left Side / Temple': 'left',
+      'Right Side / Temple': 'right',
+      'Back Scalp': 'back',
+    };
+    Future<void> saveRecovery() async {
+      await write(
+        () => _cache.put(
+          resultKey,
+          jsonEncode({
+            'reference_no': reference,
+            'assessment_status': report.assessmentStatus,
+            'ai_assessment_status': report.aiAssessmentStatus,
+            'ai_assessment': report.aiAssessment?.toJson(),
+            'test': {
+              'full_name': report.name,
+              'age': report.age,
+              'gender': report.selectedGender,
+              'hair_loss_stage': report.stage,
+              'main_concern': report.primaryConcern,
+              'duration': report.duration,
+              'dandruff': report.dandruff,
+              'gut_health': report.gutHealth,
+              'stress_level': report.stressLevel,
+              'family_history': report.familyHistory,
+              'hair_fall_increasing': report.hairFallTrend,
+              'scalp_symptoms': [
+                if (report.scalpSymptoms != null) report.scalpSymptoms,
+              ],
+              'allergy_status': report.allergyStatus,
+              'allergy_details': report.allergyDetails,
+              'current_medications_status': report.currentMedicationsStatus,
+              'current_medications': report.currentMedications,
+              'scalp_photos': [
+                for (final photo in report.photos.entries)
+                  if (angles[photo.key] != null)
+                    {'angle': angles[photo.key], 'url': photo.value},
+              ],
+            },
+          }),
+        ),
+      );
+      await write(() => _cache.put(completedKey, true));
+      await write(() => _cache.put(nameKey, report.name));
+      await write(() => _cache.put(ageKey, report.age));
+      if (report.stage == null) {
+        await write(() => _cache.remove(stageKey));
+      } else {
+        await write(() => _cache.put(stageKey, report.stage!));
+      }
+      if (report.dandruff == null) {
+        await write(() => _cache.remove(dandruffKey));
+      } else {
+        await write(() => _cache.put(dandruffKey, report.dandruff!));
+      }
+      if (report.aiAssessment == null) {
+        await write(() => _cache.remove(aiKey));
+      } else {
+        await write(
+          () => _cache.put(aiKey, jsonEncode(report.aiAssessment!.toJson())),
+        );
+      }
+      await write(() => _cache.put(draftKey, jsonEncode(_draftJson(draft))));
+    }
+
+    final pendingRecovery = saveRecovery();
+    _pendingRecoveryCacheWrites = pendingRecovery;
+    try {
+      await pendingRecovery;
+    } catch (_) {
+      if (sameSession()) {
+        emit(
+          priorDraft.copyWith(
+            isSubmitting: false,
+            errorMessage:
+                'Could not save your edited draft safely. Please try again.',
+          ),
+        );
+      }
+      return;
+    } finally {
+      if (identical(_pendingRecoveryCacheWrites, pendingRecovery)) {
+        _pendingRecoveryCacheWrites = null;
+      }
+    }
+    if (!sameSession()) return;
+    _retestDraft = draft;
+    _reportBeforeRetest = report;
+    emit(report.copyWith(isRetesting: true, isSubmitted: true));
   }
 
   /// Synchronizes assessment state in real time from the home summary API
@@ -383,6 +641,10 @@ class HairTestCubit extends Cubit<HairTestState> {
     Map<String, dynamic>? doctorCarePlan,
   }) async {
     if (isClosed) return;
+    if ((state.isRetesting || state.submissionConflictReference != null) &&
+        !state.isSubmitted) {
+      return;
+    }
     final cleanStatus = status.trim().toLowerCase();
     if (cleanStatus.isEmpty || cleanStatus == 'none') return;
 
@@ -440,10 +702,13 @@ class HairTestCubit extends Cubit<HairTestState> {
       if (rawDraft != null) {
         try {
           final draft = jsonDecode(rawDraft) as Map<String, dynamic>;
-          restored = state.copyWith(
+          restored = restored.copyWith(
             currentStep: ((draft['currentStep'] as num?)?.toInt() ?? 0)
                 .clamp(0, state.totalSteps - 1)
                 .toInt(),
+            submissionKey: draft['submissionKey'] as String?,
+            submissionConflictReference:
+                draft['submissionConflictReference'] as String?,
             isRetesting: draft['isRetesting'] as bool? ?? false,
             name: draft['name'] as String?,
             age: draft['age'] as String?,
@@ -573,53 +838,99 @@ class HairTestCubit extends Cubit<HairTestState> {
           savedSubmission['local_optimized_photo_paths'],
         );
         final restoredPhotos = _photosFromScalpPhotoRecords(photoRecords, {
-          ...restored.photos,
+          if (!restored.isRetesting) ...restored.photos,
           ...localPhotos,
         });
-        emit(
-          restored.copyWith(
-            isCompleted: true,
-            isSubmitted: restored.isRetesting ? false : true,
-            referenceNo: savedSubmission['reference_no']?.toString(),
-            assessmentStatus:
-                savedSubmission['assessment_status']?.toString() ?? 'submitted',
-            aiAssessmentStatus:
-                savedSubmission['ai_assessment_status']?.toString() ??
-                (savedAiModel == null ? 'queued' : 'ready'),
-            name: savedName,
-            age: savedAge,
-            aiAssessment: savedAiModel,
-            photos: restoredPhotos,
-            optimizedPhotos: {
-              ...restored.optimizedPhotos,
-              ...localOptimizedPhotos,
-            },
-            photoAnalysis: _photoVerificationForAssessment(
-              savedAiModel,
-              markMissingUnavailable:
-                  savedSubmission['ai_assessment_status'] == 'ready' ||
-                  savedSubmission['ai_assessment_status'] == 'failed',
-              sourcePhotos: restoredPhotos,
-              previousAnalysis: restored.photoAnalysis,
-              photoRecords: photoRecords,
-            ),
+        final reportBase = restored.isRetesting
+            ? HairTestState(
+                patientId: restored.patientId,
+                isRetesting: true,
+              )
+            : restored;
+        final reportState = reportBase.copyWith(
+          isCompleted: true,
+          isSubmitted: true,
+          referenceNo: savedSubmission['reference_no']?.toString(),
+          assessmentStatus:
+              savedSubmission['assessment_status']?.toString() ?? 'submitted',
+          aiAssessmentStatus:
+              savedSubmission['ai_assessment_status']?.toString() ??
+              (savedAiModel == null ? 'queued' : 'ready'),
+          name: savedName.isNotEmpty
+              ? savedName
+              : (cachedTest['full_name']?.toString() ?? ''),
+          age: savedAge.isNotEmpty
+              ? savedAge
+              : (cachedTest['age']?.toString() ?? ''),
+          selectedGender: cachedTest['gender']?.toString(),
+          stage: savedStage ?? cachedTest['hair_loss_stage']?.toString(),
+          primaryConcern: cachedTest['main_concern']?.toString(),
+          duration: cachedTest['duration']?.toString(),
+          dandruff: savedDandruff ?? cachedTest['dandruff']?.toString(),
+          gutHealth: cachedTest['gut_health']?.toString(),
+          stressLevel: cachedTest['stress_level']?.toString(),
+          familyHistory: cachedTest['family_history']?.toString(),
+          hairFallTrend: cachedTest['hair_fall_increasing']?.toString(),
+          scalpSymptoms:
+              cachedTest['scalp_symptoms'] is List &&
+                  (cachedTest['scalp_symptoms'] as List).isNotEmpty
+              ? (cachedTest['scalp_symptoms'] as List).first.toString()
+              : null,
+          allergyStatus: cachedTest['allergy_status']?.toString(),
+          allergyDetails: cachedTest['allergy_details']?.toString(),
+          currentMedicationsStatus: cachedTest['current_medications_status']
+              ?.toString(),
+          currentMedications: cachedTest['current_medications']?.toString(),
+          aiAssessment: savedAiModel,
+          photos: restoredPhotos,
+          optimizedPhotos: {
+            if (!restored.isRetesting) ...restored.optimizedPhotos,
+            ...localOptimizedPhotos,
+          },
+          photoAnalysis: _photoVerificationForAssessment(
+            savedAiModel,
+            markMissingUnavailable:
+                savedSubmission['ai_assessment_status'] == 'ready' ||
+                savedSubmission['ai_assessment_status'] == 'failed',
+            sourcePhotos: restoredPhotos,
+            previousAnalysis: restored.isRetesting
+                ? const {}
+                : restored.photoAnalysis,
+            photoRecords: photoRecords,
           ),
         );
+        if (restored.isRetesting) {
+          _retestDraft = restored.copyWith(
+            isCompleted: true,
+            isSubmitted: false,
+            referenceNo: savedSubmission['reference_no']?.toString(),
+          );
+          _reportBeforeRetest = reportState;
+        }
+        emit(reportState);
       } else if (hasCompleted) {
         final hasObservedPattern = restored.primaryConcern != null;
-        emit(
-          restored.copyWith(
-            isCompleted: true,
-            name: savedName,
-            age: savedAge,
-            stage: hasObservedPattern
-                ? null
-                : savedStage ?? 'Stage 1 - Mild temple thinning',
-            clearStage: hasObservedPattern,
-            dandruff: savedDandruff ?? 'Severe Dandruff & Flakes',
-            aiAssessment: savedAiModel,
-          ),
+        final reportBase = restored.isRetesting
+            ? HairTestState(
+                patientId: restored.patientId,
+                isRetesting: true,
+              )
+            : restored;
+        final reportState = reportBase.copyWith(
+          isCompleted: true,
+          isSubmitted: restored.isRetesting,
+          name: savedName,
+          age: savedAge,
+          stage: hasObservedPattern ? null : savedStage,
+          clearStage: hasObservedPattern,
+          dandruff: savedDandruff,
+          aiAssessment: savedAiModel,
         );
+        if (restored.isRetesting) {
+          _retestDraft = restored.copyWith(isCompleted: true);
+          _reportBeforeRetest = reportState;
+        }
+        emit(reportState);
       } else if (rawDraft != null) {
         emit(restored.copyWith(aiAssessment: savedAiModel));
       }
@@ -675,6 +986,12 @@ class HairTestCubit extends Cubit<HairTestState> {
     );
   }
 
+  void editStep(int step) {
+    if (step < 0 || step >= state.totalSteps || isClosed) return;
+    emit(state.copyWith(currentStep: step, clearErrorMessage: true));
+    _saveDraft();
+  }
+
   void prevStep() {
     if (state.currentStep > 0) {
       emit(
@@ -694,22 +1011,23 @@ class HairTestCubit extends Cubit<HairTestState> {
     String? patientGender,
   }) async {
     if (state.isSubmitting) return;
-    if (sessionToken?.trim().isNotEmpty == true) {
-      for (var step = 0; step < state.totalSteps - 1; step++) {
-        final message = _validationMessageForStep(step);
-        if (message != null) {
-          emit(state.copyWith(currentStep: step, errorMessage: message));
-          return;
-        }
-      }
-    } else {
-      if (state.primaryConcern == null && state.stage == null) {
-        emit(
-          state.copyWith(
-            currentStep: 0,
-            errorMessage: 'Choose an illustration, or select “Not sure.”',
-          ),
-        );
+    final submittingPatientId = _patientId;
+    sessionToken = sessionToken?.trim().isNotEmpty == true
+        ? sessionToken!.trim()
+        : _sessionToken?.trim();
+    if (sessionToken == null || sessionToken.isEmpty) {
+      _saveDraft();
+      emit(
+        state.copyWith(
+          errorMessage: 'Please sign in to submit your assessment. Your answers are saved on this device.',
+        ),
+      );
+      return;
+    }
+    for (var step = 0; step < state.totalSteps - 1; step++) {
+      final message = _validationMessageForStep(step);
+      if (message != null) {
+        emit(state.copyWith(currentStep: step, errorMessage: message));
         return;
       }
     }
@@ -720,18 +1038,47 @@ class HairTestCubit extends Cubit<HairTestState> {
     final gender = patientGender?.trim().isNotEmpty == true
         ? patientGender!.trim()
         : state.selectedGender;
-    final stage = state.stage ?? state.primaryConcern;
-    final duration = state.duration ?? '1 - 3 years';
-    final dandruff = state.dandruff ?? 'Mild / None';
-    final gutHealth = state.gutHealth ?? 'Normal';
-    final stressLevel = state.stressLevel ?? 'Moderate';
-    final familyHistory = state.familyHistory ?? 'No known family history';
+    final stage = state.stage;
+    final duration = state.duration;
+    final dandruff = state.dandruff;
+    final gutHealth = state.gutHealth;
+    final stressLevel = state.stressLevel;
+    final familyHistory = state.familyHistory;
 
-    if (sessionToken?.trim().isNotEmpty == true) {
+    {
       if (name.isEmpty) {
         emit(
           state.copyWith(
             errorMessage: 'Complete your profile before sending the assessment to the clinic.',
+          ),
+        );
+        return;
+      }
+      final random = Random.secure();
+      final submissionKey =
+          state.submissionKey ??
+          List<int>.generate(
+            32,
+            (_) => random.nextInt(256),
+          ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+      emit(
+        state.copyWith(
+          submissionKey: submissionKey,
+          isSubmitting: true,
+          uploadProgress: 0,
+          clearErrorMessage: true,
+        ),
+      );
+      // Persist before the network request, so a restart retries the same operation.
+      try {
+        await _cache.put(_draftKey, jsonEncode(_draftJson()));
+      } catch (_) {
+        emit(
+          state.copyWith(
+            isSubmitting: false,
+            clearUploadProgress: true,
+            errorMessage:
+                'Could not save your assessment safely. Please try again.',
           ),
         );
         return;
@@ -759,16 +1106,24 @@ class HairTestCubit extends Cubit<HairTestState> {
         var assessmentImageBytes = 0;
         final formFields = <String, dynamic>{
           'full_name': name,
+          'submission_key': submissionKey,
+          'background_ai': 'true',
+          'photo_selection_order': jsonEncode(
+            state.photos.keys
+                .map((key) => photoFieldPrefix[key])
+                .whereType<String>()
+                .toList(),
+          ),
           if (age.isNotEmpty) 'age': age,
           if (gender?.isNotEmpty == true) 'gender': gender,
-          'duration': duration,
+          'duration': ?duration,
           if (state.primaryConcern?.isNotEmpty == true)
             'primary_concern': state.primaryConcern,
           if (stage?.isNotEmpty == true) 'stage': stage,
-          'dandruff': dandruff,
-          'gut_health': gutHealth,
-          'stress_level': stressLevel,
-          'family_history': familyHistory,
+          'dandruff': ?dandruff,
+          'gut_health': ?gutHealth,
+          'stress_level': ?stressLevel,
+          'family_history': ?familyHistory,
           if (state.hairFallTrend?.isNotEmpty == true)
             'hair_fall_increasing': state.hairFallTrend,
           if (state.scalpSymptoms?.isNotEmpty == true)
@@ -808,58 +1163,76 @@ class HairTestCubit extends Cubit<HairTestState> {
             continue;
           }
 
-          final originalFile = File(originalPath);
-          if (!await originalFile.exists()) {
-            throw const FileSystemException(
-              'A cached assessment photo is missing.',
-            );
-          }
-          final sourceBytes = await originalFile.length();
-          if (sourceBytes > SmartImageUploadService.maxFileBytes) {
-            throw const FileSystemException(
-              'This image exceeds the 25 MiB upload limit. Choose a smaller image.',
-            );
-          }
-          final primaryFile = File(originalPath);
-          if (!await primaryFile.exists()) {
+          final uploadPath = state.optimizedPhotos[entry.key] ?? originalPath;
+          final uploadFile = File(uploadPath);
+          if (!await uploadFile.exists()) {
             throw const FileSystemException(
               'A prepared assessment photo is missing. Select it again.',
             );
           }
-          assessmentImageBytes += await primaryFile.length();
+          final uploadBytes = await uploadFile.length();
+          if (uploadBytes > SmartImageUploadService.maxFileBytes) {
+            throw const FileSystemException(
+              'This image exceeds the 25 MiB upload limit. Choose a smaller image.',
+            );
+          }
+          assessmentImageBytes += uploadBytes;
           if (assessmentImageBytes > maxAssessmentBodyBytes) {
             throw const FileSystemException(
               'Assessment photos exceed the safe 89 MiB file budget. Remove a photo or choose smaller images.',
             );
           }
-          formFields[entry.value] = await _multipartImage(originalPath);
+          // The source remains available locally for previews and draft edits;
+          // send only the optimized derivative to keep the multipart request
+          // small and avoid uploading the same photo twice.
+          formFields[entry.value] = await _multipartImage(uploadPath);
         }
         final client = _dio != null
             ? null
             : DioClient(baseUrl: ApiEndpoints.backendBaseUrl);
         final dioToUse = _dio ?? client!.dio;
-        final response = await dioToUse.post<Map<String, dynamic>>(
-          ApiEndpoints.hairTestSubmitForm,
-          data: FormData.fromMap(formFields),
-          options: Options(
-            contentType: Headers.multipartFormDataContentType,
-            headers: {
-              'Authorization': 'Bearer $sessionToken',
-              'X-Media-Purpose': 'assessment',
+        final uploadTrace = developer.TimelineTask()
+          ..start('assessment.submit');
+        late final Response<Map<String, dynamic>> response;
+        try {
+          response = await dioToUse.post<Map<String, dynamic>>(
+            ApiEndpoints.hairTestSubmitForm,
+            data: FormData.fromMap(formFields),
+            options: Options(
+              contentType: Headers.multipartFormDataContentType,
+              headers: {
+                'Authorization': 'Bearer $sessionToken',
+                'X-Media-Purpose': 'assessment',
+              },
+              connectTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 120),
+              receiveTimeout: const Duration(seconds: 120),
+            ),
+            onSendProgress: (sent, total) {
+              if (total <= 0 || isClosed || _patientId != submittingPatientId) {
+                return;
+              }
+              final progress = (sent / total).clamp(0.0, 1.0).toDouble();
+              final prev = state.uploadProgress ?? 0.0;
+              if (progress < 1.0 && (progress - prev).abs() < 0.05) {
+                return;
+              }
+              emit(state.copyWith(uploadProgress: progress));
             },
-            connectTimeout: const Duration(seconds: 20),
-            sendTimeout: const Duration(seconds: 120),
-            receiveTimeout: const Duration(seconds: 120),
-          ),
-          onSendProgress: (sent, total) {
-            if (total <= 0 || isClosed) return;
-            emit(state.copyWith(uploadProgress: (sent / total).clamp(0, 1)));
-          },
-        );
+          );
+        } finally {
+          uploadTrace.finish();
+        }
+        if (isClosed || _patientId != submittingPatientId) return;
         final referenceNo =
             response.data?['reference_no']?.toString() ??
             response.data?['data']?['reference_no']?.toString() ??
             response.data?['data']?['test']?['reference_no']?.toString();
+        if (referenceNo == null || referenceNo.trim().isEmpty) {
+          throw const FormatException(
+            'Assessment submission was not confirmed.',
+          );
+        }
         final responseData = response.data?['data'];
         final cachedSubmission = responseData is Map
             ? Map<String, dynamic>.from(responseData)
@@ -882,9 +1255,6 @@ class HairTestCubit extends Cubit<HairTestState> {
             await _cache.put(_aiAssessmentKey, jsonEncode(aiModel.toJson()));
           } catch (_) {}
         }
-        if (aiModel == null && (referenceNo == null || referenceNo.isEmpty)) {
-          aiModel = _unavailableAiAssessment;
-        }
         final aiStatus =
             response.data?['data']?['ai_assessment_status']?.toString() ??
             (aiModel != null ? 'ready' : 'queued');
@@ -899,22 +1269,47 @@ class HairTestCubit extends Cubit<HairTestState> {
             referenceNo: referenceNo,
             assessmentStatus: 'submitted',
             aiAssessmentStatus: aiStatus,
-            isSubmitting: aiPending,
+            isSubmitting: false,
             clearUploadProgress: true,
-            isSubmitted: !aiPending,
+            isSubmitted: true,
             isCompleted: true,
             isRetesting: false,
             clearErrorMessage: true,
             aiAssessment: aiModel,
+            clearSubmissionConflictReference: true,
             clearAiAssessment: aiModel == null,
             photoAnalysis: photoAnalysis,
           ),
         );
 
-        if (aiPending && referenceNo != null && referenceNo.isNotEmpty) {
-          unawaited(_pollAiAssessmentStatus(referenceNo, sessionToken!));
+        if (aiPending) {
+          unawaited(_pollAiAssessmentStatus(referenceNo, sessionToken));
         }
       } on DioException catch (dioErr) {
+        if (isClosed || _patientId != submittingPatientId) return;
+        final responseData = dioErr.response?.data;
+        final error = responseData is Map && responseData['error'] is Map
+            ? responseData['error'] as Map
+            : const {};
+        final details = error['details'] is Map
+            ? error['details'] as Map
+            : responseData is Map && responseData['details'] is Map
+            ? responseData['details'] as Map
+            : const {};
+        final conflictReference =
+            dioErr.response?.statusCode == 409 &&
+                (error['code'] == 'ASSESSMENT_ALREADY_SUBMITTED' ||
+                    (error['code'] == 'CONFLICT' &&
+                        details['reason'] == 'ASSESSMENT_ALREADY_SUBMITTED'))
+            ? details['reference_no']?.toString().trim()
+            : null;
+        final accountDeleted =
+            responseData is Map &&
+            (responseData['code'] == 'ACCOUNT_DELETED' ||
+                (responseData['message']?.toString().toLowerCase().contains(
+                      'deleted by clinic administration',
+                    ) ??
+                    false));
         final serverMessage = dioErr.response?.data is Map
             ? (dioErr.response?.data['message'] ??
                       dioErr.response?.data['error']?['message'])
@@ -924,9 +1319,27 @@ class HairTestCubit extends Cubit<HairTestState> {
           state.copyWith(
             isSubmitting: false,
             clearUploadProgress: true,
-            errorMessage: serverMessage ?? 'Assessment could not be sent to the clinic. Check your connection and try again.',
+            submissionConflictReference: conflictReference?.isNotEmpty == true
+                ? conflictReference
+                : null,
+            errorMessage: conflictReference?.isNotEmpty == true
+                ? 'An earlier assessment was sent. Your edited answers and photos were not sent. Open the report to keep them as a new draft.'
+                : dioErr.response?.statusCode == 401 && !accountDeleted
+                ? 'Your session has expired. Your answers and photos are saved on this device.'
+                : serverMessage ?? 'Assessment could not be sent to the clinic. Check your connection and try again.',
           ),
         );
+        if (conflictReference?.isNotEmpty == true) {
+          try {
+            await _cache.put(_draftKey, jsonEncode(_draftJson()));
+          } catch (_) {}
+        }
+        if (dioErr.response?.statusCode == 401 &&
+            !accountDeleted &&
+            _sessionToken == sessionToken &&
+            onSessionExpired != null) {
+          await onSessionExpired!();
+        }
         return;
       } on FileSystemException catch (error) {
         emit(
@@ -947,26 +1360,10 @@ class HairTestCubit extends Cubit<HairTestState> {
         );
         return;
       }
-    } else {
-      emit(
-        state.copyWith(
-          isSubmitted: true,
-          isCompleted: true,
-          assessmentStatus: 'submitted',
-          isRetesting: false,
-          clearErrorMessage: true,
-          name: name,
-          age: age,
-          stage: stage,
-          duration: duration,
-          dandruff: dandruff,
-          gutHealth: gutHealth,
-          stressLevel: stressLevel,
-          familyHistory: familyHistory,
-        ),
-      );
     }
 
+    _retestDraft = null;
+    _reportBeforeRetest = null;
     try {
       await _cache.put(_completedKey, true);
       await _cache.put('has_completed_hair_test', true);
@@ -1053,21 +1450,45 @@ class HairTestCubit extends Cubit<HairTestState> {
   }
 
   void startRetest() {
-    emit(
-      state.copyWith(
-        isRetesting: true,
-        isSubmitted: false,
-        currentStep: 0,
-        clearErrorMessage: true,
-      ),
-    );
+    if (_retestDraft != null) {
+      emit(
+        _retestDraft!.copyWith(
+          isSubmitted: false,
+          isRetesting: true,
+          referenceNo: state.referenceNo,
+          patientId: _patientId,
+        ),
+      );
+    } else {
+      _reportBeforeRetest = state;
+      emit(
+        HairTestState(
+          isRetesting: true,
+          isCompleted: state.isCompleted,
+          referenceNo: state.referenceNo,
+          patientId: state.patientId,
+        ),
+      );
+    }
     _saveDraft();
+    for (final entry in state.photoAnalysis.entries.toList()) {
+      if (entry.value.isAnalyzing ||
+          entry.value.status == HairDetectionStatus.awaitingAssessment) {
+        unawaited(retryPhotoAnalysis(entry.key));
+      }
+    }
   }
 
   void cancelRetest() {
-    if (state.isCompleted && state.referenceNo != null) {
-      emit(state.copyWith(isRetesting: false, isSubmitted: true));
+    if (state.isCompleted && _reportBeforeRetest != null) {
+      _retestDraft = state;
       _saveDraft();
+      emit(
+        (_reportBeforeRetest ?? state).copyWith(
+          isRetesting: true,
+          isSubmitted: true,
+        ),
+      );
     }
   }
 
@@ -1100,11 +1521,16 @@ class HairTestCubit extends Cubit<HairTestState> {
     }
   }
 
-  Future<void> refreshClinicalReports() async {
+  Future<void> refreshClinicalReports({bool force = false}) async {
     final token = _sessionToken;
-    if (token != null && token.isNotEmpty) {
-      await _syncWithBackend(token);
+    if (token == null || token.isEmpty) return;
+    final lastSync = _lastSyncAt;
+    if (!force &&
+        lastSync != null &&
+        DateTime.now().difference(lastSync) < const Duration(seconds: 10)) {
+      return;
     }
+    await _syncWithBackend(token);
   }
 
   void setPatientInfo({String? name, String? age}) {
@@ -1232,8 +1658,20 @@ class HairTestCubit extends Cubit<HairTestState> {
       final XFile? pickedFile = await _imagePicker.pickImage(source: source);
 
       if (pickedFile != null) {
-        final prepared = await _imageUploadService.prepare(pickedFile.path);
+        final preparationTrace = developer.TimelineTask()
+          ..start('assessment.photo.prepare');
+        late final PreparedUploadImage prepared;
+        try {
+          prepared = await _imageUploadService.prepare(
+            pickedFile.path,
+            maxDimension: 2048,
+            quality: 88,
+          );
+        } finally {
+          preparationTrace.finish();
+        }
         final updatedPhotos = Map<String, String>.from(state.photos);
+        updatedPhotos.remove(label);
         updatedPhotos[label] = prepared.originalPath;
         final updatedOptimizedPhotos = Map<String, String>.from(
           state.optimizedPhotos,
@@ -1246,10 +1684,10 @@ class HairTestCubit extends Cubit<HairTestState> {
         updatedAnalysis[label] = HairPhotoAnalysis(
           label: label,
           photoPath: prepared.originalPath,
-          status: HairDetectionStatus.awaitingAssessment,
+          status: HairDetectionStatus.analyzing,
           confidence: 0.0,
-          message: 'AI will review this view with your assessment.',
-          details: 'All five angles are reviewed together on submission.',
+          message: 'Checking whether this is a clear scalp photo…',
+          details: 'The optimized image is being checked now.',
         );
 
         emit(
@@ -1261,6 +1699,13 @@ class HairTestCubit extends Cubit<HairTestState> {
           ),
         );
         _saveDraft();
+        unawaited(
+          _analyzeUploadedPhoto(
+            label: label,
+            originalPath: prepared.originalPath,
+            uploadPath: prepared.uploadPath,
+          ),
+        );
       } else {
         emit(state.copyWith(isPickingImage: false));
       }
@@ -1283,11 +1728,54 @@ class HairTestCubit extends Cubit<HairTestState> {
         !path.contains('/drhair_uploads/')) {
       final source = File(path);
       if (await source.exists()) {
-        final prepared = await _imageUploadService.prepare(path);
+        final prepared = await _imageUploadService.prepare(
+          path,
+          maxDimension: 2048,
+          quality: 88,
+        );
         storedPath = prepared.originalPath;
+        final updatedPhotos = Map<String, String>.from(state.photos);
+        updatedPhotos.remove(label);
+        updatedPhotos[label] = storedPath;
+        final updatedOptimizedPhotos = Map<String, String>.from(
+          state.optimizedPhotos,
+        )..[label] = prepared.uploadPath;
+        final initialAnalysis =
+            precomputedAnalysis ??
+            HairPhotoAnalysis(
+              label: label,
+              photoPath: storedPath,
+              status: HairDetectionStatus.analyzing,
+              confidence: 0,
+              message: 'Checking whether this is a clear scalp photo…',
+              details: 'The optimized image is being checked now.',
+            );
+        final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
+          state.photoAnalysis,
+        )..[label] = initialAnalysis;
+        emit(
+          state.copyWith(
+            photos: updatedPhotos,
+            optimizedPhotos: updatedOptimizedPhotos,
+            photoAnalysis: updatedAnalysis,
+            clearErrorMessage: true,
+          ),
+        );
+        _saveDraft();
+        if (precomputedAnalysis == null) {
+          unawaited(
+            _analyzeUploadedPhoto(
+              label: label,
+              originalPath: storedPath,
+              uploadPath: prepared.uploadPath,
+            ),
+          );
+        }
+        return;
       }
     }
     final updatedPhotos = Map<String, String>.from(state.photos);
+    updatedPhotos.remove(label);
     updatedPhotos[label] = storedPath;
     final updatedOptimizedPhotos = Map<String, String>.from(
       state.optimizedPhotos,
@@ -1321,59 +1809,13 @@ class HairTestCubit extends Cubit<HairTestState> {
     _saveDraft();
 
     if (precomputedAnalysis != null) return;
-    _markPhotoAwaitingAssessment(label);
-  }
-
-  void _markPhotoAwaitingAssessment(String label) {
-    final originalPath = state.photos[label];
-    if (originalPath == null || originalPath.isEmpty || isClosed) return;
-
-    final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
-      state.photoAnalysis,
+    unawaited(
+      _analyzeUploadedPhoto(
+        label: label,
+        originalPath: storedPath,
+        uploadPath: updatedOptimizedPhotos[label] ?? storedPath,
+      ),
     );
-    updatedAnalysis[label] = HairPhotoAnalysis(
-      label: label,
-      photoPath: originalPath,
-      status: HairDetectionStatus.awaitingAssessment,
-      confidence: 0,
-      message: 'Your photo will be reviewed with the assessment.',
-      details: 'AI review is combined with assessment submission to reduce API requests.',
-    );
-    emit(state.copyWith(photoAnalysis: updatedAnalysis));
-    _saveDraft();
-  }
-
-  String? _findReferencePhotoPath({required String excludeLabel}) {
-    const preferredOrder = [
-      'Front Hairline',
-      'Crown / Top',
-      'Left Side / Temple',
-      'Right Side / Temple',
-      'Back Scalp',
-      'Side Profile / Temples',
-    ];
-
-    for (final candidate in preferredOrder) {
-      if (candidate == excludeLabel) continue;
-      final analysis = state.photoAnalysis[candidate];
-      if (analysis != null && analysis.isHair) {
-        final path =
-            state.optimizedPhotos[candidate] ?? state.photos[candidate];
-        if (path != null && path.isNotEmpty) {
-          return path;
-        }
-      }
-    }
-
-    for (final candidate in preferredOrder) {
-      if (candidate == excludeLabel) continue;
-      final path = state.optimizedPhotos[candidate] ?? state.photos[candidate];
-      if (path != null && path.isNotEmpty) {
-        return path;
-      }
-    }
-
-    return null;
   }
 
   Future<void> _analyzeUploadedPhoto({
@@ -1392,15 +1834,41 @@ class HairTestCubit extends Cubit<HairTestState> {
         }
       } catch (_) {}
     }
-    final referencePhotoPath = _findReferencePhotoPath(excludeLabel: label);
-
-    final result = await HairImageDetector.analyze(
-      uploadPath,
-      label: label,
-      referencePhotoPath: referencePhotoPath,
-      sessionToken: token,
-      dioClient: _dio,
-    );
+    if ((token == null || token.isEmpty) &&
+        HairImageDetector.analyzerOverride == null) {
+      // The production detector is an authenticated patient service. Keep the
+      // photo private until a patient session is available; drafts can still
+      // be completed and checked when the user signs in.
+      if (!isClosed && state.photos[label] == originalPath) {
+        final updated = Map<String, HairPhotoAnalysis>.from(
+          state.photoAnalysis,
+        );
+        updated[label] = HairPhotoAnalysis(
+          label: label,
+          photoPath: originalPath,
+          status: HairDetectionStatus.awaitingAssessment,
+          confidence: 0,
+          message: 'Sign in to check this photo with AI.',
+          details: 'Your photo has not been sent for verification.',
+        );
+        emit(state.copyWith(photoAnalysis: updated));
+        _saveDraft();
+      }
+      return;
+    }
+    final verificationTrace = developer.TimelineTask()
+      ..start('assessment.photo.verify');
+    late final HairPhotoAnalysis result;
+    try {
+      result = await HairImageDetector.analyze(
+        uploadPath,
+        label: label,
+        sessionToken: token,
+        dioClient: _dio,
+      );
+    } finally {
+      verificationTrace.finish();
+    }
 
     if (isClosed ||
         _photoCheckGeneration[label] != checkId ||
@@ -1468,32 +1936,37 @@ class HairTestCubit extends Cubit<HairTestState> {
     _saveDraft();
   }
 
-  Map<String, dynamic> _draftJson() => {
-    'currentStep': state.currentStep,
-    'isRetesting': state.isRetesting,
-    'name': state.name,
-    'age': state.age,
-    'selectedGender': state.selectedGender,
-    'stage': state.stage,
-    'primaryConcern': state.primaryConcern,
-    'duration': state.duration,
-    'dandruff': state.dandruff,
-    'gutHealth': state.gutHealth,
-    'stressLevel': state.stressLevel,
-    'familyHistory': state.familyHistory,
-    'hairFallTrend': state.hairFallTrend,
-    'scalpSymptoms': state.scalpSymptoms,
-    'allergyStatus': state.allergyStatus,
-    'allergyDetails': state.allergyDetails,
-    'currentMedicationsStatus': state.currentMedicationsStatus,
-    'currentMedications': state.currentMedications,
-    'medicalConditions': state.medicalConditions,
-    'photos': state.photos,
-    'optimizedPhotos': state.optimizedPhotos,
-    'photoAnalysis': state.photoAnalysis.map(
-      (key, value) => MapEntry(key, value.toJson()),
-    ),
-  };
+  Map<String, dynamic> _draftJson([HairTestState? snapshot]) {
+    final draft = snapshot ?? state;
+    return {
+      'currentStep': draft.currentStep,
+      'submissionKey': draft.submissionKey,
+      'submissionConflictReference': draft.submissionConflictReference,
+      'isRetesting': draft.isRetesting,
+      'name': draft.name,
+      'age': draft.age,
+      'selectedGender': draft.selectedGender,
+      'stage': draft.stage,
+      'primaryConcern': draft.primaryConcern,
+      'duration': draft.duration,
+      'dandruff': draft.dandruff,
+      'gutHealth': draft.gutHealth,
+      'stressLevel': draft.stressLevel,
+      'familyHistory': draft.familyHistory,
+      'hairFallTrend': draft.hairFallTrend,
+      'scalpSymptoms': draft.scalpSymptoms,
+      'allergyStatus': draft.allergyStatus,
+      'allergyDetails': draft.allergyDetails,
+      'currentMedicationsStatus': draft.currentMedicationsStatus,
+      'currentMedications': draft.currentMedications,
+      'medicalConditions': draft.medicalConditions,
+      'photos': draft.photos,
+      'optimizedPhotos': draft.optimizedPhotos,
+      'photoAnalysis': draft.photoAnalysis.map(
+        (key, value) => MapEntry(key, value.toJson()),
+      ),
+    };
+  }
 
   void _saveDraft() {
     _cache.put(_draftKey, jsonEncode(_draftJson()));
@@ -1545,18 +2018,25 @@ class HairTestCubit extends Cubit<HairTestState> {
       );
     }
     if (!isClosed) {
-      emit(state.copyWith(isSubmitting: true, isSubmitted: false));
+      emit(state.copyWith(aiAssessmentStatus: 'queued'));
     }
     await _pollAiAssessmentStatus(ref, token);
   }
 
   /// Rechecks the existing AI job without asking the backend to retry it.
   /// Used for pull-to-refresh and the pending-result action.
-  Future<void> refreshAiAssessmentStatus() async {
+  Future<void> refreshAiAssessmentStatus({bool force = false}) async {
     final ref = state.referenceNo?.trim() ?? '';
     final token = _sessionToken;
     if (ref.isEmpty || token == null || token.isEmpty) return;
     if (state.aiAssessment?.isAvailable == true) return;
+    final lastCheck = _lastAiStatusCheckAt;
+    if (!force &&
+        lastCheck != null &&
+        DateTime.now().difference(lastCheck) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastAiStatusCheckAt = DateTime.now();
     await _pollAiAssessmentStatus(
       ref,
       token,
@@ -1668,7 +2148,8 @@ class HairTestCubit extends Cubit<HairTestState> {
       'temples': 'Left Side / Temple',
       'back': 'Back Scalp',
     };
-    final photos = Map<String, String>.from(existingPhotos);
+    if (records.isEmpty) return Map<String, String>.from(existingPhotos);
+    final photos = <String, String>{};
     for (final rawRecord in records.whereType<Map>()) {
       final angle = rawRecord['angle']?.toString().toLowerCase() ?? '';
       final label = labelsByAngle[angle];
@@ -1676,20 +2157,16 @@ class HairTestCubit extends Cubit<HairTestState> {
           rawRecord['url']?.toString() ??
           rawRecord['photo_url']?.toString() ??
           rawRecord['image_url']?.toString();
-      if (url == null || url.trim().isEmpty) continue;
-      final cleanUrl = url.trim();
-
       if (label != null) {
-        final existing = photos[label];
-        if (existing == null ||
-            existing.isEmpty ||
-            (!existing.startsWith('http') && !File(existing).existsSync())) {
-          photos[label] = cleanUrl;
+        final existing = existingPhotos[label];
+        if (existing != null &&
+            existing.isNotEmpty &&
+            !existing.startsWith('http') &&
+            File(existing).existsSync()) {
+          photos[label] = existing;
+        } else if (url != null && url.trim().isNotEmpty) {
+          photos[label] = url.trim();
         }
-      }
-      if (angle.isNotEmpty) {
-        photos[angle] = cleanUrl;
-        photos['photo_$angle'] = cleanUrl;
       }
     }
     return photos;
@@ -1703,7 +2180,8 @@ class HairTestCubit extends Cubit<HairTestState> {
     HairDetectionStatus.notHair => 'This photo does not appear to show a scalp. Choose a close-up scalp photo.',
     HairDetectionStatus.lowClarity =>
       'The scalp is too unclear to review. Choose a brighter, sharper photo.',
-    HairDetectionStatus.personMismatch => 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
+    HairDetectionStatus.personMismatch =>
+      'Please review this photo and replace it if it is incorrect or unclear.',
     HairDetectionStatus.verificationUnavailable =>
       'Could not visually verify this photo. Please ask the clinic for help.',
     HairDetectionStatus.analyzing => 'Checking your photo…',
@@ -1734,12 +2212,21 @@ class HairTestCubit extends Cubit<HairTestState> {
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
         final delay = attempt == 0 ? firstDelay : const Duration(seconds: 4);
         if (delay > Duration.zero) await Future<void>.delayed(delay);
-        if (isClosed || state.referenceNo != referenceNo) return;
+        if (isClosed ||
+            state.referenceNo != referenceNo ||
+            (state.isRetesting && !state.isSubmitted)) {
+          return;
+        }
 
         final response = await dioToUse.get<Map<String, dynamic>>(
           ApiEndpoints.hairTestAiAssessmentStatus(referenceNo),
           options: Options(headers: {'Authorization': 'Bearer $token'}),
         );
+        if (isClosed ||
+            state.referenceNo != referenceNo ||
+            (state.isRetesting && !state.isSubmitted)) {
+          return;
+        }
         final payload = response.data?['data'];
         final status = payload is Map
             ? payload['status']?.toString() ?? 'processing'
@@ -1753,7 +2240,10 @@ class HairTestCubit extends Cubit<HairTestState> {
           );
           await _cache.put(_aiAssessmentKey, jsonEncode(aiModel.toJson()));
           await _cacheAssessmentResult(referenceNo, 'ready', aiModel);
-          if (!isClosed) {
+          if (!isClosed &&
+              (_sessionToken == token || _sessionToken == null) &&
+              state.referenceNo == referenceNo &&
+              !(state.isRetesting && !state.isSubmitted)) {
             emit(
               state.copyWith(
                 aiAssessment: aiModel,
@@ -1774,7 +2264,10 @@ class HairTestCubit extends Cubit<HairTestState> {
             _unavailableAiAssessment,
             markPhotosUnavailable: true,
           );
-          if (!isClosed) {
+          if (!isClosed &&
+              (_sessionToken == token || _sessionToken == null) &&
+              state.referenceNo == referenceNo &&
+              !(state.isRetesting && !state.isSubmitted)) {
             emit(
               state.copyWith(
                 aiAssessment: _unavailableAiAssessment,

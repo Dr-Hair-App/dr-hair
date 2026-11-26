@@ -959,13 +959,13 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                           color: AppColors.primaryDark,
                                         ),
                                       ),
-                                      SizedBox(height: 2),
+
                                       Text(
                                         'More in ${product.category}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: 11,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
@@ -973,8 +973,8 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                TextButton(
-                                  onPressed: () =>
+                                InkWell(
+                                  onTap: () =>
                                       context.push(RouteNames.products),
                                   child: const Text('Shop more'),
                                 ),

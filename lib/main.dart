@@ -37,6 +37,9 @@ const _buildAppEnvironment = String.fromEnvironment(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Cap decoded image cache to avoid GPU/native OOM on mid-range Android devices.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 80;
   try {
     final envFile = _buildAppEnvironment.trim().toLowerCase() == 'testing'
         ? 'assets/env.testing'

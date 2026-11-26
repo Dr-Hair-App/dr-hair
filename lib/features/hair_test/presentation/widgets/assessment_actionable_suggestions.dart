@@ -42,7 +42,8 @@ class _AssessmentActionableSuggestionsCardState
 
   bool get _isCritical =>
       widget.aiAssessment.isCritical ||
-      widget.aiAssessment.scalpHealthScore < 50 ||
+      (widget.aiAssessment.scalpHealthScore != null &&
+          widget.aiAssessment.scalpHealthScore! < 50) ||
       widget.aiAssessment.requiresClinician ||
       widget.aiAssessment.stageClassification.toLowerCase().contains(
         'stage 4',
@@ -358,11 +359,11 @@ class _AssessmentActionableSuggestionsCardState
         : 'Patient';
     final stage = aiAssessment.stageClassification.isNotEmpty
         ? aiAssessment.stageClassification
-        : (widget.state.stage ?? 'Initial');
+        : widget.state.stage;
     final score = aiAssessment.scalpHealthScore;
     final concern = widget.state.primaryConcern?.trim().isNotEmpty == true
         ? widget.state.primaryConcern!.trim()
-        : 'Hair fall & scalp health';
+        : null;
 
     final success = await WhatsAppLauncher.launchAssessmentGuidance(
       patientName: patientName,
@@ -515,7 +516,7 @@ class _AssessmentActionableSuggestionsCardState
           const SizedBox(height: 8),
           Text(
             isCritical
-                ? 'Your scalp health score (${widget.aiAssessment.scalpHealthScore}/100) indicates significant thinning or acute follicle sensitivity. An in-person clinical exam is strongly advised before initiating treatment.'
+                ? 'An in-person clinical exam is strongly advised before initiating treatment.'
                 : 'Your hair thinning is manageable with targeted topical therapy and dietary correction. You can connect directly with our senior trichologist via WhatsApp for personalized guidance.',
             style: TextStyle(
               fontSize: 12,

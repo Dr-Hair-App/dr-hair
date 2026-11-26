@@ -18,9 +18,26 @@ class PatientReportFile {
   });
 }
 
+class _CachedPayload {
+  final Map<String, dynamic> data;
+  final DateTime fetchedAt;
+
+  const _CachedPayload({required this.data, required this.fetchedAt});
+}
+
 class PatientClinicalApi {
+  static const Duration _cacheTtl = Duration(seconds: 20);
   static final Map<String, Future<Map<String, dynamic>>>
   _clinicalRecordRequests = {};
+  static final Map<String, Future<Map<String, dynamic>>> _homeSummaryRequests =
+      {};
+  static final Map<String, _CachedPayload> _clinicalRecordCache = {};
+  static final Map<String, _CachedPayload> _homeSummaryCache = {};
+
+  static void clearMemoryCache() {
+    _clinicalRecordCache.clear();
+    _homeSummaryCache.clear();
+  }
 
   final DioClient _client;
 
@@ -34,13 +51,23 @@ class PatientClinicalApi {
 
   Future<Map<String, dynamic>> getClinicalRecord(String accessToken) async {
     final requestKey = sha256.convert(accessToken.codeUnits).toString();
+    final cached = _clinicalRecordCache[requestKey];
+    if (cached != null &&
+        DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+      return cached.data;
+    }
     final pending = _clinicalRecordRequests[requestKey];
     if (pending != null) return pending;
 
     final request = _fetchClinicalRecord(accessToken);
     _clinicalRecordRequests[requestKey] = request;
     try {
-      return await request;
+      final result = await request;
+      _clinicalRecordCache[requestKey] = _CachedPayload(
+        data: result,
+        fetchedAt: DateTime.now(),
+      );
+      return result;
     } finally {
       if (identical(_clinicalRecordRequests[requestKey], request)) {
         _clinicalRecordRequests.remove(requestKey);
@@ -64,6 +91,32 @@ class PatientClinicalApi {
   }
 
   Future<Map<String, dynamic>> getHomeSummary(String accessToken) async {
+    final requestKey = sha256.convert(accessToken.codeUnits).toString();
+    final cached = _homeSummaryCache[requestKey];
+    if (cached != null &&
+        DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+      return cached.data;
+    }
+    final pending = _homeSummaryRequests[requestKey];
+    if (pending != null) return pending;
+
+    final request = _fetchHomeSummary(accessToken);
+    _homeSummaryRequests[requestKey] = request;
+    try {
+      final result = await request;
+      _homeSummaryCache[requestKey] = _CachedPayload(
+        data: result,
+        fetchedAt: DateTime.now(),
+      );
+      return result;
+    } finally {
+      if (identical(_homeSummaryRequests[requestKey], request)) {
+        _homeSummaryRequests.remove(requestKey);
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _fetchHomeSummary(String accessToken) async {
     final response = await _client.dio.get<Map<String, dynamic>>(
       ApiEndpoints.patientHomeSummary,
       options: Options(headers: {'Authorization': 'Bearer $accessToken'}),

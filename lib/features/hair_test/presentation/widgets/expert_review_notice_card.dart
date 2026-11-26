@@ -618,7 +618,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
               Expanded(
                 child: _TimelineStep(
                   label: AssessmentTranslations.t(
-                    'ai_review_done',
+                    aiReady ? 'ai_review_done' : 'ai_review',
                     widget.language,
                   ),
                   isDone: aiReady,

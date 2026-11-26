@@ -193,7 +193,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               const Icon(LucideIcons.info, size: 18, color: Color(0xFF64748B)),
               const SizedBox(width: 8),
               Text(
-                title,
+                AssessmentTranslations.text(title, widget.language),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -204,7 +204,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
           ),
           const SizedBox(height: 7),
           Text(
-            message,
+            AssessmentTranslations.text(message, widget.language),
             style: const TextStyle(
               fontSize: 12,
               height: 1.45,
@@ -223,7 +223,12 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(widget.isRefreshing ? 'Retrying…' : 'Try again'),
+                label: Text(
+                  AssessmentTranslations.text(
+                    widget.isRefreshing ? 'Retrying…' : 'Try again',
+                    widget.language,
+                  ),
+                ),
               ),
             ),
           ],
@@ -233,13 +238,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
   }
 
   Widget _buildScoreAndSummaryCard(AiAssessmentModel ai) {
-    final score = ai.scalpHealthScore.clamp(0, 100);
-    // Emerald Green
-    if (score < 50) {
-      // Red
-    } else if (score < 75) {
-      // Amber
-    }
+    final score = ai.scalpHealthScore?.clamp(0, 100);
 
     return Container(
       width: double.infinity,
@@ -317,7 +316,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '$score',
+                score?.toString() ?? '—',
                 style: const TextStyle(
                   fontSize: 34,
                   height: 1,
@@ -326,17 +325,18 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                   letterSpacing: -1.2,
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.only(left: 3, bottom: 4),
-                child: Text(
-                  '/100',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
+              if (score != null)
+                const Padding(
+                  padding: EdgeInsets.only(left: 3, bottom: 4),
+                  child: Text(
+                    '/100',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -525,11 +525,14 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
 
   Widget _buildRootCausesTab(List<AiRootCause> rootCauses) {
     if (rootCauses.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'No possible contributors were identified from these answers.',
+            AssessmentTranslations.text(
+              'No possible contributors were identified from these answers.',
+              widget.language,
+            ),
           ),
         ),
       );
@@ -539,10 +542,13 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
       key: const ValueKey('root_causes_tab'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: 10),
           child: Text(
-            'Possible contributors based on your answers. These are not confirmed causes; ask a clinician if you are unsure.',
+            AssessmentTranslations.text(
+              'Possible contributors based on your answers. These are not confirmed causes; ask a clinician if you are unsure.',
+              widget.language,
+            ),
             style: TextStyle(
               fontSize: 11,
               height: 1.4,
@@ -630,8 +636,11 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             _buildGeneratedMealPlan(context, customPlan, days),
             const SizedBox(height: 12),
           ] else ...[
-            const Text(
-              'Create a meal plan from your assessment answers. Add your food preference and allergy details first so the plan can respect them.',
+            Text(
+              AssessmentTranslations.text(
+                'Create a meal plan from your assessment answers. Add your food preference and allergy details first so the plan can respect them.',
+                widget.language,
+              ),
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.45,
@@ -652,11 +661,14 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               height: 44,
               isLoading: widget.isGeneratingDietPlan,
               icon: const Icon(LucideIcons.sparkles, size: 16),
-              text: widget.isGeneratingDietPlan
-                  ? 'Creating your meal plan…'
-                  : customPlan == null
-                  ? 'Create a 7-day meal plan with AI'
-                  : 'Create a new 7-day meal plan',
+              text: AssessmentTranslations.text(
+                widget.isGeneratingDietPlan
+                    ? 'Creating your meal plan…'
+                    : customPlan == null
+                    ? 'Create a 7-day meal plan with AI'
+                    : 'Create a new 7-day meal plan',
+                widget.language,
+              ),
               variant: AppButtonVariant.outlined,
               borderRadius: BorderRadius.circular(12),
               onPressed: widget.isGeneratingDietPlan
@@ -684,8 +696,11 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Your 7-day meal plan',
+          Text(
+            AssessmentTranslations.text(
+              'Your 7-day meal plan',
+              widget.language,
+            ),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -693,8 +708,11 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'General nutrition guidance · not a diagnosis or treatment plan',
+          Text(
+            AssessmentTranslations.text(
+              'General nutrition guidance · not a diagnosis or treatment plan',
+              widget.language,
+            ),
             style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
           ),
           if ((plan['summary']?.toString() ?? '').isNotEmpty) ...[
@@ -767,7 +785,12 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               );
             },
             icon: const Icon(LucideIcons.flag, size: 15),
-            label: const Text('Report a plan that seems unsuitable'),
+            label: Text(
+              AssessmentTranslations.text(
+                'Report a plan that seems unsuitable',
+                widget.language,
+              ),
+            ),
           ),
         ],
       ),
@@ -809,12 +832,15 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
 
           // Scalp Care Tips
           if (lifestyle.scalpCareTips.isNotEmpty) ...[
-            const Row(
+            Row(
               children: [
                 Icon(LucideIcons.sparkles, color: AppColors.primary, size: 16),
                 SizedBox(width: 6),
                 Text(
-                  'Scalp Hygiene & Washing',
+                  AssessmentTranslations.text(
+                    'Scalp Hygiene & Washing',
+                    widget.language,
+                  ),
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -836,12 +862,15 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
 
           // Oiling Rules
           if (lifestyle.oilingRules.isNotEmpty) ...[
-            const Row(
+            Row(
               children: [
                 Icon(LucideIcons.droplets, color: Color(0xFFD97706), size: 16),
                 SizedBox(width: 6),
                 Text(
-                  'Trichology Oiling Guidelines',
+                  AssessmentTranslations.text(
+                    'Trichology Oiling Guidelines',
+                    widget.language,
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -863,12 +892,15 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
 
           // Sleep & Stress
           if (lifestyle.sleepAndStress.isNotEmpty) ...[
-            const Row(
+            Row(
               children: [
                 Icon(LucideIcons.moon, color: Color(0xFF6366F1), size: 16),
                 SizedBox(width: 6),
                 Text(
-                  'Restorative Sleep & Cortisol Management',
+                  AssessmentTranslations.text(
+                    'Restorative Sleep & Cortisol Management',
+                    widget.language,
+                  ),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -916,14 +948,14 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               ),
             ],
           ),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(
                         LucideIcons.calendarCheck2,
@@ -932,7 +964,10 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                       ),
                       SizedBox(width: 6),
                       Text(
-                        'AI care routine',
+                        AssessmentTranslations.text(
+                          'AI care routine',
+                          widget.language,
+                        ),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -962,8 +997,14 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                             ),
                       label: Text(
                         widget.isGeneratingRoutine
-                            ? 'Generating...'
-                            : 'AI Daily Routine',
+                            ? AssessmentTranslations.text(
+                                'Generating...',
+                                widget.language,
+                              )
+                            : AssessmentTranslations.text(
+                                'AI Daily Routine',
+                                widget.language,
+                              ),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -974,18 +1015,24 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 ],
               ),
               if (widget.routineError != null) ...[
-                const SizedBox(height: 8),
+                //  const SizedBox(height: 8),
                 Text(
                   widget.routineError!,
                   style: const TextStyle(fontSize: 11.5, color: Colors.red),
                 ),
               ],
-              const SizedBox(height: 12),
+              // const SizedBox(height: 8),
               if (customSteps.isNotEmpty) ...[
                 ...customSteps.map((step) {
-                  final title = step['title']?.toString() ?? 'Care Step';
+                  final title = AssessmentTranslations.text(
+                    step['title']?.toString() ?? 'Care Step',
+                    widget.language,
+                  );
                   final subtitle = step['subtitle']?.toString() ?? '';
-                  final timeOfDay = step['time_of_day']?.toString() ?? 'Daily';
+                  final timeOfDay = AssessmentTranslations.text(
+                    step['time_of_day']?.toString() ?? 'Daily',
+                    widget.language,
+                  );
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
@@ -1041,8 +1088,11 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                   );
                 }),
               ] else ...[
-                const Text(
-                  'Generate a routine from this assessment when you are ready. It will not be added to your daily tracker automatically.',
+                Text(
+                  AssessmentTranslations.text(
+                    'Generate a routine from this assessment when you are ready. It will not be added to your daily tracker automatically.',
+                    widget.language,
+                  ),
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.45,

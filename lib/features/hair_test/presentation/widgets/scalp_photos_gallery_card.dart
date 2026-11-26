@@ -1,12 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../../care/presentation/widgets/care_widgets.dart';
 import '../../domain/models/ai_assessment_model.dart';
 import '../localization/assessment_translations.dart';
 import '../viewmodels/hair_test_state.dart';
+import '../viewmodels/hair_test_cubit.dart';
+
+class _UploadedPhoto {
+  final String label;
+  final String path;
+
+  const _UploadedPhoto({required this.label, required this.path});
+}
 
 /// Prominently displays the patient's uploaded scalp photos using the unified
 /// Hair Progress Journey card design, with full pinch-to-zoom interactive viewer,
@@ -23,82 +33,19 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
     this.language = AssessmentLanguage.english,
   });
 
-  String? _findPhotoPath(List<String> aliases) {
-    // 1. Check direct from state.photos
-    for (final a in aliases) {
-      final val = state.photos[a];
-      if (val != null && val.trim().isNotEmpty) return val.trim();
-    }
-    // Case-insensitive check on state.photos keys
-    for (final entry in state.photos.entries) {
-      if (entry.value.trim().isNotEmpty) {
-        final keyLower = entry.key.toLowerCase();
-        for (final a in aliases) {
-          if (keyLower == a.toLowerCase() ||
-              keyLower.contains(a.toLowerCase())) {
-            return entry.value.trim();
-          }
-        }
-      }
-    }
-
-    // 2. Check direct from state.optimizedPhotos
-    for (final a in aliases) {
-      final val = state.optimizedPhotos[a];
-      if (val != null && val.trim().isNotEmpty) return val.trim();
-    }
-    for (final entry in state.optimizedPhotos.entries) {
-      if (entry.value.trim().isNotEmpty) {
-        final keyLower = entry.key.toLowerCase();
-        for (final a in aliases) {
-          if (keyLower == a.toLowerCase() ||
-              keyLower.contains(a.toLowerCase())) {
-            return entry.value.trim();
-          }
-        }
-      }
-    }
-
-    // 3. Check photoAnalysis
-    for (final entry in state.photoAnalysis.entries) {
-      final path = entry.value.photoPath.trim();
-      if (path.isNotEmpty) {
-        final labelLower = entry.key.toLowerCase();
-        for (final a in aliases) {
-          if (labelLower == a.toLowerCase() ||
-              labelLower.contains(a.toLowerCase())) {
-            return path;
-          }
-        }
-      }
-    }
-
-    // 4. Check aiAssessment scalpPhotoVerification records
-    if (aiAssessment != null) {
-      for (final item in aiAssessment!.scalpPhotoVerification) {
-        final angle = item['angle']?.toString().toLowerCase() ?? '';
-        final fileName = item['file_name']?.toString().toLowerCase() ?? '';
-        final url =
-            item['url']?.toString() ??
-            item['photo_url']?.toString() ??
-            item['path']?.toString() ??
-            item['image_url']?.toString();
-
-        if (url != null && url.trim().isNotEmpty) {
-          for (final a in aliases) {
-            final aLower = a.toLowerCase();
-            if (angle == aLower ||
-                angle == 'photo_$aLower' ||
-                fileName.contains(aLower) ||
-                angle.contains(aLower)) {
-              return url.trim();
-            }
-          }
-        }
-      }
-    }
-
-    return null;
+  void _showPhotoHistory(BuildContext context) {
+    HapticFeedback.selectionClick();
+    final cubit = context.read<HairTestCubit>();
+    showAppleBottomSheet<void>(
+      context,
+      heightFactor: 0.84,
+      builder: (sheetContext) => _AssessmentPhotoHistorySheet(
+        cubit: cubit,
+        language: language,
+        buildGrid: (ctx, photos) => _buildPhotosGrid(ctx, photos),
+        formatLabel: _formatCustomLabel,
+      ),
+    );
   }
 
   void _showFullScreenPhoto(
@@ -200,145 +147,252 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
     );
   }
 
+  String _formatCustomLabel(String rawKey) {
+    final lower = rawKey
+        .toLowerCase()
+        .replaceAll('_', ' ')
+        .replaceAll('-', ' ')
+        .trim();
+    if (lower.contains('front')) {
+      return AssessmentTranslations.t('photo_front', language);
+    }
+    if (lower.contains('crown') || lower.contains('top')) {
+      return AssessmentTranslations.t('photo_top', language);
+    }
+    if (lower.contains('left')) {
+      return AssessmentTranslations.t('photo_left', language);
+    }
+    if (lower.contains('right')) {
+      return AssessmentTranslations.t('photo_right', language);
+    }
+    if (lower.contains('back') || lower.contains('vertex')) {
+      return AssessmentTranslations.t('photo_back', language);
+    }
+    if (lower.contains('side') || lower.contains('temple')) {
+      return AssessmentTranslations.t('photo_side', language);
+    }
+    return rawKey
+        .split(RegExp(r'[\s_\-]+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ')
+        .trim();
+  }
+
+  List<_UploadedPhoto> _collectAllUploadedPhotos() {
+    final photos = <_UploadedPhoto>[];
+    final paths = <String>{};
+    void add(String label, String? value) {
+      final path = value?.trim() ?? '';
+      if (path.isNotEmpty && paths.add(path)) {
+        photos.add(
+          _UploadedPhoto(label: _formatCustomLabel(label), path: path),
+        );
+      }
+    }
+
+    // These maps describe the same upload; use only one representation.
+    final source = state.photos.isNotEmpty
+        ? state.photos
+        : state.optimizedPhotos;
+    for (final entry in source.entries) {
+      add(entry.key, entry.value);
+    }
+    if (photos.isEmpty) {
+      for (final item in aiAssessment?.scalpPhotoVerification ?? const []) {
+        add(
+          (item['angle'] ?? item['file_name'] ?? 'Scalp View').toString(),
+          (item['url'] ??
+                  item['photo_url'] ??
+                  item['path'] ??
+                  item['image_url'])
+              ?.toString(),
+        );
+      }
+    }
+    return photos;
+  }
+
   Widget _buildPhotoThumbnail({
     required BuildContext context,
     required String label,
-    required String? imagePath,
+    required String imagePath,
   }) {
-    final hasPhoto = imagePath != null && imagePath.trim().isNotEmpty;
-    return Expanded(
-      child: GestureDetector(
-        onTap: hasPhoto
-            ? () => _showFullScreenPhoto(context, imagePath, label)
-            : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                children: [
-                  hasPhoto
-                      ? buildCarePhotoWidget(imagePath, height: 112)
-                      : Container(
-                          height: 112,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            border: Border.all(color: AppColors.border),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                LucideIcons.camera,
-                                size: 22,
-                                color: AppColors.secondaryDark,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                AssessmentTranslations.t(
-                                  'not_uploaded',
-                                  language,
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 9,
-                                  color: Color(0xFF94A3B8),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                  if (hasPhoto)
-                    Positioned(
-                      right: 6,
-                      bottom: 6,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Icon(
-                          LucideIcons.maximize2,
-                          size: 11,
-                          color: Colors.white,
-                        ),
-                      ),
+    return GestureDetector(
+      onTap: () => _showFullScreenPhoto(context, imagePath, label),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              children: [
+                buildCarePhotoWidget(imagePath, height: 112),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 5),
-            Center(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.secondaryDark,
+                    child: const Icon(
+                      LucideIcons.maximize2,
+                      size: 10,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: AppColors.secondaryDark,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
+  Widget _buildPhotosGrid(BuildContext context, List<_UploadedPhoto> photos) {
+    if (photos.isEmpty) return const SizedBox.shrink();
+
+    if (photos.length == 1) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: _buildPhotoThumbnail(
+              context: context,
+              label: photos[0].label,
+              imagePath: photos[0].path,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (photos.length == 2) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _buildPhotoThumbnail(
+              context: context,
+              label: photos[0].label,
+              imagePath: photos[0].path,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _buildPhotoThumbnail(
+              context: context,
+              label: photos[1].label,
+              imagePath: photos[1].path,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (photos.length == 4) {
+      return Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildPhotoThumbnail(
+                  context: context,
+                  label: photos[0].label,
+                  imagePath: photos[0].path,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildPhotoThumbnail(
+                  context: context,
+                  label: photos[1].label,
+                  imagePath: photos[1].path,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildPhotoThumbnail(
+                  context: context,
+                  label: photos[2].label,
+                  imagePath: photos[2].path,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildPhotoThumbnail(
+                  context: context,
+                  label: photos[3].label,
+                  imagePath: photos[3].path,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    // For 3, 5, 6, or more photos: rows of 3 columns
+    final rows = <Widget>[];
+    for (var i = 0; i < photos.length; i += 3) {
+      final chunk = photos.sublist(
+        i,
+        (i + 3 > photos.length) ? photos.length : i + 3,
+      );
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var j = 0; j < 3; j++) ...[
+              if (j > 0) const SizedBox(width: 8),
+              if (j < chunk.length)
+                Expanded(
+                  child: _buildPhotoThumbnail(
+                    context: context,
+                    label: chunk[j].label,
+                    imagePath: chunk[j].path,
+                  ),
+                )
+              else
+                const Expanded(child: SizedBox()),
+            ],
+          ],
+        ),
+      );
+      if (i + 3 < photos.length) {
+        rows.add(const SizedBox(height: 10));
+      }
+    }
+
+    return Column(children: rows);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Look up photos using exhaustive alias mapping
-    final frontPhoto = _findPhotoPath(const [
-      'front',
-      'photo_front',
-      'Front Hairline',
-      'front hairline',
-      'Front',
-    ]);
-
-    final topPhoto = _findPhotoPath(const [
-      'top',
-      'photo_top',
-      'crown',
-      'photo_crown',
-      'Crown / Top',
-      'Top / Crown',
-      'Crown Area',
-      'Top View',
-      'Top',
-      'Crown',
-    ]);
-
-    final backPhoto = _findPhotoPath(const [
-      'back',
-      'photo_back',
-      'Back / Vertex',
-      'Back Scalp',
-      'Back',
-      'vertex',
-    ]);
-
-    final sidePhoto = _findPhotoPath(const [
-      'left',
-      'right',
-      'temple',
-      'temples',
-      'Side Profile / Temples',
-      'Left Temple',
-      'Right Temple',
-      'sides',
-    ]);
-
-    final hasAnyPhotos =
-        frontPhoto != null ||
-        topPhoto != null ||
-        backPhoto != null ||
-        sidePhoto != null;
+    final uploadedPhotos = _collectAllUploadedPhotos();
+    final hasAnyPhotos = uploadedPhotos.isNotEmpty;
 
     // AI Scalp Verification check
     final isVerified =
@@ -357,8 +411,7 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
               : 'Stage $rawStage')
         : 'Assessment';
 
-    final now = DateTime.now();
-    final dateFormatted = '${now.day} ${careMonthName(now.month)} ${now.year}';
+    const dateFormatted = 'Latest assessment';
 
     // AI Observation or summary
     final summary = aiAssessment?.summary.trim();
@@ -456,16 +509,20 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                             children: [
                               const Icon(
                                 LucideIcons.calendar,
-                                size: 13,
+                                size: 11,
                                 color: AppColors.primary,
                               ),
                               const SizedBox(width: 5),
-                              Text(
-                                dateFormatted,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryDark,
+                              Flexible(
+                                child: Text(
+                                  dateFormatted,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primaryDark,
+                                  ),
                                 ),
                               ),
                             ],
@@ -486,7 +543,7 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                             children: [
                               const Icon(
                                 LucideIcons.shieldCheck,
-                                size: 13,
+                                size: 11,
                                 color: Color(0xFF2563EB),
                               ),
                               const SizedBox(width: 5),
@@ -499,7 +556,7 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w800,
                                     color: Color(0xFF1E40AF),
                                   ),
@@ -508,6 +565,39 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (hasAnyPhotos)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0FDF4),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(0xFFBBF7D0),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.images,
+                                  size: 11,
+                                  color: Color(0xFF16A34A),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${uploadedPhotos.length} ${uploadedPhotos.length == 1 ? "Photo" : "Photos"}',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -567,30 +657,40 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
               const SizedBox(height: 14),
 
               if (hasAnyPhotos) ...[
-                // Exactly 3 Intake Angles: Front Hairline, Crown / Top, Side Profile / Temples
-                Row(
-                  children: [
-                    _buildPhotoThumbnail(
-                      context: context,
-                      label: AssessmentTranslations.t('photo_front', language),
-                      imagePath: frontPhoto,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildPhotoThumbnail(
-                      context: context,
-                      label: AssessmentTranslations.t('photo_top', language),
-                      imagePath: topPhoto,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildPhotoThumbnail(
-                      context: context,
-                      label: AssessmentTranslations.t('photo_side', language),
-                      imagePath: sidePhoto ?? backPhoto,
-                    ),
-                  ],
-                ),
-
+                _buildPhotosGrid(context, uploadedPhotos),
                 const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 45,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showPhotoHistory(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryDark,
+                      backgroundColor: const Color(0xFFF8FAFC),
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(
+                      LucideIcons.images,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    label: Text(
+                      AssessmentTranslations.text('More photos', language),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
 
                 // AI Status & Quality Indicators (Matching Progress Journey)
                 Wrap(
@@ -764,11 +864,403 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showPhotoHistory(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryDark,
+                      backgroundColor: const Color(0xFFF8FAFC),
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(
+                      LucideIcons.images,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    label: Text(
+                      AssessmentTranslations.text('More photos', language),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AssessmentPhotoHistorySheet extends StatefulWidget {
+  final HairTestCubit cubit;
+  final AssessmentLanguage language;
+  final Widget Function(BuildContext context, List<_UploadedPhoto> photos)
+  buildGrid;
+  final String Function(String rawKey) formatLabel;
+
+  const _AssessmentPhotoHistorySheet({
+    required this.cubit,
+    required this.language,
+    required this.buildGrid,
+    required this.formatLabel,
+  });
+
+  @override
+  State<_AssessmentPhotoHistorySheet> createState() =>
+      _AssessmentPhotoHistorySheetState();
+}
+
+class _AssessmentPhotoHistorySheetState
+    extends State<_AssessmentPhotoHistorySheet> {
+  Future<Map<String, dynamic>>? _request;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    final token = widget.cubit.sessionToken;
+    if (token != null && token.isNotEmpty) {
+      _request = widget.cubit.clinicalApi.getClinicalRecord(token);
+    } else {
+      _request = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 5, 14, 10),
+              child: Row(
+                children: [
+                  Text(
+                    AssessmentTranslations.text(
+                      'Assessment photo history',
+                      widget.language,
+                    ),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDark,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primaryDark,
+                      side: const BorderSide(color: AppColors.border),
+                    ),
+                    icon: const Icon(LucideIcons.x, size: 18),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.border),
+            Expanded(child: _buildBody(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_request == null) {
+      return _buildMessageState(
+        icon: LucideIcons.lock,
+        iconBg: AppColors.primary5,
+        iconColor: AppColors.primary,
+        message: AssessmentTranslations.text(
+          'Sign in to view photo history.',
+          widget.language,
+        ),
+      );
+    }
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _request,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData &&
+            !snapshot.hasError) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return _buildMessageState(
+            icon: LucideIcons.circleAlert,
+            iconBg: const Color(0xFFFEF2F2),
+            iconColor: const Color(0xFFDC2626),
+            message: AssessmentTranslations.text(
+              'Could not load photo history.',
+              widget.language,
+            ),
+            actionLabel: AssessmentTranslations.text(
+              'Try again',
+              widget.language,
+            ),
+            onAction: () => setState(_load),
+          );
+        }
+
+        final records = (snapshot.data?['assessments'] as List? ?? [])
+            .whereType<Map>()
+            .where(
+              (record) =>
+                  record['status'] != 'draft' &&
+                  (record['scalp_photos'] as List? ?? []).whereType<Map>().any(
+                    (p) => (p['url']?.toString().trim() ?? '').isNotEmpty,
+                  ),
+            )
+            .toList();
+
+        if (records.isEmpty) {
+          return _buildMessageState(
+            icon: LucideIcons.imageOff,
+            iconBg: const Color(0xFFF1F5F9),
+            iconColor: AppColors.secondaryDark,
+            message: AssessmentTranslations.text(
+              'No assessment photos found.',
+              widget.language,
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          itemCount: records.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 14),
+          itemBuilder: (context, index) {
+            final record = records[index];
+            final date = DateTime.tryParse(
+              record['created_at']?.toString() ?? '',
+            )?.toLocal();
+            final rawStage =
+                (record['stage'] ?? record['hair_loss_stage'] ?? '')
+                    .toString()
+                    .trim();
+            final photos = (record['scalp_photos'] as List)
+                .whereType<Map>()
+                .where((p) => (p['url']?.toString().trim() ?? '').isNotEmpty)
+                .map(
+                  (p) => _UploadedPhoto(
+                    label: widget.formatLabel(
+                      (p['angle'] ?? p['file_name'] ?? 'Scalp').toString(),
+                    ),
+                    path: p['url'].toString().trim(),
+                  ),
+                )
+                .toList();
+
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x080F172A),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary5,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: AppColors.primary100),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.calendar,
+                                    size: 12,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    date == null
+                                        ? 'Assessment'
+                                        : '${date.day} ${careMonthName(date.month)} ${date.year} · ${TimeOfDay.fromDateTime(date).format(context)}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (rawStage.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: const Color(0xFFBFDBFE),
+                                  ),
+                                ),
+                                child: Text(
+                                  rawStage,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E40AF),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Text(
+                          '${photos.length} ${photos.length == 1 ? "Photo" : "Photos"}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF15803D),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  widget.buildGrid(context, photos),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildMessageState({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String message,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 26, color: iconColor),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: onAction,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(LucideIcons.refreshCw, size: 15),
+                  label: Text(actionLabel),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

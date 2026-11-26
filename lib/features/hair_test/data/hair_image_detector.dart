@@ -88,11 +88,17 @@ class HairImageDetector {
 
       final payload = response.data?['data'];
       if (payload is Map) {
+        if (payload['status']?.toString() == 'personMismatch') {
+          return _unavailableResult(
+            path,
+            label,
+            'The photo check could not be completed. Please retry.',
+          );
+        }
         final status = switch (payload['status']?.toString()) {
           'hairDetected' => HairDetectionStatus.hairDetected,
           'notHair' => HairDetectionStatus.notHair,
           'lowClarity' => HairDetectionStatus.lowClarity,
-          'personMismatch' => HairDetectionStatus.personMismatch,
           _ => HairDetectionStatus.verificationUnavailable,
         };
         final confidence = (payload['confidence'] as num?)?.toDouble() ?? 0;
@@ -166,7 +172,8 @@ class HairImageDetector {
       'This photo does not show a scalp. Please choose another photo.',
     HairDetectionStatus.lowClarity =>
       'The photo is unclear. Try brighter light and a closer view.',
-    HairDetectionStatus.personMismatch => 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
+    HairDetectionStatus.personMismatch =>
+      'The photo check could not be completed. Please retry.',
     HairDetectionStatus.analyzing => 'Checking your photo…',
     HairDetectionStatus.awaitingAssessment =>
       'Your photo will be reviewed with the assessment.',

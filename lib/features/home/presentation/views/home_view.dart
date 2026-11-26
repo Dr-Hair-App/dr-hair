@@ -17,7 +17,6 @@ import '../../../care/presentation/viewmodels/care_cubit.dart';
 import '../../../care/presentation/viewmodels/care_state.dart';
 import '../../../hair_test/presentation/viewmodels/hair_test_cubit.dart';
 import '../../../hair_test/presentation/viewmodels/hair_test_state.dart';
-import '../../../hair_test/presentation/localization/assessment_translations.dart';
 import '../../../hair_test/presentation/widgets/expert_review_notice_card.dart';
 import '../../../shop/data/models/product_model.dart';
 import '../../../shop/data/repositories/product_repository_impl.dart';
@@ -424,16 +423,10 @@ class _HomeViewState extends State<HomeView>
                             layout: ExpertReviewCardLayout.detailed,
                             showProgress: true,
                             showReviewer: true,
-                            actionLabel: AssessmentTranslations.t(
-                              'review_action_view',
-                              AssessmentLanguage.english,
-                            ),
+                            actionLabel: 'View full report',
                             onPressed: () =>
                                 context.push(RouteNames.assessmentResult),
-                            secondaryActionLabel: AssessmentTranslations.t(
-                              'review_action_request',
-                              AssessmentLanguage.english,
-                            ),
+                            secondaryActionLabel: 'Request doctor review',
                             onSecondaryPressed: () =>
                                 _requestDoctorReview(hairState),
                           ),
@@ -677,7 +670,6 @@ class _HomeViewState extends State<HomeView>
     required bool isHero,
   }) {
     final media = MediaQuery.of(context);
-    final placement = isHero ? 'Home hero' : 'Home card';
     final heroDefaults = <String, Map<String, dynamic>>{
       'image': {
         'x': 38,
@@ -812,8 +804,7 @@ class _HomeViewState extends State<HomeView>
 
     Widget renderLayer(String id) {
       final layer = layers[id]!;
-      final x = layerNumber(id, 'x', 0);
-      final y = layerNumber(id, 'y', 0);
+
       switch (id) {
         case 'image':
           final url = item.imageUrl.trim();
@@ -902,8 +893,9 @@ class _HomeViewState extends State<HomeView>
           );
         case 'cta':
           final label = item.metadata['ctaText']?.toString().trim() ?? '';
-          if (label.isEmpty || targetLocation == null)
+          if (label.isEmpty || targetLocation == null) {
             return const SizedBox.shrink();
+          }
           return Material(
             color: Colors.transparent,
             child: InkWell(
@@ -2813,7 +2805,10 @@ class _EssentialProductsSection extends StatelessWidget {
             _buildHeader(context),
             const SizedBox(height: 12),
             SizedBox(
-              height: 260,
+              height:
+                  272 +
+                  math.max(0, MediaQuery.textScalerOf(context).scale(14) - 14) *
+                      6,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 scrollDirection: Axis.horizontal,

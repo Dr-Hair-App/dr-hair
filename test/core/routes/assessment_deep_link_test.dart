@@ -27,32 +27,47 @@ void main() {
       );
     });
 
-    test('handles empty or whitespace reference numbers cleanly without crashes', () {
-      expect(
-        AppUrls.assessmentAppDeepLink('   '),
-        'drhair://hair-test/assessment',
-      );
-      expect(
-        AppUrls.assessmentUniversalLink('   '),
-        'https://drhairindia.com/assessment',
-      );
-      expect(
-        AppUrls.patientAssessmentUrl('   '),
-        'https://drhairindia.com/assessment',
-      );
-    });
+    test(
+      'handles empty or whitespace reference numbers cleanly without crashes',
+      () {
+        expect(
+          AppUrls.assessmentAppDeepLink('   '),
+          'drhair://hair-test/assessment',
+        );
+        expect(
+          AppUrls.assessmentUniversalLink('   '),
+          'https://drhairindia.com/assessment',
+        );
+        expect(
+          AppUrls.patientAssessmentUrl('   '),
+          'https://drhairindia.com/assessment',
+        );
+      },
+    );
 
-    test('admin URLs are strictly reserved and distinct from patient deep links', () {
-      final adminUrl = AppUrls.adminPatientDetailUrl('PAT-999', 'HT-2026-XYZ123');
-      final patientUrl = AppUrls.assessmentUniversalLink('HT-2026-XYZ123');
-      final deepLink = AppUrls.assessmentAppDeepLink('HT-2026-XYZ123');
+    test(
+      'admin URLs are strictly reserved and distinct from patient deep links',
+      () {
+        final adminUrl = AppUrls.adminPatientDetailUrl(
+          'PAT-999',
+          'HT-2026-XYZ123',
+        );
+        final patientUrl = AppUrls.assessmentUniversalLink('HT-2026-XYZ123');
+        final deepLink = AppUrls.assessmentAppDeepLink('HT-2026-XYZ123');
 
-      expect(adminUrl, contains('admin.drhairindia.com'));
-      expect(patientUrl, isNot(contains('admin.drhairindia.com')));
-      expect(deepLink, isNot(contains('admin.drhairindia.com')));
-      expect(patientUrl, contains('drhairindia.com/assessment/HT-2026-XYZ123'));
-      expect(deepLink, contains('drhair://hair-test/assessment/HT-2026-XYZ123'));
-    });
+        expect(adminUrl, contains('admin.drhairindia.com'));
+        expect(patientUrl, isNot(contains('admin.drhairindia.com')));
+        expect(deepLink, isNot(contains('admin.drhairindia.com')));
+        expect(
+          patientUrl,
+          contains('drhairindia.com/assessment/HT-2026-XYZ123'),
+        );
+        expect(
+          deepLink,
+          contains('drhair://hair-test/assessment/HT-2026-XYZ123'),
+        );
+      },
+    );
   });
 
   group('RouteNames Assessment Paths', () {
@@ -75,33 +90,36 @@ void main() {
     test('router matches custom scheme path and universal link routes', () {
       final router = AppRouter.router;
 
-      final matchHairTest = router.routeInformationParser.configuration.findMatch(
-        Uri.parse('/hair-test/assessment/HT-DEEP-001'),
-      );
+      final matchHairTest = router.routeInformationParser.configuration
+          .findMatch(Uri.parse('/hair-test/assessment/HT-DEEP-001'));
       expect(matchHairTest.isNotEmpty, isTrue);
 
-      final matchUniversal = router.routeInformationParser.configuration.findMatch(
-        Uri.parse('/assessment/HT-DEEP-002'),
-      );
+      final matchUniversal = router.routeInformationParser.configuration
+          .findMatch(Uri.parse('/assessment/HT-DEEP-002'));
       expect(matchUniversal.isNotEmpty, isTrue);
     });
   });
 
   group('HairTestCubit loadAssessmentByReference', () {
-    test('sets referenceNo and marks state as completed', () async {
-      final cubit = HairTestCubit();
-      expect(cubit.state.referenceNo, isNull);
-      expect(cubit.state.isCompleted, isFalse);
+    test(
+      'an unavailable reference does not fabricate a completed report',
+      () async {
+        final cubit = HairTestCubit();
+        expect(cubit.state.referenceNo, isNull);
+        expect(cubit.state.isCompleted, isFalse);
 
-      await cubit.loadAssessmentByReference('HT-DEEP-999');
+        await cubit.loadAssessmentByReference('HT-DEEP-999');
 
-      expect(cubit.state.referenceNo, 'HT-DEEP-999');
-      expect(cubit.state.isCompleted, isTrue);
-    });
+        expect(cubit.state.referenceNo, isNull);
+        expect(cubit.state.isCompleted, isFalse);
+      },
+    );
   });
 
   group('AssessmentRecommendationCard Patient Link', () {
-    testWidgets('displays in-app assessment link and NEVER shows admin URL', (tester) async {
+    testWidgets('displays in-app assessment link and NEVER shows admin URL', (
+      tester,
+    ) async {
       const refNo = 'HT-2026-RECO1';
       final state = const HairTestState(
         isCompleted: true,
@@ -131,7 +149,9 @@ void main() {
 
       // Ensure the in-app assessment link is displayed
       expect(
-        find.textContaining('App Assessment Link: https://drhairindia.com/assessment/$refNo'),
+        find.textContaining(
+          'App Assessment Link: https://drhairindia.com/assessment/$refNo',
+        ),
         findsOneWidget,
       );
 

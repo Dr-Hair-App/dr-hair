@@ -152,6 +152,11 @@ class AssessmentTranslations {
       AssessmentLanguage.hindi: 'AI समीक्षा पूर्ण',
       AssessmentLanguage.hinglish: 'AI Review Done',
     },
+    'ai_review': {
+      AssessmentLanguage.english: 'AI Review',
+      AssessmentLanguage.hindi: 'AI समीक्षा',
+      AssessmentLanguage.hinglish: 'AI Review',
+    },
     'doctor_review_step': {
       AssessmentLanguage.english: 'Doctor Review',
       AssessmentLanguage.hindi: 'डॉक्टर समीक्षा',
@@ -593,7 +598,43 @@ class AssessmentTranslations {
     'open_daily_care_routine': {
       AssessmentLanguage.english: 'Open daily care routine',
       AssessmentLanguage.hindi: 'दैनिक देखभाल रूटीन खोलें',
-      AssessmentLanguage.hinglish: 'Open daily care routine',
+      AssessmentLanguage.hinglish: 'Daily care routine kholein',
+    },
+    'book_clinic_consultation': {
+      AssessmentLanguage.english: 'Book In-Clinic Consultation',
+      AssessmentLanguage.hindi: 'क्लिनिक परामर्श बुक करें',
+      AssessmentLanguage.hinglish: 'Clinic Consultation Book Karein',
+    },
+    'adding_care_plan': {
+      AssessmentLanguage.english: 'Adding care plan…',
+      AssessmentLanguage.hindi: 'देखभाल योजना जोड़ी जा रही है…',
+      AssessmentLanguage.hinglish: 'Care plan add ho raha hai…',
+    },
+    'add_care_plan_to_routine': {
+      AssessmentLanguage.english: 'Add care plan to my routine',
+      AssessmentLanguage.hindi: 'मेरे रूटीन में देखभाल योजना जोड़ें',
+      AssessmentLanguage.hinglish: 'Mere routine me care plan add karein',
+    },
+    'open_routine_tracker': {
+      AssessmentLanguage.english: 'Open my routine tracker',
+      AssessmentLanguage.hindi: 'मेरा रूटीन ट्रैकर खोलें',
+      AssessmentLanguage.hinglish: 'Mera routine tracker kholein',
+    },
+    'adding_routine': {
+      AssessmentLanguage.english: 'Adding routine…',
+      AssessmentLanguage.hindi: 'रूटीन जोड़ा जा रहा है…',
+      AssessmentLanguage.hinglish: 'Routine add ho raha hai…',
+    },
+    'done': {
+      AssessmentLanguage.english: 'Done',
+      AssessmentLanguage.hindi: 'पूर्ण',
+      AssessmentLanguage.hinglish: 'Done',
+    },
+    'track_daily_care_desc': {
+      AssessmentLanguage.english:
+          'Track your daily care habits and note changes over time.',
+      AssessmentLanguage.hindi: 'अपनी दैनिक देखभाल की आदतों को ट्रैक करें और समय के साथ बदलाव नोट करें।',
+      AssessmentLanguage.hinglish: 'Apni daily care habits track karein aur time ke saath changes note karein.',
     },
     'whatsapp_doctor': {
       AssessmentLanguage.english: 'WhatsApp doctor',
@@ -634,6 +675,128 @@ class AssessmentTranslations {
     if (entry == null) return key;
     return entry[lang] ?? entry[AssessmentLanguage.english] ?? key;
   }
+
+  /// Localizes a UI string by reusing the report dictionary wherever possible.
+  /// Use this for display text that predates a dedicated translation key.
+  static String text(String english, AssessmentLanguage lang) {
+    if (lang == AssessmentLanguage.english) return english;
+    for (final entry in _strings.values) {
+      if (entry[AssessmentLanguage.english] == english) {
+        return entry[lang] ?? english;
+      }
+    }
+    return (_additionalHindi[english] ?? english);
+  }
+
+  static const Map<String, String> _additionalHindi = {
+    'Continue assessment': 'जाँच जारी रखें',
+    'More photos': 'और फ़ोटो देखें',
+    'Assessment photo history': 'जाँच की पिछली फ़ोटो',
+    'Could not load photo history.': 'पिछली फ़ोटो लोड नहीं हो सकीं।',
+    'No assessment photos found.': 'जाँच की कोई फ़ोटो नहीं मिली।',
+    'Sign in to view photo history.': 'पिछली फ़ोटो देखने के लिए साइन इन करें।',
+    'Share Assessment': 'रिपोर्ट साझा करें',
+    'Contact the clinic': 'क्लिनिक से संपर्क करें',
+    'Could not load the offline language pack. Please check your internet connection.':
+        'ऑफ़लाइन भाषा पैक लोड नहीं हुआ। अपना इंटरनेट कनेक्शन जाँचें।',
+    'Could not retry the AI assessment. Please try again.':
+        'AI जाँच फिर से शुरू नहीं हुई। कृपया दोबारा कोशिश करें।',
+    'Could not open WhatsApp. Please try again.':
+        'WhatsApp नहीं खुला। कृपया दोबारा कोशिश करें।',
+    'Assessment details are not ready yet. Please try again shortly.':
+        'जाँच की जानकारी अभी तैयार नहीं है। थोड़ी देर बाद फिर कोशिश करें।',
+    'Could not add routine tasks right now. Please try again.':
+        'अभी दिनचर्या के कार्य नहीं जोड़े जा सके। कृपया फिर कोशिश करें।',
+    'Could not generate the assessment PDF. Please try again.':
+        'जाँच का PDF नहीं बन सका। कृपया फिर कोशिश करें।',
+    'The Assistant cannot safely prepare guidance for this assessment. Please contact the clinic for your next step.': 'इस जाँच के लिए सुरक्षित सलाह तैयार नहीं हो सकी। अगले कदम के लिए क्लिनिक से संपर्क करें।',
+    'View English': 'अंग्रेज़ी देखें',
+    'Set a reminder': 'रिमाइंडर सेट करें',
+    'Add progress photo': 'प्रगति की फ़ोटो जोड़ें',
+    'Try again': 'फिर से कोशिश करें',
+    'Retrying…': 'फिर से कोशिश हो रही है…',
+    'Create a meal plan from your assessment answers. Add your food preference and allergy details first so the plan can respect them.': 'आपके जाँच के जवाबों के आधार पर भोजन योजना बनाएँ। पहले भोजन की पसंद और एलर्जी की जानकारी जोड़ें।',
+    'Creating your meal plan…': 'आपकी भोजन योजना बन रही है…',
+    'Create a 7-day meal plan with AI': 'AI से 7 दिन की भोजन योजना बनाएँ',
+    'Create a new 7-day meal plan': 'नई 7 दिन की भोजन योजना बनाएँ',
+    'Your 7-day meal plan': 'आपकी 7 दिन की भोजन योजना',
+    'General nutrition guidance · not a diagnosis or treatment plan':
+        'सामान्य पोषण सुझाव · यह निदान या उपचार योजना नहीं है',
+    'Report a plan that seems unsuitable':
+        'अनुपयुक्त लगने वाली योजना की रिपोर्ट करें',
+    'Suitable Formulations': 'उपयुक्त उत्पाद',
+    'Personalized for your scalp health score':
+        'आपके स्कैल्प हेल्थ स्कोर के अनुसार',
+    'Explore Shop': 'दुकान देखें',
+    'View for price': 'कीमत देखने के लिए खोलें',
+    'Removed reminder for': 'रिमाइंडर हटाया गया:',
+    'Could not remove reminder. Please try again.':
+        'रिमाइंडर नहीं हटाया जा सका। फिर से कोशिश करें।',
+    'Product Usage & Reminders': 'उत्पाद उपयोग और रिमाइंडर',
+    'Precise dosages, application instructions & custom alerts':
+        'सही मात्रा, लगाने के निर्देश और कस्टम अलर्ट',
+    'Application Steps:': 'लगाने के चरण:',
+    'Remove': 'हटाएँ',
+    'Set Daily Reminder': 'दैनिक रिमाइंडर सेट करें',
+    'Doctor Consultation Required': 'डॉक्टर से परामर्श आवश्यक',
+    'Your scalp symptoms or reported hair loss pattern require direct evaluation by a clinical trichologist.': 'आपके स्कैल्प के लक्षणों या बाल झड़ने के पैटर्न के लिए क्लिनिकल ट्राइकोलॉजिस्ट से प्रत्यक्ष जाँच आवश्यक है।',
+    'AI Clinical Priority Evaluation': 'AI क्लिनिकल प्राथमिकता मूल्यांकन',
+    'To protect patient clinical safety, online product self-purchase is paused until a doctor evaluates your condition.': 'आपकी सुरक्षा के लिए डॉक्टर की जाँच तक उत्पादों की ऑनलाइन खरीद रोक दी गई है।',
+    'Book In-Clinic Consultation': 'क्लिनिक में परामर्श बुक करें',
+    'View': 'देखें',
+    'Add': 'जोड़ें',
+    'Connect with Doctor on WhatsApp': 'WhatsApp पर डॉक्टर से जुड़ें',
+    'Instant trichology guidance & product advice':
+        'ट्राइकोलॉजी और उत्पादों पर तुरंत सलाह',
+    'We couldn’t confirm current stock, so no products are being suggested. You can contact the clinic for guidance.': 'मौजूदा स्टॉक की पुष्टि नहीं हो सकी, इसलिए उत्पाद सुझाए नहीं जा रहे हैं। सलाह के लिए क्लिनिक से संपर्क करें।',
+    'No matching in-stock products are available right now. Your care steps remain available above.': 'अभी मेल खाते उत्पाद स्टॉक में नहीं हैं। आपकी देखभाल के चरण ऊपर उपलब्ध हैं।',
+    'Contact doctor on WhatsApp': 'WhatsApp पर डॉक्टर से संपर्क करें',
+    'Powered by Google Translate · Machine translated; English is the source.':
+        'Google Translate से अनुवादित · मूल भाषा अंग्रेज़ी है।',
+    'AI assessment queued': 'AI जाँच कतार में है',
+    'Your assessment is in the queue for AI analysis. You can check back shortly or try refreshing.': 'आपकी जाँच AI विश्लेषण की कतार में है। थोड़ी देर बाद फिर देखें या रिफ्रेश करें।',
+    'AI assessment in progress': 'AI जाँच जारी है',
+    'AI is currently analyzing your assessment answers. You can check back shortly or try refreshing.': 'AI आपके जवाबों का विश्लेषण कर रहा है। थोड़ी देर बाद फिर देखें या रिफ्रेश करें।',
+    'AI assessment needs retry': 'AI जाँच दोबारा करनी होगी',
+    'AI assessment unavailable': 'AI जाँच उपलब्ध नहीं है',
+    'We couldn’t prepare a reliable result, so no AI score, stage, or product recommendation is shown. You can retry or ask a clinician to review your answers.': 'विश्वसनीय परिणाम तैयार नहीं हो सका, इसलिए AI स्कोर, स्टेज या उत्पाद सुझाव नहीं दिखाए जा रहे। दोबारा कोशिश करें या डॉक्टर से अपने जवाबों की समीक्षा कराएँ।',
+    'No possible contributors were identified from these answers.':
+        'इन जवाबों से कोई संभावित कारण नहीं मिला।',
+    'Possible contributors based on your answers. These are not confirmed causes; ask a clinician if you are unsure.': 'आपके जवाबों के आधार पर संभावित कारण। इनकी पुष्टि नहीं हुई है; संदेह हो तो डॉक्टर से पूछें।',
+    'Scalp Hygiene & Washing': 'स्कैल्प की सफ़ाई और धुलाई',
+    'Trichology Oiling Guidelines': 'ट्राइकोलॉजी के अनुसार तेल लगाने के सुझाव',
+    'Restorative Sleep & Cortisol Management':
+        'आरामदायक नींद और कोर्टिसोल प्रबंधन',
+    'AI care routine': 'AI देखभाल रूटीन',
+    'Generating...': 'तैयार हो रहा है…',
+    'AI Daily Routine': 'AI दैनिक रूटीन',
+    'Care Step': 'देखभाल का चरण',
+    'Daily': 'रोज़ाना',
+    'Generate a routine from this assessment when you are ready. It will not be added to your daily tracker automatically.': 'तैयार होने पर इस जाँच से रूटीन बनाएँ। यह अपने आप दैनिक ट्रैकर में नहीं जुड़ेगा।',
+    'Choose how you want to read your clinical report':
+        'अपनी क्लिनिकल रिपोर्ट की भाषा चुनें',
+    'Assessment Summary (PDF)': 'जाँच सारांश (PDF)',
+    'AI-generated summary for your records. Not a signed clinical report.': 'आपके रिकॉर्ड के लिए AI से बना सारांश। यह हस्ताक्षरित क्लिनिकल रिपोर्ट नहीं है।',
+    'Assessment Analysis': 'जाँच विश्लेषण',
+    'AI screening summary, possible factors, and daily care ideas.':
+        'AI जाँच सारांश, संभावित कारण और दैनिक देखभाल के सुझाव।',
+    'Check status': 'स्थिति जाँचें',
+    'Track your daily care habits and note changes over time.':
+        'अपनी रोज़ की देखभाल की आदतें ट्रैक करें और समय के साथ बदलाव नोट करें।',
+    'Adding routine…': 'रूटीन जोड़ा जा रहा है…',
+    'Add care plan to my routine': 'देखभाल योजना मेरे रूटीन में जोड़ें',
+    'Open my routine tracker': 'मेरा रूटीन ट्रैकर खोलें',
+    'Done': 'हो गया',
+    'Adding care plan…': 'देखभाल योजना जोड़ी जा रही है…',
+    'Open daily care routine': 'दैनिक देखभाल रूटीन खोलें',
+    'Could not prepare this language. Check your connection and retry.':
+        'भाषा तैयार नहीं हो सकी। इंटरनेट जाँचकर फिर कोशिश करें।',
+  };
+
+  static String reminderRemoved(String title, AssessmentLanguage lang) =>
+      lang == AssessmentLanguage.hindi
+      ? '$title के लिए रिमाइंडर हटा दिया गया।'
+      : 'Removed reminder for $title.';
 
   /// Dynamic Scalp Health Score translation
   static String getScalpScoreText(int score, AssessmentLanguage lang) {

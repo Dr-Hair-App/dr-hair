@@ -447,7 +447,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Care starts today'), findsOneWidget);
-      expect(find.text('today'), findsOneWidget);
+      final title = tester.widget<Text>(find.text('Care starts today'));
+      final titleSpan = title.textSpan! as TextSpan;
+      final accent = titleSpan.children!.whereType<TextSpan>().singleWhere(
+        (span) => span.text == 'today',
+      );
+      expect(accent.style?.color, const Color(0xff0b8980));
       expect(find.text('Personal Care'), findsOneWidget);
       expect(find.text('Shop this product'), findsOneWidget);
       await tester.tap(find.text('Shop this product'));

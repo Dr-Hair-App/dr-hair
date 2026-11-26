@@ -45,6 +45,16 @@ class HairPhotoAnalysis {
   };
 
   factory HairPhotoAnalysis.fromJson(Map<String, dynamic> json) {
+    if (json['status'] == 'personMismatch') {
+      return HairPhotoAnalysis(
+        label: json['label'] as String? ?? 'Scalp',
+        photoPath: json['photoPath'] as String? ?? '',
+        status: HairDetectionStatus.verificationUnavailable,
+        confidence: 0,
+        message: 'The photo check could not be completed. Please retry.',
+        details: '',
+      );
+    }
     return HairPhotoAnalysis(
       label: json['label'] as String? ?? 'Scalp',
       photoPath: json['photoPath'] as String? ?? '',

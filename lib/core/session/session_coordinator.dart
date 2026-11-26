@@ -51,12 +51,31 @@ class SessionCoordinator {
     HomeSummaryCubit? homeSummaryCubit,
     NotificationsCubit? notificationsCubit,
   }) {
+    _hairTestCubit?.onSessionExpired = null;
     _authCubit = authCubit;
     _careCubit = careCubit;
     _cartCubit = cartCubit;
     _appointmentCubit = appointmentCubit;
     _hairTestCubit = hairTestCubit;
     _homeSummaryCubit = homeSummaryCubit;
+    hairTestCubit.onSessionExpired = () async {
+      final patientId = _lastBoundPatientId;
+      if (patientId == null) return;
+      _lastBoundPatientId = null;
+      _refreshedReportNotificationKeys.clear();
+      notificationsCubit?.reset();
+      homeSummaryCubit?.clearPatient();
+      await CrashlyticsService.clearPatientIdentifier();
+      await clearPatientSession(
+        patientId: patientId,
+        careCubit: careCubit,
+        cartCubit: cartCubit,
+        appointmentCubit: appointmentCubit,
+        hairTestCubit: hairTestCubit,
+        retainAssessmentForReauthentication: true,
+      );
+      await authCubit.signOut();
+    };
 
     _authSubscription?.cancel();
     _authSubscription = authCubit.stream.listen((state) {
@@ -188,12 +207,32 @@ class SessionCoordinator {
     CartCubit? cartCubit,
     ClinicAppointmentCubit? appointmentCubit,
     HairTestCubit? hairTestCubit,
+    bool retainAssessmentForReauthentication = false,
   }) async {
-    await _cache.clearPatientScopedData(patientId);
+    if (retainAssessmentForReauthentication) {
+      await hairTestCubit?.suspendForReauthentication();
+    }
+    await _cache.clearPatientScopedData(
+      patientId,
+      retainKeys: retainAssessmentForReauthentication
+          ? {
+              'hair_test_draft_${patientId}_v2',
+              'has_completed_hair_test_$patientId',
+              'hair_test_stage_$patientId',
+              'hair_test_dandruff_$patientId',
+              'hair_test_name_$patientId',
+              'hair_test_age_$patientId',
+              'hair_test_ai_assessment_$patientId',
+              'hair_test_submission_result_$patientId',
+            }
+          : const {},
+    );
     await careCubit?.clearPersonalCareData();
     await careCubit?.bindPatient(null);
-    await hairTestCubit?.clearSavedAssessment();
-    await hairTestCubit?.bindPatient(null);
+    if (!retainAssessmentForReauthentication) {
+      await hairTestCubit?.clearSavedAssessment();
+      await hairTestCubit?.bindPatient(null);
+    }
     await appointmentCubit?.clearForPatient(patientId);
     cartCubit?.clear();
 
@@ -489,6 +528,7 @@ class SessionCoordinator {
 
   @visibleForTesting
   void dispose() {
+    _hairTestCubit?.onSessionExpired = null;
     _authSubscription?.cancel();
     _authSubscription = null;
     _lastBoundPatientId = null;

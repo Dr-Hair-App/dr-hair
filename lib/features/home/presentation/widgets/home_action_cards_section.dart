@@ -520,7 +520,7 @@ class HomeActionCardsSection extends StatelessWidget {
           Row(
             children: [
               AppButton(
-                height: 36,
+                height: 35,
                 isLoading: isOpening,
                 text: isOpening ? 'Opening…' : card.actionLabel,
                 icon: const Icon(

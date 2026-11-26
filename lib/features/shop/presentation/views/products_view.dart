@@ -85,8 +85,8 @@ class _ProductsContentState extends State<_ProductsContent> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final baseExtent = screenWidth < 360 ? 274.0 : 270.0;
     final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
-    final scaledExtent = baseExtent + ((textScale - 1).clamp(0.0, 0.8) * 90);
-    return scaledExtent.clamp(baseExtent, 342.0).toDouble();
+    final scaledExtent = baseExtent + ((textScale - 1).clamp(0.0, 1.0) * 110);
+    return scaledExtent.clamp(baseExtent, 380.0).toDouble();
   }
 
   void _handleAddToCart(ProductItem product) {

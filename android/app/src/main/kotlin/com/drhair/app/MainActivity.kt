@@ -11,13 +11,28 @@ import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     companion object {
         const val METHOD_CHANNEL = "com.drhair.app/notifications"
+        const val GOOGLE_AUTH_CHANNEL = "com.drhair.app/google_auth"
         const val CHANNEL_ID = "high_importance_channel"
     }
 
@@ -38,6 +53,78 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, GOOGLE_AUTH_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "signInWithBottomSheet") {
+                val serverClientId = call.argument<String>("serverClientId")
+                if (serverClientId.isNullOrBlank()) {
+                    result.error("MISSING_SERVER_CLIENT_ID", "Server client ID is required", null)
+                    return@setMethodCallHandler
+                }
+                launchGoogleBottomSheet(serverClientId, result)
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+
+    private fun launchGoogleBottomSheet(serverClientId: String, result: MethodChannel.Result) {
+        try {
+            val googleIdOption = GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setAutoSelectEnabled(false)
+                .setServerClientId(serverClientId)
+                .build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build()
+            val credentialManager = CredentialManager.create(this)
+            credentialManager.getCredentialAsync(
+                this,
+                request,
+                null,
+                Executors.newSingleThreadExecutor(),
+                object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                    override fun onResult(response: GetCredentialResponse) {
+                        val credential = response.credential
+                        if (credential is CustomCredential &&
+                            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                            val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
+                            runOnUiThread {
+                                result.success(mapOf(
+                                    "idToken" to googleCred.idToken,
+                                    "email" to googleCred.id,
+                                    "displayName" to googleCred.displayName,
+                                    "photoUrl" to googleCred.profilePictureUri?.toString(),
+                                ))
+                            }
+                        } else {
+                            runOnUiThread {
+                                result.error("UNEXPECTED_CREDENTIAL", "Unexpected credential type", null)
+                            }
+                        }
+                    }
+
+                    override fun onError(e: GetCredentialException) {
+                        runOnUiThread {
+                            when (e) {
+                                is GetCredentialCancellationException ->
+                                    result.error("CANCELED", e.message, null)
+                                is NoCredentialException,
+                                is GetCredentialUnsupportedException,
+                                is GetCredentialProviderConfigurationException,
+                                is GetCredentialInterruptedException ->
+                                    result.error("UI_UNAVAILABLE", e.message, null)
+                                else ->
+                                    result.error("CREDENTIAL_ERROR", e.message, null)
+                            }
+                        }
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            result.error("CREDENTIAL_ERROR", e.message, null)
         }
     }
 

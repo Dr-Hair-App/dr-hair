@@ -68,10 +68,6 @@ class ProductDetailsState {
         prod.id,
         category: prod.category,
       ),
-      hasLoadedRecommendations: ProductItem.getSuggestedProducts(
-        prod.id,
-        category: prod.category,
-      ).isNotEmpty,
     );
   }
 

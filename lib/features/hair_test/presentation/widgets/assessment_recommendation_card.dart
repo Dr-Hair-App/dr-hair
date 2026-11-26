@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
 import '../../../shop/data/models/product_model.dart';
 import '../../domain/models/ai_assessment_model.dart';
+import '../localization/assessment_translations.dart';
 import '../viewmodels/hair_test_state.dart';
 
 /// Reusable recommendation card rendered in [AssessmentReportView].
@@ -20,6 +21,7 @@ import '../viewmodels/hair_test_state.dart';
 class AssessmentRecommendationCard extends StatelessWidget {
   final HairTestState state;
   final AiAssessmentModel aiAssessment;
+  final AssessmentLanguage language;
   final List<ProductItem> recommendedProducts;
   final VoidCallback onConnectWhatsApp;
   final ValueChanged<ProductItem>? onAddToCart;
@@ -28,6 +30,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
     super.key,
     required this.state,
     required this.aiAssessment,
+    this.language = AssessmentLanguage.english,
     required this.recommendedProducts,
     required this.onConnectWhatsApp,
     this.onAddToCart,
@@ -54,7 +57,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
   Widget _buildCriticalAppointmentOnlyCard(BuildContext context) {
     final reason = aiAssessment.nextStepReason.trim().isNotEmpty
         ? aiAssessment.nextStepReason.trim()
-        : 'Your scalp symptoms or reported hair loss pattern require direct evaluation by a clinical trichologist.';
+        : AssessmentTranslations.text(
+            'Your scalp symptoms or reported hair loss pattern require direct evaluation by a clinical trichologist.',
+            language,
+          );
 
     return Container(
       width: double.infinity,
@@ -88,13 +94,16 @@ class AssessmentRecommendationCard extends StatelessWidget {
                   size: 20,
                 ),
               ),
-              const SizedBox(width: 14),
-              const Expanded(
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Doctor Consultation Required',
+                      AssessmentTranslations.text(
+                        'Doctor Consultation Required',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -103,7 +112,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'AI Clinical Priority Evaluation',
+                      AssessmentTranslations.text(
+                        'AI Clinical Priority Evaluation',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -133,7 +145,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFFFDE68A)),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   LucideIcons.shieldAlert,
@@ -143,7 +155,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'To protect patient clinical safety, online product self-purchase is paused until a doctor evaluates your condition.',
+                    AssessmentTranslations.text(
+                      'To protect patient clinical safety, online product self-purchase is paused until a doctor evaluates your condition.',
+                      language,
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -156,8 +171,11 @@ class AssessmentRecommendationCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           AppButton(
-            height: 48,
-            text: 'Book In-Clinic Consultation',
+            height: 45,
+            text: AssessmentTranslations.text(
+              'Book In-Clinic Consultation',
+              language,
+            ),
             variant: AppButtonVariant.filled,
             backgroundColor: const Color(0xFFD97706),
             foregroundColor: Colors.white,
@@ -213,11 +231,14 @@ class AssessmentRecommendationCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Column(
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Suitable Formulations',
+                        AssessmentTranslations.text(
+                          'Suitable Formulations',
+                          language,
+                        ),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -225,7 +246,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Personalized for your scalp health score',
+                        AssessmentTranslations.text(
+                          'Personalized for your scalp health score',
+                          language,
+                        ),
                         style: TextStyle(
                           fontSize: 11.5,
                           color: AppColors.textSecondary,
@@ -238,8 +262,8 @@ class AssessmentRecommendationCard extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => context.push(RouteNames.products),
-                child: const Text(
-                  'Explore Shop',
+                child: Text(
+                  AssessmentTranslations.text('Explore Shop', language),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -319,8 +343,8 @@ class AssessmentRecommendationCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 if (plan == null)
-                  const Text(
-                    'View for price',
+                  Text(
+                    AssessmentTranslations.text('View for price', language),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -357,7 +381,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
           const SizedBox(width: 8),
           AppButton(
             height: 36,
-            text: plan == null ? 'View' : 'Add',
+            text: AssessmentTranslations.text(
+              plan == null ? 'View' : 'Add',
+              language,
+            ),
             variant: AppButtonVariant.filled,
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
@@ -424,12 +451,15 @@ class AssessmentRecommendationCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Connect with Doctor on WhatsApp',
+                      AssessmentTranslations.text(
+                        'Connect with Doctor on WhatsApp',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
@@ -438,7 +468,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Instant trichology guidance & product advice',
+                      AssessmentTranslations.text(
+                        'Instant trichology guidance & product advice',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: Color(0xFF166534),
@@ -452,9 +485,12 @@ class AssessmentRecommendationCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            aiAssessment.productAvailabilityStatus == 'unavailable'
-                ? 'We couldn’t confirm current stock, so no products are being suggested. You can contact the clinic for guidance.'
-                : 'No matching in-stock products are available right now. Your care steps remain available above.',
+            AssessmentTranslations.text(
+              aiAssessment.productAvailabilityStatus == 'unavailable'
+                  ? 'We couldn’t confirm current stock, so no products are being suggested. You can contact the clinic for guidance.'
+                  : 'No matching in-stock products are available right now. Your care steps remain available above.',
+              language,
+            ),
             style: const TextStyle(
               fontSize: 12.5,
               height: 1.45,
@@ -510,7 +546,10 @@ class AssessmentRecommendationCard extends StatelessWidget {
           const SizedBox(height: 16),
           AppButton(
             height: 46,
-            text: 'Contact doctor on WhatsApp',
+            text: AssessmentTranslations.text(
+              'Contact doctor on WhatsApp',
+              language,
+            ),
             variant: AppButtonVariant.filled,
             backgroundColor: const Color(0xFF16A34A),
             foregroundColor: Colors.white,

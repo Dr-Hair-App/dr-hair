@@ -9,6 +9,64 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 void main() {
   testWidgets(
+    'a changed submission shows a recoverable message on a compact phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final cubit = HairTestCubit(cache: AppLocalCache.inMemory());
+      cubit.emit(
+        cubit.state.copyWith(
+          primaryConcern: 'Not sure',
+          submissionKey: 'a' * 64,
+          submissionConflictReference: 'SENT-1',
+        ),
+      );
+      await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
+      await tester.pumpAndSettle();
+      expect(find.text('View sent assessment'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('View sent assessment'));
+      await tester.pumpAndSettle();
+      expect(cubit.state.primaryConcern, 'Not sure');
+      expect(cubit.state.submissionConflictReference, 'SENT-1');
+      expect(cubit.state.isSubmitted, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await cubit.close();
+    },
+  );
+
+  testWidgets('photo slots use two, two and one layout on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final cubit = HairTestCubit(cache: AppLocalCache.inMemory());
+    cubit.emit(cubit.state.copyWith(currentStep: 9));
+    await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
+    await tester.pumpAndSettle();
+    final front = tester.getTopLeft(find.text('Front Hairline'));
+    final back = tester.getTopLeft(find.text('Back Scalp'));
+    final left = tester.getTopLeft(find.text('Left Side / Temple'));
+    final right = tester.getTopLeft(find.text('Right Side / Temple'));
+    final top = tester.getTopLeft(find.text('Crown / Top'));
+    expect(front.dy, back.dy);
+    expect(left.dy, right.dy);
+    expect(left.dy, greaterThan(front.dy));
+    expect(top.dy, greaterThan(left.dy));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets(
     'restores allergy, medication, and condition text on the safety step',
     (tester) async {
       final cubit = HairTestCubit();
@@ -95,7 +153,7 @@ void main() {
       await tester.ensureVisible(find.text('Continue'));
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('Step 1 of 10'), findsOneWidget);
+      expect(find.text('Section 1 of 4 · Hair concern'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
@@ -151,7 +209,7 @@ void main() {
       final cubit = HairTestCubit();
       // Simulate previously completed test saved state
       cubit.selectPrimaryConcern('Stage 1 - Receding hairline at temples');
-      await cubit.skipPhotosAndSubmit();
+      cubit.emit(cubit.state.copyWith(isCompleted: true, isSubmitted: true));
       expect(cubit.state.isCompleted, isTrue);
 
       // Dismiss report as would happen after user views it
@@ -163,7 +221,7 @@ void main() {
 
       // Should show Step 1 Questionnaire, NOT Assessment Report
       expect(find.text('Hair & Scalp Assessment'), findsOneWidget);
-      expect(find.text('Step 1 of 10'), findsOneWidget);
+      expect(find.text('Section 1 of 4 · Hair concern'), findsOneWidget);
       expect(find.text('Assessment complete'), findsNothing);
       expect(find.text('Your Hair Loss Root Causes'), findsNothing);
 
@@ -177,7 +235,7 @@ void main() {
       final cubit = HairTestCubit();
       cubit.selectGender('Male');
       cubit.selectPrimaryConcern('Stage 1 - Receding hairline at temples');
-      await cubit.skipPhotosAndSubmit();
+      cubit.emit(cubit.state.copyWith(isCompleted: true, isSubmitted: true));
       expect(cubit.state.isSubmitted, isTrue);
 
       await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
@@ -207,7 +265,7 @@ void main() {
       final cubit = HairTestCubit();
       cubit.selectGender('Male');
       cubit.selectPrimaryConcern('Stage 1 - Receding hairline at temples');
-      await cubit.skipPhotosAndSubmit();
+      cubit.emit(cubit.state.copyWith(isCompleted: true, isSubmitted: true));
       expect(cubit.state.isSubmitted, isTrue);
 
       await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
@@ -216,7 +274,7 @@ void main() {
 
       expect(find.text('Clinical Scalp Photos'), findsOneWidget);
       expect(find.text('Intake Done'), findsOneWidget);
-      expect(find.text('AI Review Done'), findsOneWidget);
+      expect(find.text('AI Review'), findsOneWidget);
       expect(find.text('Doctor Review'), findsOneWidget);
 
       cubit.close();
@@ -244,7 +302,7 @@ void main() {
       final cubit = HairTestCubit();
       cubit.selectGender('Male');
       cubit.selectPrimaryConcern('Stage 1 - Receding hairline at temples');
-      await cubit.skipPhotosAndSubmit();
+      cubit.emit(cubit.state.copyWith(isCompleted: true, isSubmitted: true));
 
       await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
       await tester.pump();
@@ -342,7 +400,7 @@ void main() {
   );
 
   testWidgets(
-    'HairTestView displays different person badge and alert banner when photos belong to different people',
+    'HairTestView shows neutral guidance for a legacy photo-check status',
     (tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
@@ -387,8 +445,8 @@ void main() {
               photoPath: crownPath,
               status: HairDetectionStatus.personMismatch,
               confidence: 0.96,
-              message: 'Photos appear to be of different people. Please ensure all 5 scalp views are yours.',
-              details: 'Hair texture and skin tone do not match.',
+              message: 'The photo check could not be completed.',
+              details: '',
             ),
           },
         ),
@@ -400,12 +458,12 @@ void main() {
 
       expect(
         find.text(
-          'Photos may show different people. Check that all five views are of you, then replace any incorrect photo.',
+          'Please check these photos and replace any incorrect or unclear view.',
         ),
         findsOneWidget,
       );
 
-      expect(find.text('Different person'), findsOneWidget);
+      expect(find.text('Review photo'), findsOneWidget);
       expect(find.byIcon(LucideIcons.userX), findsWidgets);
 
       cubit.close();
@@ -421,7 +479,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
       await tester.pumpAndSettle();
 
-      final skipFinder = find.text('Skip');
+      final skipFinder = find.text('Save & exit');
       expect(skipFinder, findsOneWidget);
 
       await tester.tap(skipFinder);

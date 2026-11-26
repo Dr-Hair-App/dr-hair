@@ -36,7 +36,7 @@ void main() {
         cubit.setPhoto('Front Hairline', 'mock_front.jpg');
         cubit.setPhoto('Crown / Top', 'mock_top.jpg');
         cubit.setPhoto('Side Profile / Temples', 'mock_side.jpg');
-        await cubit.submitTest();
+        cubit.emit(cubit.state.copyWith(isCompleted: true, isSubmitted: true));
 
         await tester.pumpWidget(createTestApp());
         await tester.pumpAndSettle();

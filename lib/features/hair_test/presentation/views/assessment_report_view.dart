@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +20,6 @@ import '../../domain/models/ai_assessment_model.dart';
 import '../localization/assessment_translations.dart';
 import '../viewmodels/hair_test_cubit.dart';
 import '../viewmodels/hair_test_state.dart';
-import '../widgets/ai_analysis_loading_overlay.dart';
 import '../widgets/ai_assessment_cards.dart';
 import '../widgets/assessment_lifestyle_summary_card.dart';
 import '../widgets/assessment_overview_card.dart';
@@ -32,7 +33,7 @@ import '../widgets/scalp_photos_gallery_card.dart';
 
 /// The Clinical Assessment Report View displaying the patient's hair test diagnosis,
 /// verified doctor reports, uploaded scalp photos, personalized recommended products,
-/// in-clinic doctor consultation options, and dynamic multilingual translation.
+/// and in-clinic doctor consultation options.
 class AssessmentReportView extends StatefulWidget {
   final HairTestState state;
 
@@ -45,7 +46,8 @@ class AssessmentReportView extends StatefulWidget {
 class _AssessmentReportViewState extends State<AssessmentReportView> {
   late bool _isRequestingAi;
   bool _isAddingRoutine = false;
-  AssessmentLanguage _currentLanguage = AssessmentLanguage.english;
+  bool _isGeneratingPdf = false;
+  static const AssessmentLanguage _currentLanguage = AssessmentLanguage.english;
   int _selectedAiTab = 0;
   final GlobalKey _viewportKey = GlobalKey();
   final GlobalKey _tabsKey = GlobalKey();
@@ -97,7 +99,10 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
       if (mounted) {
         AppToast.showError(
           context,
-          'Could not retry the AI assessment. Please try again.',
+          AssessmentTranslations.text(
+            'Could not retry the AI assessment. Please try again.',
+            _currentLanguage,
+          ),
         );
       }
     } finally {
@@ -112,6 +117,30 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
       await context.read<HairTestCubit?>()?.refreshAiAssessmentStatus();
     } finally {
       if (mounted) setState(() => _isRequestingAi = false);
+    }
+  }
+
+  Future<void> _exportAssessmentPdf(
+    HairTestState state, {
+    required bool share,
+  }) async {
+    if (_isGeneratingPdf) return;
+    setState(() => _isGeneratingPdf = true);
+    try {
+      if (share) {
+        await AssessmentPdfGenerator.sharePdf(state);
+      } else {
+        await AssessmentPdfGenerator.downloadOrPrint(state);
+      }
+    } catch (_) {
+      if (mounted) {
+        AppToast.showError(
+          context,
+          'Could not generate the assessment PDF. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGeneratingPdf = false);
     }
   }
 
@@ -131,13 +160,17 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
     final patientName = state.name.trim().isNotEmpty
         ? state.name.trim()
         : 'Patient';
-    final stage = aiAssessment?.stageClassification.isNotEmpty == true
-        ? aiAssessment!.stageClassification
-        : (state.stage ?? 'Initial');
-    final score = aiAssessment?.scalpHealthScore ?? 70;
+    final stage =
+        aiAssessment?.isAvailable == true &&
+            aiAssessment!.stageClassification.isNotEmpty
+        ? aiAssessment.stageClassification
+        : state.stage;
+    final score = aiAssessment?.isAvailable == true
+        ? aiAssessment!.scalpHealthScore
+        : null;
     final concern = state.primaryConcern?.trim().isNotEmpty == true
         ? state.primaryConcern!.trim()
-        : 'Hair fall & scalp health';
+        : null;
 
     final success = await WhatsAppLauncher.launchAssessmentGuidance(
       patientName: patientName,
@@ -150,7 +183,13 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
     );
 
     if (!success && mounted) {
-      AppToast.showError(context, 'Could not open WhatsApp. Please try again.');
+      AppToast.showError(
+        context,
+        AssessmentTranslations.text(
+          'Could not open WhatsApp. Please try again.',
+          _currentLanguage,
+        ),
+      );
     }
   }
 
@@ -166,7 +205,10 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
         referenceNo.isEmpty) {
       AppToast.showError(
         context,
-        'Assessment details are not ready yet. Please try again shortly.',
+        AssessmentTranslations.text(
+          'Assessment details are not ready yet. Please try again shortly.',
+          _currentLanguage,
+        ),
       );
       return;
     }
@@ -177,7 +219,13 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
       referenceNo: referenceNo,
     );
     if (!launched && mounted) {
-      AppToast.showError(context, 'Could not open WhatsApp. Please try again.');
+      AppToast.showError(
+        context,
+        AssessmentTranslations.text(
+          'Could not open WhatsApp. Please try again.',
+          _currentLanguage,
+        ),
+      );
     }
   }
 
@@ -211,6 +259,17 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
           )
           .toList();
       await careCubit.addMultipleRoutineTasks(tasks);
+    } catch (_) {
+      if (context.mounted) {
+        AppToast.showError(
+          context,
+          AssessmentTranslations.text(
+            'Could not add routine tasks right now. Please try again.',
+            _currentLanguage,
+          ),
+        );
+      }
+      return;
     } finally {
       if (mounted) setState(() => _isAddingRoutine = false);
     }
@@ -230,12 +289,8 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
             .clamp(16.0, 28.0)
             .toDouble();
 
-        if ((_isRequestingAi || state.isSubmitting) &&
-            state.aiAssessment == null) {
-          return const AiAnalysisLoadingOverlay();
-        }
-
         final aiAssessment = state.aiAssessment;
+        final displayAiAssessment = aiAssessment;
         final recommendedProducts =
             aiAssessment?.availableProducts
                 .map(ProductItem.fromJson)
@@ -245,6 +300,9 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
         final isReviewed = state.assessmentStatus == 'reviewed';
         final isUnderReview = state.assessmentStatus == 'under_review';
         final aiUnavailable = aiAssessment == null || !aiAssessment.isAvailable;
+        final aiPending =
+            state.aiAssessmentStatus == 'queued' ||
+            state.aiAssessmentStatus == 'processing';
         final hasAi = !aiUnavailable;
         final bool isCritical =
             !aiUnavailable &&
@@ -254,8 +312,8 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
             isCritical ||
             state.aiAssessment?.nextStepType == 'doctor_appointment';
         final List<AiRegimenStep> careRoutineSteps =
-            state.aiAssessment?.isAvailable == true
-            ? state.aiAssessment!.recommendedRegimen.dailySteps
+            displayAiAssessment?.isAvailable == true
+            ? displayAiAssessment!.recommendedRegimen.dailySteps
             : const <AiRegimenStep>[];
 
         return Scaffold(
@@ -271,12 +329,13 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                 color: AppColors.primaryDark,
               ),
               onPressed: () {
-                context.read<HairTestCubit>().dismissReport();
+                final cubit = context.read<HairTestCubit>();
                 if (Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 } else {
                   context.go(RouteNames.mainShell);
                 }
+                Future.microtask(cubit.dismissReport);
               },
             ),
             title: Text(
@@ -291,7 +350,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
               ),
             ),
             actions: [
-              // Share icon button in AppBar (language selector is in AssessmentOverviewCard)
+              // Share icon button in AppBar
               IconButton(
                 tooltip: 'Share Assessment',
                 icon: const Icon(
@@ -299,7 +358,9 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                   color: AppColors.primaryDark,
                   size: 20,
                 ),
-                onPressed: () => AssessmentPdfGenerator.sharePdf(state),
+                onPressed: _isGeneratingPdf
+                    ? null
+                    : () => _exportAssessmentPdf(state, share: true),
               ),
               const SizedBox(width: 4),
             ],
@@ -310,8 +371,9 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
               onRefresh: () async {
                 final cubit = context.read<HairTestCubit?>();
                 await Future.wait([
-                  cubit?.refreshClinicalReports() ?? Future.value(),
-                  cubit?.refreshAiAssessmentStatus() ?? Future.value(),
+                  cubit?.refreshClinicalReports(force: true) ?? Future.value(),
+                  cubit?.refreshAiAssessmentStatus(force: true) ??
+                      Future.value(),
                 ]);
               },
               child: Stack(
@@ -392,13 +454,50 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                 child: AssessmentOverviewCard(
                                   state: state,
                                   language: _currentLanguage,
-                                  onLanguageChanged: (lang) =>
-                                      setState(() => _currentLanguage = lang),
                                 ),
                               ),
 
                               // Clinician fallback banner if AI is not available
-                              if (aiUnavailable) ...[
+                              if (aiPending) ...[
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    horizontalPadding,
+                                    16,
+                                    horizontalPadding,
+                                    0,
+                                  ),
+                                  child: Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _currentLanguage ==
+                                                    AssessmentLanguage.hindi
+                                                ? 'आपका आकलन सुरक्षित है। AI विश्लेषण चल रहा है।'
+                                                : 'Your assessment is saved. AI analysis is in progress.',
+                                          ),
+                                          TextButton(
+                                            onPressed: _isRequestingAi
+                                                ? null
+                                                : () =>
+                                                      _checkAiAssessmentStatus(),
+                                            child: Text(
+                                              _currentLanguage ==
+                                                      AssessmentLanguage.hindi
+                                                  ? 'स्थिति देखें'
+                                                  : 'Check status',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (aiUnavailable && !aiPending) ...[
                                 const SizedBox(height: 16),
                                 Padding(
                                   padding: EdgeInsets.symmetric(
@@ -418,20 +517,23 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Row(
+                                        Row(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Icon(
+                                            const Icon(
                                               LucideIcons.stethoscope,
                                               color: Color(0xFF1D4ED8),
                                               size: 20,
                                             ),
-                                            SizedBox(width: 10),
+                                            const SizedBox(width: 10),
                                             Expanded(
                                               child: Text(
-                                                'The Assistant cannot safely prepare guidance for this assessment. Please contact the clinic for your next step.',
-                                                style: TextStyle(
+                                                AssessmentTranslations.text(
+                                                  'The Assistant cannot safely prepare guidance for this assessment. Please contact the clinic for your next step.',
+                                                  _currentLanguage,
+                                                ),
+                                                style: const TextStyle(
                                                   fontSize: 12,
                                                   height: 1.45,
                                                   color: Color(0xFF1E3A8A),
@@ -456,7 +558,10 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                               color: Colors.white,
                                               size: 15,
                                             ),
-                                            text: 'Contact the clinic',
+                                            text: AssessmentTranslations.text(
+                                              'Contact the clinic',
+                                              _currentLanguage,
+                                            ),
                                           ),
                                         ],
                                       ],
@@ -470,7 +575,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                   state.aiAssessment!.isAvailable) ...[
                                 const SizedBox(height: 16),
                                 AiAssessmentCards(
-                                  aiAssessment: state.aiAssessment!,
+                                  aiAssessment: displayAiAssessment!,
                                   assessmentReferenceNo: state.referenceNo,
                                   language: _currentLanguage,
                                   horizontalPadding: horizontalPadding,
@@ -504,7 +609,8 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                   ),
                                   child: AssessmentRecommendationCard(
                                     state: state,
-                                    aiAssessment: state.aiAssessment!,
+                                    aiAssessment: displayAiAssessment,
+                                    language: _currentLanguage,
                                     recommendedProducts: recommendedProducts,
                                     onConnectWhatsApp: () =>
                                         _contactDoctorOnWhatsApp(state),
@@ -540,7 +646,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                     horizontal: horizontalPadding,
                                   ),
                                   child: AssessmentProductUsageRemindersCard(
-                                    aiAssessment: state.aiAssessment!,
+                                    aiAssessment: displayAiAssessment,
                                     recommendedProducts: recommendedProducts,
                                     language: _currentLanguage,
                                   ),
@@ -577,12 +683,12 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                           ),
                                         ),
                                         const SizedBox(width: 10),
-                                        const Expanded(
+                                        Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
+                                              const Text(
                                                 'Assessment Summary (PDF)',
                                                 style: TextStyle(
                                                   fontSize: 12,
@@ -590,10 +696,13 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                   color: Color(0xFF134E4A),
                                                 ),
                                               ),
-                                              SizedBox(height: 2),
+                                              const SizedBox(height: 2),
                                               Text(
-                                                'AI-generated summary for your records. Not a signed clinical report.',
-                                                style: TextStyle(
+                                                _currentLanguage ==
+                                                        AssessmentLanguage.hindi
+                                                    ? 'आपके रिकॉर्ड के लिए AI सारांश। यह हस्ताक्षरित क्लिनिकल रिपोर्ट नहीं है।'
+                                                    : 'AI-generated summary for your records. Not a signed clinical report.',
+                                                style: const TextStyle(
                                                   fontSize: 10,
                                                   color: Color(0xFF0F766E),
                                                 ),
@@ -605,6 +714,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                         AppButton(
                                           height: 34,
                                           text: 'PDF',
+                                          isLoading: _isGeneratingPdf,
                                           icon: const Icon(
                                             LucideIcons.download,
                                             size: 13,
@@ -622,10 +732,10 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                             horizontal: 10,
                                             vertical: 6,
                                           ),
-                                          onPressed: () =>
-                                              AssessmentPdfGenerator.downloadOrPrint(
-                                                state,
-                                              ),
+                                          onPressed: () => _exportAssessmentPdf(
+                                            state,
+                                            share: false,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -839,7 +949,10 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                   'next_steps_desc',
                                                   _currentLanguage,
                                                 )
-                                              : 'Track your daily care habits and note changes over time.',
+                                              : AssessmentTranslations.t(
+                                                  'track_daily_care_desc',
+                                                  _currentLanguage,
+                                                ),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             height: 1.4,
@@ -900,9 +1013,18 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                           height: 45,
                                           text: careRoutineSteps.isNotEmpty
                                               ? (_isAddingRoutine
-                                                    ? 'Adding routine…'
-                                                    : 'Add care plan to my routine')
-                                              : 'Open my routine tracker',
+                                                    ? AssessmentTranslations.t(
+                                                        'adding_routine',
+                                                        _currentLanguage,
+                                                      )
+                                                    : AssessmentTranslations.t(
+                                                        'add_care_plan_to_routine',
+                                                        _currentLanguage,
+                                                      ))
+                                              : AssessmentTranslations.t(
+                                                  'open_routine_tracker',
+                                                  _currentLanguage,
+                                                ),
                                           variant: AppButtonVariant.filled,
                                           backgroundColor: AppColors.primary,
                                           foregroundColor: Colors.white,
@@ -922,8 +1044,11 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                 onPressed: () => context.push(
                                                   RouteNames.reminders,
                                                 ),
-                                                child: const Text(
-                                                  'Set a reminder',
+                                                child: Text(
+                                                  AssessmentTranslations.text(
+                                                    'Set a reminder',
+                                                    _currentLanguage,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -934,8 +1059,11 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                   RouteNames.progress,
                                                   extra: true,
                                                 ),
-                                                child: const Text(
-                                                  'Add progress photo',
+                                                child: Text(
+                                                  AssessmentTranslations.text(
+                                                    'Add progress photo',
+                                                    _currentLanguage,
+                                                  ),
                                                 ),
                                               ),
                                             ),
@@ -956,18 +1084,20 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                 ),
                                 child: AppButton(
                                   height: 48,
-                                  text: 'Done',
+                                  text: AssessmentTranslations.t(
+                                    'done',
+                                    _currentLanguage,
+                                  ),
                                   variant: AppButtonVariant.outlined,
                                   width: double.infinity,
                                   onPressed: () {
-                                    context
-                                        .read<HairTestCubit>()
-                                        .dismissReport();
+                                    final cubit = context.read<HairTestCubit>();
                                     if (Navigator.of(context).canPop()) {
                                       Navigator.of(context).pop();
                                     } else {
                                       context.go(RouteNames.mainShell);
                                     }
+                                    Future.microtask(cubit.dismissReport);
                                   },
                                 ),
                               ),
@@ -999,7 +1129,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 880),
                             child: AiAssessmentCards(
-                              aiAssessment: state.aiAssessment!,
+                              aiAssessment: displayAiAssessment!,
                               language: _currentLanguage,
                               horizontalPadding: horizontalPadding,
                               selectedTab: _selectedAiTab,
@@ -1041,9 +1171,12 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10.0),
                       child: AppButton(
-                        height: 48,
+                        height: 45,
                         width: double.infinity,
-                        text: 'Book In-Clinic Consultation',
+                        text: AssessmentTranslations.t(
+                          'book_clinic_consultation',
+                          _currentLanguage,
+                        ),
                         variant: AppButtonVariant.filled,
                         backgroundColor: const Color(0xFFD97706),
                         foregroundColor: Colors.white,
@@ -1063,8 +1196,14 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                         height: 48,
                         width: double.infinity,
                         text: _isAddingRoutine
-                            ? 'Adding care plan…'
-                            : 'Open daily care routine',
+                            ? AssessmentTranslations.t(
+                                'adding_care_plan',
+                                _currentLanguage,
+                              )
+                            : AssessmentTranslations.t(
+                                'open_daily_care_routine',
+                                _currentLanguage,
+                              ),
                         variant: AppButtonVariant.filled,
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
@@ -1112,10 +1251,15 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                       Expanded(
                         child: AppButton(
                           height: 44,
-                          text: AssessmentTranslations.t(
-                            'retake_hair_test',
-                            _currentLanguage,
-                          ),
+                          text: state.isRetesting
+                              ? AssessmentTranslations.text(
+                                  'Continue assessment',
+                                  _currentLanguage,
+                                )
+                              : AssessmentTranslations.t(
+                                  'retake_hair_test',
+                                  _currentLanguage,
+                                ),
                           textStyle: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -1128,7 +1272,14 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                           ),
                           onPressed: () {
                             context.read<HairTestCubit>().startRetest();
-                            context.push(RouteNames.hairTest);
+                            var currentLocation = '';
+                            try {
+                              currentLocation = GoRouterState.of(context)
+                                  .matchedLocation;
+                            } catch (_) {}
+                            if (currentLocation != RouteNames.hairTest) {
+                              context.push(RouteNames.hairTest);
+                            }
                           },
                         ),
                       ),

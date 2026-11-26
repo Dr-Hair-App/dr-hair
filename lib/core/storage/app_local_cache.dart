@@ -107,7 +107,10 @@ class AppLocalCache {
   }
 
   /// Removes all persisted keys belonging specifically to the given patient.
-  Future<void> clearPatientScopedData(String patientId) async {
+  Future<void> clearPatientScopedData(
+    String patientId, {
+    Set<String> retainKeys = const {},
+  }) async {
     final cleanId = patientId.trim();
     if (cleanId.isEmpty) return;
     final prefix = 'patient_${cleanId}_';
@@ -116,7 +119,11 @@ class AppLocalCache {
     if (box != null) {
       final keysToRemove = box.keys
           .map((k) => k.toString())
-          .where((k) => k.startsWith(prefix) || k.contains(cleanId))
+          .where(
+            (k) =>
+                !retainKeys.contains(k) &&
+                (k.startsWith(prefix) || k.contains(cleanId)),
+          )
           .toList();
       for (final key in keysToRemove) {
         await box.delete(key);
@@ -125,7 +132,9 @@ class AppLocalCache {
     final memoryStore = _memoryStore;
     if (memoryStore != null) {
       memoryStore.removeWhere(
-        (k, _) => k.startsWith(prefix) || k.contains(cleanId),
+        (k, _) =>
+            !retainKeys.contains(k) &&
+            (k.startsWith(prefix) || k.contains(cleanId)),
       );
     }
   }

@@ -36,7 +36,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
       unawaited(_hydrateProduct(_initialProductId));
     }
     if (fetchRecommendations && initialProduct != null) {
-      unawaited(loadRecommendations(forceRefresh: true));
+      unawaited(loadRecommendations());
     }
   }
 
@@ -61,7 +61,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
             hasLoadError: false,
           ),
         );
-        unawaited(loadRecommendations(forceRefresh: true));
+        unawaited(loadRecommendations());
       } else if (!isClosed) {
         emit(
           state.copyWith(
@@ -128,7 +128,7 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
             selectedSupplyIndex: product.supplyPlans.length > 1 ? 1 : 0,
           ),
         );
-        unawaited(loadRecommendations(forceRefresh: true));
+        unawaited(loadRecommendations());
       } else {
         emit(
           state.copyWith(

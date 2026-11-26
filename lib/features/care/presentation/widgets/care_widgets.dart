@@ -295,7 +295,16 @@ Widget buildCarePhotoWidget(
   }
   final file = File(path);
   if (file.existsSync()) {
-    return Image.file(file, height: height, width: double.infinity, fit: fit);
+    final targetCacheWidth = height.isFinite
+        ? (height * 2.5).round().clamp(240, 1080)
+        : 1080;
+    return Image.file(
+      file,
+      height: height,
+      width: double.infinity,
+      fit: fit,
+      cacheWidth: targetCacheWidth,
+    );
   }
   return Container(
     height: height,

@@ -31,6 +31,51 @@ Widget _reportApp(
 
 void main() {
   group('AssessmentReportView Doctor Review Flow', () {
+    testWidgets('shows the saved report honestly while AI is pending', (
+      tester,
+    ) async {
+      final cubit = HairTestCubit();
+      cubit.emit(
+        cubit.state.copyWith(
+          isCompleted: true,
+          isSubmitted: true,
+          assessmentStatus: 'submitted',
+          aiAssessmentStatus: 'queued',
+        ),
+      );
+      await tester.pumpWidget(_reportApp(cubit));
+      await tester.pump();
+      expect(
+        find.text('Your assessment is saved. AI analysis is in progress.'),
+        findsOneWidget,
+      );
+      expect(find.text('Check status'), findsOneWidget);
+      expect(find.text('AI Review Done'), findsNothing);
+      expect(
+        find.textContaining('cannot safely prepare guidance'),
+        findsNothing,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await cubit.close();
+    });
+
+    testWidgets('shows Continue assessment for a saved retest', (tester) async {
+      final cubit = HairTestCubit();
+      cubit.emit(
+        cubit.state.copyWith(
+          isCompleted: true,
+          isSubmitted: true,
+          isRetesting: true,
+        ),
+      );
+      await tester.pumpWidget(_reportApp(cubit));
+      await tester.pump();
+      expect(find.text('Continue assessment'), findsOneWidget);
+      expect(find.text('Retest'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await cubit.close();
+    });
+
     testWidgets(
       'renders expert review notice and 3-step timeline when report is submitted',
       (tester) async {
@@ -61,7 +106,7 @@ void main() {
 
         // 3-step timeline
         expect(find.text('Intake Done'), findsOneWidget);
-        expect(find.text('AI Review Done'), findsOneWidget);
+        expect(find.text('AI Review'), findsOneWidget);
         expect(find.text('Doctor Review'), findsOneWidget);
 
         cubit.close();

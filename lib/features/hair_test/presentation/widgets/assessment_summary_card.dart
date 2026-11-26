@@ -22,15 +22,25 @@ class AssessmentSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final aiAssessment = state.aiAssessment;
-    final bool isCritical = aiAssessment?.isCritical ?? (aiAssessment?.nextStepType == 'doctor_appointment');
-    final score = aiAssessment?.scalpHealthScore ?? 70;
+    final bool isCritical =
+        aiAssessment?.isCritical ??
+        (aiAssessment?.nextStepType == 'doctor_appointment');
+    final score = aiAssessment?.isAvailable == true
+        ? aiAssessment!.scalpHealthScore
+        : null;
     final stage = aiAssessment?.stageClassification.isNotEmpty == true
         ? aiAssessment!.stageClassification
-        : (state.stage ?? 'Stage 2 - Early Thinning');
+        : (state.stage ?? 'Assessment submitted');
 
-    final Color badgeBg = isCritical ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5);
-    final Color badgeBorder = isCritical ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0);
-    final Color badgeText = isCritical ? const Color(0xFFB91C1C) : const Color(0xFF047857);
+    final Color badgeBg = isCritical
+        ? const Color(0xFFFEF2F2)
+        : const Color(0xFFECFDF5);
+    final Color badgeBorder = isCritical
+        ? const Color(0xFFFECACA)
+        : const Color(0xFFA7F3D0);
+    final Color badgeText = isCritical
+        ? const Color(0xFFB91C1C)
+        : const Color(0xFF047857);
 
     return Container(
       width: double.infinity,
@@ -57,7 +67,10 @@ class AssessmentSummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(12),
@@ -67,13 +80,19 @@ class AssessmentSummaryCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      isCritical ? LucideIcons.alertCircle : LucideIcons.shieldCheck,
+                      isCritical
+                          ? LucideIcons.alertCircle
+                          : LucideIcons.shieldCheck,
                       size: 13,
                       color: badgeText,
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      isCritical ? 'Priority Consult' : 'Assessment Ready',
+                      isCritical
+                          ? 'Priority Consult'
+                          : (score == null
+                                ? 'Assessment Submitted'
+                                : 'Assessment Ready'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -118,7 +137,7 @@ class AssessmentSummaryCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        '$score',
+                        score?.toString() ?? '—',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
@@ -158,8 +177,8 @@ class AssessmentSummaryCard extends StatelessWidget {
                       isCritical
                           ? 'Clinical Trichologist appointment strongly recommended'
                           : (aiAssessment?.summary.isNotEmpty == true
-                              ? aiAssessment!.summary
-                              : 'Personalized hair care regimen and guidance ready'),
+                                ? aiAssessment!.summary
+                                : 'Your assessment has been submitted.'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -186,12 +205,16 @@ class AssessmentSummaryCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: onViewReport ??
+                  onPressed:
+                      onViewReport ??
                       () => context.push(RouteNames.assessmentResult),
                   icon: const Icon(LucideIcons.fileText, size: 16),
                   label: const Text(
                     'View Report',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -199,7 +222,9 @@ class AssessmentSummaryCard extends StatelessWidget {
               Expanded(
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isCritical ? const Color(0xFFD97706) : AppColors.primary,
+                    backgroundColor: isCritical
+                        ? const Color(0xFFD97706)
+                        : AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     elevation: 0,
@@ -215,12 +240,17 @@ class AssessmentSummaryCard extends StatelessWidget {
                     }
                   },
                   icon: Icon(
-                    isCritical ? LucideIcons.calendarCheck : LucideIcons.listChecks,
+                    isCritical
+                        ? LucideIcons.calendarCheck
+                        : LucideIcons.listChecks,
                     size: 16,
                   ),
                   label: Text(
                     isCritical ? 'Book Consult' : 'Care Routine',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

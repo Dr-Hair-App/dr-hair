@@ -91,7 +91,7 @@ void main() {
   );
 
   testWidgets(
-    'AssessmentResultView renders prompt and allows preview when not yet completed',
+    'AssessmentResultView shows the assessment prompt when no report exists',
     (tester) async {
       final cubit = HairTestCubit();
       await tester.pumpWidget(
@@ -104,12 +104,7 @@ void main() {
 
       expect(find.text('No Assessment Result Yet'), findsOneWidget);
       expect(find.text('Take Hair Assessment'), findsOneWidget);
-      expect(find.text('Preview Sample Report'), findsOneWidget);
-
-      await tester.tap(find.text('Preview Sample Report'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Assessment Report'), findsOneWidget);
+      expect(find.text('Preview Sample Report'), findsNothing);
     },
   );
 

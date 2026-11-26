@@ -65,5 +65,34 @@ void main() {
       expect(find.byIcon(LucideIcons.leaf), findsOneWidget);
       expect(find.byIcon(LucideIcons.plus), findsNothing);
     });
+
+    testWidgets('fits the home carousel with larger text', (tester) async {
+      const scaler = TextScaler.linear(1.5);
+      final height = 272 + (scaler.scale(14) - 14) * 6;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: scaler),
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  height: height,
+                  child: const MedicineCard(
+                    title: 'Long hair care product name',
+                    desc: 'A longer description that may wrap to two lines',
+                    price: '₹1,299',
+                    imageUrl: '',
+                    width: 200,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('₹1,299'), findsOneWidget);
+    });
   });
 }

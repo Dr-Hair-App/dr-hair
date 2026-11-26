@@ -75,33 +75,48 @@ Please review it when available.''';
     String? concern,
     String? phoneNumber,
   }) {
+    final message = assessmentGuidanceMessage(
+      patientName: patientName,
+      patientId: patientId,
+      referenceNo: referenceNo,
+      stage: stage,
+      scalpScore: scalpScore,
+      concern: concern,
+    );
+
+    return launch(
+      phoneNumber: phoneNumber ?? defaultPhoneNumber,
+      message: message,
+    );
+  }
+
+  @visibleForTesting
+  static String assessmentGuidanceMessage({
+    required String patientName,
+    required String patientId,
+    required String referenceNo,
+    String? stage,
+    int? scalpScore,
+    String? concern,
+  }) {
     final universalLink = AppUrls.assessmentUniversalLink(referenceNo);
     final appDeepLink = AppUrls.assessmentAppDeepLink(referenceNo);
-    final message =
-        '''Hello Dr. Hair Clinical Team,
+    return '''Hello Dr. Hair Clinical Team,
 
-I completed my AI Hair Assessment and would like senior doctor guidance on my diagnosis and care plan.
+I submitted my hair assessment and would like guidance on the next steps.
 
 📋 Patient Details:
 • Name: $patientName
 • Patient ID: $patientId
 • Assessment Ref: $referenceNo
 
-🔬 Clinical Summary:
-• Stage: ${stage ?? 'Initial'}
-• Scalp Health Score: ${scalpScore ?? 70}/100
-• Primary Concern: ${concern ?? 'Hair loss & scalp health'}
+${stage != null && stage.isNotEmpty ? '• Stage: $stage\n' : ''}${scalpScore != null ? '• Scalp Health Score: $scalpScore/100\n' : ''}${concern != null && concern.isNotEmpty ? '• Primary Concern: $concern\n' : ''}
 
 🔗 View Assessment in App:
 $universalLink
 App Deep Link: $appDeepLink
 
 Please review my record and advise on the next steps.''';
-
-    return launch(
-      phoneNumber: phoneNumber ?? defaultPhoneNumber,
-      message: message,
-    );
   }
 
   /// Opens WhatsApp to share assessment details and deep-linking URL with friends/family or a doctor.

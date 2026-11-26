@@ -255,12 +255,15 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Product Usage & Reminders',
+                      AssessmentTranslations.text(
+                        'Product Usage & Reminders',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
@@ -269,7 +272,10 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Precise dosages, application instructions & custom alerts',
+                      AssessmentTranslations.text(
+                        'Precise dosages, application instructions & custom alerts',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 10,
                         color: AppColors.textSecondary,
@@ -480,8 +486,8 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Application Steps:',
+                Text(
+                  AssessmentTranslations.text('Application Steps:', language),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -593,7 +599,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: const Color(0xFFFECACA)),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
@@ -604,7 +610,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                           SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              'Remove',
+                              AssessmentTranslations.text('Remove', language),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -642,7 +648,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.primary200),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
@@ -652,7 +658,10 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                     ),
                     SizedBox(width: 6),
                     Text(
-                      'Set Daily Reminder',
+                      AssessmentTranslations.text(
+                        'Set Daily Reminder',
+                        language,
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -684,7 +693,9 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
         AppToast.show(
           context,
           SnackBar(
-            content: Text('Removed reminder for ${reminder.title}.'),
+            content: Text(
+              AssessmentTranslations.reminderRemoved(reminder.title, language),
+            ),
             backgroundColor: AppColors.primaryDark,
             behavior: SnackBarBehavior.floating,
           ),
@@ -694,8 +705,13 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
       if (context.mounted) {
         AppToast.show(
           context,
-          const SnackBar(
-            content: Text('Could not remove reminder. Please try again.'),
+          SnackBar(
+            content: Text(
+              AssessmentTranslations.text(
+                'Could not remove reminder. Please try again.',
+                language,
+              ),
+            ),
             backgroundColor: AppColors.danger,
             behavior: SnackBarBehavior.floating,
           ),

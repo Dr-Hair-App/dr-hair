@@ -4,23 +4,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../localization/assessment_translations.dart';
 import '../viewmodels/hair_test_state.dart';
-import 'assessment_language_sheet.dart';
 
 /// Clinical Assessment Overview Card displaying patient demographic details,
 /// self-reported stage illustration, diagnosed severity, and primary concern.
-/// Provides an in-card Language selector that propagates changes via [onLanguageChanged].
 class AssessmentOverviewCard extends StatelessWidget {
   final HairTestState state;
   final AssessmentLanguage language;
-
-  /// Called when the user selects a different language from the in-card sheet.
-  final ValueChanged<AssessmentLanguage>? onLanguageChanged;
 
   const AssessmentOverviewCard({
     super.key,
     required this.state,
     this.language = AssessmentLanguage.english,
-    this.onLanguageChanged,
   });
 
   static ({String label, String asset})? selectedPatternIllustration(
@@ -120,36 +114,6 @@ class AssessmentOverviewCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
               ],
-              Spacer(),
-              // Language selector icon-only button (icon + compact label)
-              if (onLanguageChanged != null)
-                Builder(
-                  builder: (ctx) => GestureDetector(
-                    onTap: () => AssessmentLanguageSheet.show(
-                      ctx,
-                      currentLanguage: language,
-                      onSelect: onLanguageChanged!,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary5,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.22),
-                        ),
-                      ),
-                      child: const Icon(
-                        LucideIcons.languages,
-                        size: 16,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
           if (pattern != null) ...[

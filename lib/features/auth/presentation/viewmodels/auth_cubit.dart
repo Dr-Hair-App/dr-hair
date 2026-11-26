@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -292,32 +293,89 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  static const String _googleServerClientId =
+      '141443100024-ootcl7edmtcuk9qtbd8e9m3mtulqd75s.apps.googleusercontent.com';
+  static const MethodChannel _googleAuthChannel = MethodChannel(
+    'com.drhair.app/google_auth',
+  );
+  static Future<void>? _googleSignInInitFuture;
+
+  static Future<void> _ensureGoogleSignInInitialized() async {
+    final future = _googleSignInInitFuture ??= GoogleSignIn.instance.initialize(
+      // This is the project's web OAuth client ID. It makes Google return
+      // an ID token whose audience the API can validate.
+      serverClientId: _googleServerClientId,
+    );
+    try {
+      await future;
+    } catch (_) {
+      _googleSignInInitFuture = null;
+      rethrow;
+    }
+  }
+
   Future<bool> loginWithGoogle() async {
     emit(state.copyWith(status: AuthStatus.loading, clearError: true));
     try {
-      final googleSignIn = GoogleSignIn(
-        scopes: [
-          'email',
-          'profile',
-          'https://www.googleapis.com/auth/user.birthday.read',
-          'https://www.googleapis.com/auth/user.gender.read',
-        ],
-        // This is the project's web OAuth client ID. It makes Google return
-        // an ID token whose audience the API can validate.
-        serverClientId: '141443100024-ootcl7edmtcuk9qtbd8e9m3mtulqd75s.apps.googleusercontent.com',
-      );
-      // Always disconnect or signOut prior to prompt so Android/iOS presents the account chooser dialog
+      await _ensureGoogleSignInInitialized();
+      const scopes = <String>[
+        'email',
+        'profile',
+        'https://www.googleapis.com/auth/user.birthday.read',
+        'https://www.googleapis.com/auth/user.gender.read',
+      ];
+      // Sign out prior to prompt so Android/iOS presents the account chooser
       try {
-        await googleSignIn.signOut();
+        await GoogleSignIn.instance.signOut();
       } catch (_) {}
 
-      final account = await googleSignIn.signIn();
-      if (account == null) {
-        emit(state.copyWith(status: AuthStatus.unauthenticated));
-        return false;
+      String? idToken;
+      String accountEmail = '';
+      String? displayName;
+      GoogleSignInAccount? account;
+
+      // On Android, invoke Credential Manager directly with
+      // filterByAuthorizedAccounts = false so ALL device Gmail accounts appear
+      // in the modern bottom sheet picker instead of only previously used ones.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          final result = await _googleAuthChannel.invokeMapMethod<String, dynamic>(
+            'signInWithBottomSheet',
+            <String, dynamic>{'serverClientId': _googleServerClientId},
+          );
+          if (result != null) {
+            idToken = result['idToken']?.toString();
+            accountEmail = result['email']?.toString() ?? '';
+            displayName = result['displayName']?.toString();
+          }
+        } on PlatformException catch (error) {
+          if (error.code == 'CANCELED') {
+            emit(state.copyWith(status: AuthStatus.unauthenticated));
+            return false;
+          }
+          // Fall back to standard GoogleSignIn.instance.authenticate() if the
+          // bottom sheet UI is unavailable or in Play Services cooldown.
+          if (error.code != 'UI_UNAVAILABLE') {
+            rethrow;
+          }
+        }
       }
-      final auth = await account.authentication;
-      final idToken = auth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        try {
+          account = await GoogleSignIn.instance.authenticate(scopeHint: scopes);
+        } on GoogleSignInException catch (error) {
+          if (error.code == GoogleSignInExceptionCode.canceled) {
+            emit(state.copyWith(status: AuthStatus.unauthenticated));
+            return false;
+          }
+          rethrow;
+        }
+        idToken = account.authentication.idToken;
+        accountEmail = account.email;
+        displayName = account.displayName;
+      }
+
       if (idToken == null || idToken.isEmpty) {
         throw const AuthRepositoryException(
           'Google did not return an ID token. Check the Android app signing fingerprints in Firebase.',
@@ -327,58 +385,64 @@ class AuthCubit extends Cubit<AuthState> {
       int? googleAge;
       String? googleGender;
       try {
-        final authHeaders = await account.authHeaders;
-        final dio = Dio();
-        final peopleRes = await dio.get<Map<String, dynamic>>(
-          'https://people.googleapis.com/v1/people/me?personFields=birthdays,genders',
-          options: Options(
-            headers: authHeaders,
-            sendTimeout: const Duration(seconds: 4),
-            receiveTimeout: const Duration(seconds: 4),
-          ),
-        );
-        final data = peopleRes.data;
-        if (data != null) {
-          final birthdays = data['birthdays'] as List?;
-          if (birthdays != null && birthdays.isNotEmpty) {
-            for (final b in birthdays) {
-              if (b is Map) {
-                final date = b['date'] as Map?;
-                if (date != null && date['year'] is num) {
-                  final year = (date['year'] as num).toInt();
-                  final month = (date['month'] as num?)?.toInt() ?? 1;
-                  final day = (date['day'] as num?)?.toInt() ?? 1;
-                  final birthDate = DateTime(year, month, day);
-                  final now = DateTime.now();
-                  var age = now.year - birthDate.year;
-                  if (now.month < birthDate.month ||
-                      (now.month == birthDate.month && now.day < birthDate.day)) {
-                    age--;
-                  }
-                  if (age >= 1 && age <= 120) {
-                    googleAge = age;
-                    break;
+        final authClient =
+            account?.authorizationClient ??
+            GoogleSignIn.instance.authorizationClient;
+        final authHeaders = await authClient.authorizationHeaders(scopes);
+        if (authHeaders != null) {
+          final dio = Dio();
+          final peopleRes = await dio.get<Map<String, dynamic>>(
+            'https://people.googleapis.com/v1/people/me?personFields=birthdays,genders',
+            options: Options(
+              headers: authHeaders,
+              sendTimeout: const Duration(seconds: 4),
+              receiveTimeout: const Duration(seconds: 4),
+            ),
+          );
+          final data = peopleRes.data;
+          if (data != null) {
+            final birthdays = data['birthdays'] as List?;
+            if (birthdays != null && birthdays.isNotEmpty) {
+              for (final b in birthdays) {
+                if (b is Map) {
+                  final date = b['date'] as Map?;
+                  if (date != null && date['year'] is num) {
+                    final year = (date['year'] as num).toInt();
+                    final month = (date['month'] as num?)?.toInt() ?? 1;
+                    final day = (date['day'] as num?)?.toInt() ?? 1;
+                    final birthDate = DateTime(year, month, day);
+                    final now = DateTime.now();
+                    var age = now.year - birthDate.year;
+                    if (now.month < birthDate.month ||
+                        (now.month == birthDate.month &&
+                            now.day < birthDate.day)) {
+                      age--;
+                    }
+                    if (age >= 1 && age <= 120) {
+                      googleAge = age;
+                      break;
+                    }
                   }
                 }
               }
             }
-          }
-          final genders = data['genders'] as List?;
-          if (genders != null && genders.isNotEmpty) {
-            final firstG = genders.first;
-            if (firstG is Map) {
-              final val = (firstG['value'] ?? firstG['formattedValue'])
-                  ?.toString()
-                  .toLowerCase();
-              if (val != null) {
-                if (val.contains('female')) {
-                  googleGender = 'Female';
-                } else if (val.contains('male')) {
-                  googleGender = 'Male';
-                } else if (val.contains('non') || val.contains('binary')) {
-                  googleGender = 'Non-binary';
-                } else {
-                  googleGender = 'Prefer not to say';
+            final genders = data['genders'] as List?;
+            if (genders != null && genders.isNotEmpty) {
+              final firstG = genders.first;
+              if (firstG is Map) {
+                final val = (firstG['value'] ?? firstG['formattedValue'])
+                    ?.toString()
+                    .toLowerCase();
+                if (val != null) {
+                  if (val.contains('female')) {
+                    googleGender = 'Female';
+                  } else if (val.contains('male')) {
+                    googleGender = 'Male';
+                  } else if (val.contains('non') || val.contains('binary')) {
+                    googleGender = 'Non-binary';
+                  } else {
+                    googleGender = 'Prefer not to say';
+                  }
                 }
               }
             }
@@ -397,18 +461,18 @@ class AuthCubit extends Cubit<AuthState> {
       final result = await repo.socialLogin(
         provider: 'google',
         idToken: idToken,
-        email: account.email,
-        name: account.displayName,
+        email: accountEmail,
+        name: displayName,
         age: googleAge,
         gender: googleGender,
       );
 
       final success = _handleAuthVerificationResult(
         result,
-        login: account.email,
+        login: accountEmail,
         socialProvider: 'google',
-        socialEmail: account.email,
-        socialName: account.displayName,
+        socialEmail: accountEmail,
+        socialName: displayName,
       );
 
       if (success &&
@@ -756,8 +820,8 @@ class AuthCubit extends Cubit<AuthState> {
       );
     }
     try {
-      final googleSignIn = GoogleSignIn();
-      await googleSignIn.signOut();
+      await _ensureGoogleSignInInitialized();
+      await GoogleSignIn.instance.signOut();
     } catch (_) {}
     try {
       await repository?.clearSession();

@@ -116,13 +116,12 @@ class SmartImageUploadService {
     final extension = sourceExtension.isEmpty ? '.img' : sourceExtension;
     final stem = DateTime.now().microsecondsSinceEpoch.toString();
     final durablePath = '${uploadDirectory.path}/$stem.original$extension';
-    await source.copy(durablePath);
-
-    final Uint8List? candidate = await _compressFile(
-      durablePath,
-      maxDimension,
-      quality,
-    );
+    // Copying and encoding are independent reads of the selected file.
+    // Start both together so the preview and AI check can start sooner.
+    final copyFuture = source.copy(durablePath);
+    final compressionFuture = _compressFile(sourcePath, maxDimension, quality);
+    await copyFuture;
+    final Uint8List? candidate = await compressionFuture;
     if (candidate == null ||
         candidate.isEmpty ||
         candidate.length >= sourceBytes) {

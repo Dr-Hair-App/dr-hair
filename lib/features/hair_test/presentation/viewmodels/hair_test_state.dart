@@ -5,6 +5,8 @@ import '../../domain/models/ai_assessment_model.dart';
 class HairTestState {
   final int currentStep;
   final int totalSteps;
+  final String? submissionKey;
+  final String? submissionConflictReference;
   final String name;
   final String age;
   final String? selectedGender;
@@ -48,6 +50,8 @@ class HairTestState {
   const HairTestState({
     this.currentStep = 0,
     this.totalSteps = 10,
+    this.submissionKey,
+    this.submissionConflictReference,
     this.name = '',
     this.age = '',
     this.selectedGender,
@@ -92,6 +96,10 @@ class HairTestState {
   HairTestState copyWith({
     int? currentStep,
     int? totalSteps,
+    String? submissionKey,
+    bool clearSubmissionKey = false,
+    String? submissionConflictReference,
+    bool clearSubmissionConflictReference = false,
     String? name,
     String? age,
     String? selectedGender,
@@ -145,6 +153,12 @@ class HairTestState {
     return HairTestState(
       currentStep: currentStep ?? this.currentStep,
       totalSteps: totalSteps ?? this.totalSteps,
+      submissionKey: clearSubmissionKey
+          ? null
+          : submissionKey ?? this.submissionKey,
+      submissionConflictReference: clearSubmissionConflictReference
+          ? null
+          : submissionConflictReference ?? this.submissionConflictReference,
       name: name ?? this.name,
       age: age ?? this.age,
       selectedGender: selectedGender ?? this.selectedGender,

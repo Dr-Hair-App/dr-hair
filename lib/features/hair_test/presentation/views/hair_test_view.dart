@@ -19,6 +19,7 @@ import '../viewmodels/hair_test_cubit.dart';
 import '../viewmodels/hair_test_state.dart';
 import 'assessment_report_view.dart';
 import '../widgets/ai_analysis_loading_overlay.dart';
+import '../localization/assessment_form_strings.dart';
 
 export 'assessment_report_view.dart';
 
@@ -77,11 +78,27 @@ class _HairTestContent extends StatelessWidget {
     return BlocConsumer<HairTestCubit, HairTestState>(
       listener: (context, state) {
         if (state.errorMessage != null) {
+          final cubit = context.read<HairTestCubit>();
           AppToast.show(
             context,
             SnackBar(
-              content: Text(state.errorMessage!),
+              content: Text(
+                AssessmentFormStrings.text(
+                  state.errorMessage!,
+                  'en',
+                ),
+              ),
               backgroundColor: AppColors.danger,
+              action: state.submissionConflictReference == null
+                  ? null
+                  : SnackBarAction(
+                      label: AssessmentFormStrings.text(
+                        'View',
+                        'en',
+                      ),
+                      onPressed: () =>
+                          unawaited(cubit.openConflictingSubmission()),
+                    ),
               // behavior: SnackBarBehavior.floating,
             ),
           );
@@ -104,136 +121,233 @@ class _HairTestContent extends StatelessWidget {
             : const Duration(milliseconds: 260);
 
         final bool isFirstStep = state.currentStep == 0;
+        final bool canReturnToReport = isFirstStep && state.isRetesting;
+        final section = state.currentStep == 0
+            ? 1
+            : state.currentStep <= 7
+            ? 2
+            : state.currentStep == 8
+            ? 3
+            : 4;
+        final sectionName = switch (section) {
+          1 => 'Hair concern',
+          2 => 'Health questions',
+          3 => 'Safety',
+          _ => 'Photos',
+        };
 
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
+        return PopScope(
+          canPop: !state.isRetesting && isFirstStep,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            final cubit = context.read<HairTestCubit>();
+            if (!isFirstStep) {
+              cubit.prevStep();
+            } else if (state.isRetesting) {
+              cubit.cancelRetest();
+            }
+          },
+          child: Scaffold(
             backgroundColor: AppColors.background,
-            surfaceTintColor: AppColors.background,
-            centerTitle: true,
-            automaticallyImplyLeading: false,
-            title: const Text(
-              'Hair & Scalp Assessment',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            leading: (!isFirstStep)
-                ? IconButton(
-                    icon: const Icon(LucideIcons.arrowLeft),
-                    onPressed: () {
-                      context.read<HairTestCubit>().prevStep();
-                    },
-                  )
-                : null,
-            actions: [
-              InkWell(
-                onTap: () async {
-                  await context.read<HairTestCubit>().markAssessmentSkipped();
-                  if (context.mounted) {
-                    try {
-                      context.go(RouteNames.mainShell);
-                    } catch (_) {
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      }
-                    }
-                  }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: const Text(
-                  'Skip',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
+            appBar: AppBar(
+              backgroundColor: AppColors.background,
+              surfaceTintColor: AppColors.background,
+              centerTitle: true,
+              automaticallyImplyLeading: false,
+              title: Text(
+                AssessmentFormStrings.text(
+                  'Hair & Scalp Assessment',
+                  'en',
+                ),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 16),
-            ],
-          ),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Progress Bar with Smooth Tween Animation
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(
-                      begin: 1.0 / state.totalSteps,
-                      end: (state.currentStep + 1) / state.totalSteps,
+              leading: (!isFirstStep || canReturnToReport)
+                  ? IconButton(
+                      icon: const Icon(LucideIcons.arrowLeft),
+                      onPressed: () {
+                        final cubit = context.read<HairTestCubit>();
+                        if (!isFirstStep) {
+                          cubit.prevStep();
+                        } else {
+                          cubit.cancelRetest();
+                        }
+                      },
+                    )
+                  : null,
+              actions: [
+                Semantics(
+                  button: true,
+                  label: AssessmentFormStrings.text(
+                    'Save & exit',
+                    'en',
+                  ),
+                  child: InkWell(
+                    onTap: () async {
+                      await context
+                          .read<HairTestCubit>()
+                          .markAssessmentSkipped();
+                      if (context.mounted) {
+                        if (state.isRetesting) {
+                          context.read<HairTestCubit>().cancelRetest();
+                        }
+                        try {
+                          context.go(RouteNames.mainShell);
+                        } catch (_) {
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          }
+                        }
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Text(
+                      MediaQuery.sizeOf(context).width < 360
+                          ? ('en' == 'hi' ? 'सहेजें' : 'Save')
+                          : AssessmentFormStrings.text(
+                              'Save & exit',
+                              'en',
+                            ),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
                     ),
-                    duration: motionDuration,
-                    curve: Curves.easeOutCubic,
-                    builder: (context, progress, child) {
-                      final int percent = (progress * 100)
-                          .clamp(0, 100)
-                          .toInt();
+                  ),
+                ),
+                const SizedBox(width: 16),
+              ],
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Progress Bar with Smooth Tween Animation
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: 1.0 / state.totalSteps,
+                        end: (state.currentStep + 1) / state.totalSteps,
+                      ),
+                      duration: motionDuration,
+                      curve: Curves.easeOutCubic,
+                      builder: (context, progress, child) {
+                        final int percent = (progress * 100)
+                            .clamp(0, 100)
+                            .toInt();
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Step ${state.currentStep + 1} of ${state.totalSteps}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'en' == 'hi'
+                                        ? 'भाग $section / 4 · ${AssessmentFormStrings.text(sectionName, 'en')}'
+                                        : 'Section $section of 4 · $sectionName',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'en' == 'hi'
+                                      ? '$percent% पूरा'
+                                      : '$percent% Complete',
                                   style: const TextStyle(
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.secondaryDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              borderRadius: BorderRadius.circular(10),
+                              value: progress.clamp(0.0, 1.0),
+                              backgroundColor: AppColors.primary100,
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppColors.primary,
+                              ),
+                              minHeight: 8,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Step Questions
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (state.submissionConflictReference != null) ...[
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        AssessmentFormStrings.text(
+                                          'An earlier assessment was sent. Your edited answers and photos were not sent. Open the report to keep them as a new draft.',
+                                          'en',
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => unawaited(
+                                          context
+                                              .read<HairTestCubit>()
+                                              .openConflictingSubmission(),
+                                        ),
+                                        child: Text(
+                                          AssessmentFormStrings.text(
+                                            'View sent assessment',
+                                            'en',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '$percent% Complete',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.secondaryDark,
-                                ),
-                              ),
+                              const SizedBox(height: 12),
                             ],
-                          ),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            borderRadius: BorderRadius.circular(10),
-                            value: progress.clamp(0.0, 1.0),
-                            backgroundColor: AppColors.primary100,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              AppColors.primary,
-                            ),
-                            minHeight: 8,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Step Questions
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: _buildStepContent(context, state),
+                            _buildStepContent(context, state),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
 
-                  // Navigation Buttons with Smooth Hide/Show Motion
-                ],
+                    // Navigation Buttons with Smooth Hide/Show Motion
+                  ],
+                ),
               ),
             ),
-          ),
-          extendBody: true,
-          bottomNavigationBar: SafeArea(
-            child: _buildNavigationButtons(
-              context: context,
-              state: state,
-              motionDuration: motionDuration,
+            bottomNavigationBar: SafeArea(
+              child: _buildNavigationButtons(
+                context: context,
+                state: state,
+                motionDuration: motionDuration,
+              ),
             ),
           ),
         );
@@ -268,7 +382,10 @@ class _HairTestContent extends StatelessWidget {
               final double backOpacity = animValue.clamp(0.0, 1.0);
               final double slideOffset = -20.0 * (1.0 - animValue);
               final isPhotoStep = state.currentStep == state.totalSteps - 1;
-              final canSubmit = !isPhotoStep || state.hasAllRequiredPhotos;
+              final canSubmit =
+                  !isPhotoStep ||
+                  (state.hasAllRequiredPhotos &&
+                      state.submissionConflictReference == null);
 
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -289,10 +406,13 @@ class _HairTestContent extends StatelessWidget {
                                 width: targetBackWidth,
                                 height: 50,
                                 child: AppButton(
-                                  text: 'Back',
+                                  text: AssessmentFormStrings.text(
+                                    'Back',
+                                    'en',
+                                  ),
                                   variant: AppButtonVariant.outlined,
                                   width: targetBackWidth,
-                                  height: 54,
+                                  height: 50,
                                   onPressed: () {
                                     context.read<HairTestCubit>().prevStep();
                                   },
@@ -309,11 +429,14 @@ class _HairTestContent extends StatelessWidget {
                     width: currentContinueWidth,
                     child: AppButton(
                       height: 50,
-                      text: state.isSubmitting
-                          ? 'Submitting…'
-                          : isPhotoStep
-                          ? 'Submit'
-                          : 'Continue',
+                      text: AssessmentFormStrings.text(
+                        state.isSubmitting
+                            ? 'Submitting…'
+                            : isPhotoStep
+                            ? 'Submit assessment'
+                            : 'Continue',
+                        'en',
+                      ),
                       variant: AppButtonVariant.filled,
                       width: currentContinueWidth,
                       onPressed: (state.isSubmitting || !canSubmit)
@@ -358,6 +481,7 @@ class _HairTestContent extends StatelessWidget {
             'More than 3 years',
           ],
           selected: state.duration,
+          language: 'en',
           onSelected: cubit.selectDuration,
         );
       case 2:
@@ -373,6 +497,7 @@ class _HairTestContent extends StatelessWidget {
             'Not sure',
           ],
           selected: state.dandruff,
+          language: 'en',
           onSelected: cubit.selectDandruff,
         );
       case 3:
@@ -386,6 +511,7 @@ class _HairTestContent extends StatelessWidget {
             'Extreme',
           ],
           selected: state.stressLevel,
+          language: 'en',
           onSelected: cubit.selectStressLevel,
         );
       case 4:
@@ -394,6 +520,7 @@ class _HairTestContent extends StatelessWidget {
           subtitle: 'Choose the option that best reflects your experience.',
           options: const ['No', 'Sometimes', 'Often', 'Not sure'],
           selected: state.gutHealth,
+          language: 'en',
           onSelected: cubit.selectGutHealth,
         );
       case 5:
@@ -402,6 +529,7 @@ class _HairTestContent extends StatelessWidget {
           subtitle: 'This is optional context for a future conversation with a clinician.',
           options: const ['Yes', 'No', 'Not sure'],
           selected: state.familyHistory,
+          language: 'en',
           onSelected: cubit.selectFamilyHistory,
         );
       case 6:
@@ -415,6 +543,7 @@ class _HairTestContent extends StatelessWidget {
             'Not sure',
           ],
           selected: state.hairFallTrend,
+          language: 'en',
           onSelected: cubit.selectHairFallTrend,
         );
       case 7:
@@ -429,6 +558,7 @@ class _HairTestContent extends StatelessWidget {
             'Not sure',
           ],
           selected: state.scalpSymptoms,
+          language: 'en',
           onSelected: cubit.selectScalpSymptoms,
         );
       case 8:
@@ -440,9 +570,12 @@ class _HairTestContent extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Scalp photos',
+                    AssessmentFormStrings.text(
+                      'Scalp photos',
+                      'en',
+                    ),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -453,12 +586,27 @@ class _HairTestContent extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Add five clear scalp views. AI reviews all angles together with your answers after submission; it does not diagnose.',
+            Text(
+              AssessmentFormStrings.text(
+                'Add five clear scalp views. AI checks each photo as you add it and reviews your assessment after submission; it does not diagnose.',
+                'en',
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.secondaryDark,
                 height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              AssessmentFormStrings.text(
+                'Use good lighting and hold the camera close to your scalp. For the crown and back, ask someone to help or use a mirror.',
+                'en',
+              ),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.secondaryDark,
+                height: 1.4,
               ),
             ),
             if (state.hasPersonMismatchPhoto) ...[
@@ -470,13 +618,16 @@ class _HairTestContent extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFFECACA)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(LucideIcons.userX, color: Color(0xFFDC2626), size: 18),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Photos may show different people. Check that all five views are of you, then replace any incorrect photo.',
+                        AssessmentFormStrings.text(
+                          'Please check these photos and replace any incorrect or unclear view.',
+                          'en',
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFFB91C1C),
@@ -497,7 +648,7 @@ class _HairTestContent extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFFECACA)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(
                       LucideIcons.alertTriangle,
@@ -507,7 +658,10 @@ class _HairTestContent extends StatelessWidget {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'One or more photos do not clearly show the scalp. Retake them for a better assessment.',
+                        AssessmentFormStrings.text(
+                          'One or more photos do not clearly show the scalp. Retake them for a better assessment.',
+                          'en',
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(0xFFB91C1C),
@@ -524,10 +678,7 @@ class _HairTestContent extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 const gap = 12.0;
-                final columns = constraints.maxWidth < 340 ? 1 : 2;
-                final width = columns == 1
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - gap) / 2;
+                final width = (constraints.maxWidth - gap) / 2;
                 final slots = [
                   ('Front Hairline', LucideIcons.scanFace),
                   ('Back Scalp', LucideIcons.userRound),
@@ -582,9 +733,12 @@ class _HairTestContent extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      state.hasAllRequiredPhotos
-                          ? 'All 5 photos added. AI will review them together when you submit.'
-                          : 'Add all 5 scalp views to continue. AI will review them together on submission.',
+                      AssessmentFormStrings.text(
+                        state.hasAllRequiredPhotos
+                            ? 'All 5 photos added. AI checks continue in the background.'
+                            : 'Add all 5 scalp views. You can add the next photo while AI checks the others.',
+                        'en',
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -608,8 +762,11 @@ class _HairTestContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Medication & allergy safety',
+        Text(
+          AssessmentFormStrings.text(
+            'Medication & allergy safety',
+            'en',
+          ),
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -617,8 +774,11 @@ class _HairTestContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'This helps the clinic review future care suggestions. You can choose “Not sure” if you do not know.',
+        Text(
+          AssessmentFormStrings.text(
+            'This helps the clinic review future care suggestions. You can choose “Not sure” if you do not know.',
+            'en',
+          ),
           style: TextStyle(
             fontSize: 14,
             color: AppColors.secondaryDark,
@@ -635,14 +795,21 @@ class _HairTestContent extends StatelessWidget {
             'Not sure',
           ],
           selected: state.allergyStatus,
+          language: 'en',
           onSelected: cubit.setAllergyStatus,
         ),
         if (state.allergyStatus == 'Yes, I have allergies') ...[
           const SizedBox(height: 4),
           AppTextFormField(
             initialValue: state.allergyDetails,
-            labelText: 'List known allergies',
-            hintText: 'Name the medicine, ingredient, or product if known',
+            labelText: AssessmentFormStrings.text(
+              'List known allergies',
+              'en',
+            ),
+            hintText: AssessmentFormStrings.text(
+              'Name the medicine, ingredient, or product if known',
+              'en',
+            ),
             minLines: 2,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
@@ -658,14 +825,21 @@ class _HairTestContent extends StatelessWidget {
           subtitle: 'Include prescriptions and non-prescription products.',
           options: const ['No', 'Yes', 'Not sure'],
           selected: state.currentMedicationsStatus,
+          language: 'en',
           onSelected: cubit.setCurrentMedicationsStatus,
         ),
         if (state.currentMedicationsStatus == 'Yes') ...[
           const SizedBox(height: 4),
           AppTextFormField(
             initialValue: state.currentMedications,
-            labelText: 'Current medicines and supplements',
-            hintText: 'Add names and doses if you know them',
+            labelText: AssessmentFormStrings.text(
+              'Current medicines and supplements',
+              'en',
+            ),
+            hintText: AssessmentFormStrings.text(
+              'Add names and doses if you know them',
+              'en',
+            ),
             minLines: 2,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
@@ -678,8 +852,14 @@ class _HairTestContent extends StatelessWidget {
         const SizedBox(height: 16),
         AppTextFormField(
           initialValue: state.medicalConditions,
-          labelText: 'Known medical conditions (optional)',
-          hintText: 'For example, thyroid condition, PCOS, anemia, or diabetes',
+          labelText: AssessmentFormStrings.text(
+            'Known medical conditions (optional)',
+            'en',
+          ),
+          hintText: AssessmentFormStrings.text(
+            'For example, thyroid condition, PCOS, anemia, or diabetes',
+            'en',
+          ),
           minLines: 1,
           maxLines: 3,
           textCapitalization: TextCapitalization.sentences,
@@ -689,8 +869,11 @@ class _HairTestContent extends StatelessWidget {
           filled: true,
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Your answers are shared with the clinic team for care review.',
+        Text(
+          AssessmentFormStrings.text(
+            'Your answers are shared with the clinic team for care review.',
+            'en',
+          ),
           style: TextStyle(
             fontSize: 11,
             color: AppColors.secondaryDark,
@@ -787,7 +970,7 @@ class _HairTestContent extends StatelessWidget {
                       Icon(icon, size: 25, color: AppColors.primary),
                       const SizedBox(height: 9),
                       Text(
-                        label,
+                        AssessmentFormStrings.text(label, 'en'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
@@ -798,9 +981,12 @@ class _HairTestContent extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Tap to add photo',
-                        style: TextStyle(
+                      Text(
+                        AssessmentFormStrings.text(
+                          'Tap to add photo',
+                          'en',
+                        ),
+                        style: const TextStyle(
                           fontSize: 10.5,
                           color: AppColors.secondaryDark,
                         ),
@@ -818,7 +1004,10 @@ class _HairTestContent extends StatelessWidget {
                           Icon(icon, size: 11, color: Colors.white),
                           const SizedBox(width: 4),
                           Text(
-                            label,
+                            AssessmentFormStrings.text(
+                              label,
+                              'en',
+                            ),
                             style: const TextStyle(
                               fontSize: 10,
                               color: Colors.white,
@@ -841,18 +1030,24 @@ class _HairTestContent extends StatelessWidget {
                     right: 8,
                     bottom: 8,
                     child: _photoOverlayPill(
-                      const Row(
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             LucideIcons.camera,
                             size: 11,
                             color: Colors.white,
                           ),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            'Change',
-                            style: TextStyle(fontSize: 10, color: Colors.white),
+                            AssessmentFormStrings.text(
+                              'Change',
+                              'en',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                            ),
                           ),
                         ],
                       ),
@@ -881,6 +1076,7 @@ class _HairTestContent extends StatelessWidget {
     String label,
     HairPhotoAnalysis? analysis,
   ) {
+    const language = 'en';
     if (analysis == null || analysis.isAnalyzing) {
       return _statusPill(
         const SizedBox.square(
@@ -890,21 +1086,21 @@ class _HairTestContent extends StatelessWidget {
             color: Colors.white,
           ),
         ),
-        'Checking',
+        AssessmentFormStrings.text('Checking', language),
         const Color(0xFF374151),
       );
     }
     if (analysis.status == HairDetectionStatus.awaitingAssessment) {
       return _statusPill(
         const Icon(LucideIcons.sparkles, size: 11, color: Colors.white),
-        'AI review on submit',
+        AssessmentFormStrings.text('AI review on submit', language),
         const Color(0xFF4B5563),
       );
     }
     if (analysis.isHair) {
       return _statusPill(
         const Icon(LucideIcons.check, size: 11, color: Colors.white),
-        'Scalp confirmed',
+        AssessmentFormStrings.text('Scalp confirmed', language),
         const Color(0xFF15803D),
       );
     }
@@ -917,7 +1113,7 @@ class _HairTestContent extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           child: _statusPill(
             const Icon(LucideIcons.userX, size: 11, color: Colors.white),
-            'Different person',
+            AssessmentFormStrings.text('Review photo', language),
             const Color(0xFFDC2626),
           ),
         ),
@@ -928,11 +1124,11 @@ class _HairTestContent extends StatelessWidget {
         color: const Color(0xFFB91C1C),
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          onTap: () => context.read<HairTestCubit>().retryPhotoAnalysis(label),
+          onTap: () => _showPhotoSourceBottomSheet(context, label),
           borderRadius: BorderRadius.circular(20),
           child: _statusPill(
             const Icon(LucideIcons.refreshCw, size: 11, color: Colors.white),
-            'Try another photo',
+            AssessmentFormStrings.text('Try another photo', language),
             const Color(0xFFB91C1C),
           ),
         ),
@@ -947,7 +1143,7 @@ class _HairTestContent extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           child: _statusPill(
             const Icon(LucideIcons.refreshCw, size: 11, color: Colors.white),
-            'Retry AI check',
+            AssessmentFormStrings.text('Retry AI check', language),
             const Color(0xFF4B5563),
           ),
         ),
@@ -955,7 +1151,7 @@ class _HairTestContent extends StatelessWidget {
     }
     return _statusPill(
       const Icon(LucideIcons.refreshCw, size: 11, color: Colors.white),
-      'Retake: clearer photo',
+      AssessmentFormStrings.text('Retake: clearer photo', language),
       const Color(0xFFB45309),
     );
   }
@@ -971,12 +1167,16 @@ class _HairTestContent extends StatelessWidget {
       children: [
         icon,
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
           ),
         ),
       ],
@@ -986,14 +1186,29 @@ class _HairTestContent extends StatelessWidget {
   void _showPhotoSourceBottomSheet(BuildContext context, String label) {
     final cubit = context.read<HairTestCubit>();
     final bool hasExistingPhoto = cubit.state.hasPhoto(label);
+    final language = 'en';
+    final displayLabel = AssessmentFormStrings.text(label, language);
 
     PhotoSourceBottomSheet.show(
       context,
-      title: 'Upload Photo',
-      subtitle: 'Select image source for $label',
-      cameraSubtitle: 'Open camera to capture your scalp',
-      gallerySubtitle: 'Select an existing photo from library',
-      removeSubtitle: 'Clear current photo for $label',
+      title: AssessmentFormStrings.text('Upload Photo', language),
+      subtitle: language == 'hi'
+          ? '$displayLabel के लिए फ़ोटो चुनें'
+          : 'Select image source for $label',
+      cameraTitle: AssessmentFormStrings.text('Take Photo', language),
+      cameraSubtitle: AssessmentFormStrings.text(
+        'Open camera to capture your scalp',
+        language,
+      ),
+      galleryTitle: AssessmentFormStrings.text('Choose from Gallery', language),
+      gallerySubtitle: AssessmentFormStrings.text(
+        'Select an existing photo from library',
+        language,
+      ),
+      removeTitle: AssessmentFormStrings.text('Remove Photo', language),
+      removeSubtitle: language == 'hi'
+          ? '$displayLabel की फ़ोटो हटाएँ'
+          : 'Clear current photo for $label',
       hasExistingPhoto: hasExistingPhoto,
       onSelectSource: (source) => cubit.pickPhoto(label: label, source: source),
       onRemovePhoto: () => _confirmRemoveAssessmentPhoto(context, label, cubit),
@@ -1032,7 +1247,9 @@ class _HairTestContent extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               Text(
-                'Remove $label photo?',
+                'en' == 'hi'
+                    ? '${AssessmentFormStrings.text(label, 'hi')} की फ़ोटो हटाएँ?'
+                    : 'Remove $label photo?',
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -1040,9 +1257,12 @@ class _HairTestContent extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'This clears the photo from your saved assessment draft. You can choose another photo before submitting.',
-                style: TextStyle(
+              Text(
+                AssessmentFormStrings.text(
+                  'This clears the photo from your saved assessment draft. You can choose another photo before submitting.',
+                  'en',
+                ),
+                style: const TextStyle(
                   fontSize: 13,
                   height: 1.45,
                   color: AppColors.secondaryDark,
@@ -1054,7 +1274,10 @@ class _HairTestContent extends StatelessWidget {
                   Expanded(
                     child: AppButton(
                       height: 44,
-                      text: 'Keep photo',
+                      text: AssessmentFormStrings.text(
+                        'Keep photo',
+                        'en',
+                      ),
                       variant: AppButtonVariant.outlined,
                       onPressed: () => Navigator.pop(sheetContext, false),
                     ),
@@ -1063,7 +1286,10 @@ class _HairTestContent extends StatelessWidget {
                   Expanded(
                     child: AppButton(
                       height: 44,
-                      text: 'Remove photo',
+                      text: AssessmentFormStrings.text(
+                        'Remove photo',
+                        'en',
+                      ),
                       variant: AppButtonVariant.filled,
                       backgroundColor: AppColors.danger,
                       foregroundColor: Colors.white,
@@ -1086,12 +1312,13 @@ class _HairTestContent extends StatelessWidget {
     required List<String> options,
     required String? selected,
     required Function(String) onSelected,
+    required String language,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          title,
+          AssessmentFormStrings.text(title, language),
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
@@ -1101,7 +1328,7 @@ class _HairTestContent extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          subtitle,
+          AssessmentFormStrings.text(subtitle, language),
           style: const TextStyle(
             fontSize: 12,
             color: AppColors.secondaryDark,
@@ -1171,7 +1398,7 @@ class _HairTestContent extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          opt,
+                          AssessmentFormStrings.text(opt, language),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -1206,8 +1433,11 @@ class _HairTestContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Which image looks closest to what you have noticed?',
+        Text(
+          AssessmentFormStrings.text(
+            'Which image looks closest to what you have noticed?',
+            'en',
+          ),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
@@ -1216,8 +1446,11 @@ class _HairTestContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Choose the closest example. These illustrations are for guidance only and do not determine a diagnosis.',
+        Text(
+          AssessmentFormStrings.text(
+            'Choose the closest example. These illustrations are for guidance only and do not determine a diagnosis.',
+            'en',
+          ),
           style: TextStyle(
             fontSize: 12,
             color: AppColors.secondaryDark,
@@ -1237,7 +1470,10 @@ class _HairTestContent extends StatelessWidget {
                   children: [
                     for (final (label, imageAsset) in stages.take(5))
                       _buildHairPatternCard(
-                        label: label,
+                        label: AssessmentFormStrings.text(
+                          label,
+                          'en',
+                        ),
                         imageAsset: imageAsset,
                         selected:
                             state.primaryConcern == label ||
@@ -1248,9 +1484,12 @@ class _HairTestContent extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Other concerns',
-                  style: TextStyle(
+                Text(
+                  AssessmentFormStrings.text(
+                    'Other concerns',
+                    'en',
+                  ),
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
@@ -1263,7 +1502,10 @@ class _HairTestContent extends StatelessWidget {
                   children: [
                     for (final (label, imageAsset) in stages.skip(5))
                       _buildHairPatternCard(
-                        label: label,
+                        label: AssessmentFormStrings.text(
+                          label,
+                          'en',
+                        ),
                         imageAsset: imageAsset,
                         selected:
                             state.primaryConcern == label ||
@@ -1272,6 +1514,7 @@ class _HairTestContent extends StatelessWidget {
                         onTap: () => cubit.selectPrimaryConcern(label),
                       ),
                     _buildNotSureCard(
+                      language: 'en',
                       selected: state.primaryConcern == 'Not sure',
                       onTap: () => cubit.selectPrimaryConcern('Not sure'),
                     ),
@@ -1353,13 +1596,14 @@ class _HairTestContent extends StatelessWidget {
   }
 
   Widget _buildNotSureCard({
+    required String language,
     required bool selected,
     required VoidCallback onTap,
   }) {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Not sure',
+      label: AssessmentFormStrings.text('Not sure', language),
       child: SizedBox(
         width: double.infinity,
         height: 56,
@@ -1390,7 +1634,7 @@ class _HairTestContent extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    'Not sure',
+                    AssessmentFormStrings.text('Not sure', language),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,

@@ -14,6 +14,8 @@ class CustomCachedImage extends StatelessWidget {
   final BoxFit fit;
   final Widget? errorWidget;
   final Widget? placeholderWidget;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
 
   const CustomCachedImage({
     super.key,
@@ -25,6 +27,8 @@ class CustomCachedImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.errorWidget,
     this.placeholderWidget,
+    this.memCacheWidth,
+    this.memCacheHeight,
   });
 
   @override
@@ -54,12 +58,23 @@ class CustomCachedImage extends StatelessWidget {
       );
     }
 
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final resolvedMemCacheWidth =
+        memCacheWidth ??
+        (width != null && width!.isFinite
+            ? (width! * dpr).round().clamp(160, 1280)
+            : (height != null && height!.isFinite
+                  ? (height! * dpr * 1.5).round().clamp(240, 1080)
+                  : 1080));
+
     return ClipRRect(
       borderRadius: effectiveBorderRadius,
       child: CachedNetworkImage(
         imageUrl: cleanUrl,
         width: width,
         height: height,
+        memCacheWidth: resolvedMemCacheWidth,
+        memCacheHeight: memCacheHeight,
         fit: fit,
         placeholder: (context, url) {
           final isTesting =

@@ -11,8 +11,8 @@ class AiRootCause {
 
   factory AiRootCause.fromJson(Map<String, dynamic> json) {
     return AiRootCause(
-      factor: json['factor']?.toString() ?? 'Follicle Sensitivity',
-      severity: json['severity']?.toString() ?? 'Moderate',
+      factor: json['factor']?.toString() ?? '',
+      severity: json['severity']?.toString() ?? '',
       explanation: json['explanation']?.toString() ?? '',
     );
   }
@@ -188,7 +188,7 @@ class AiRecommendedRegimen {
 }
 
 class AiAssessmentModel {
-  final int scalpHealthScore;
+  final int? scalpHealthScore;
   final String stageClassification;
   final String summary;
   final List<AiRootCause> rootCauses;
@@ -213,8 +213,8 @@ class AiAssessmentModel {
   final String aiStatus;
 
   const AiAssessmentModel({
-    this.scalpHealthScore = 70,
-    this.stageClassification = 'Stage 2 - Early Thinning',
+    this.scalpHealthScore,
+    this.stageClassification = '',
     this.summary = '',
     this.rootCauses = const [],
     this.dietPlan = const AiDietPlan(),
@@ -257,12 +257,15 @@ class AiAssessmentModel {
           ).hasMatch(legacyStage)
         ? 'doctor_appointment'
         : '';
-    final isCritical = (nextStep is Map && nextStep['is_critical'] == true) ||
+    final isCritical =
+        (nextStep is Map && nextStep['is_critical'] == true) ||
         nextStepType == 'doctor_appointment' ||
         statusRequiresClinician;
     final requiresClinician = statusRequiresClinician || isCritical;
-    final rawAiStatus = json['ai_status']?.toString().toLowerCase().trim() ?? '';
-    final isAvailable = rawAiStatus != 'unavailable' &&
+    final rawAiStatus =
+        json['ai_status']?.toString().toLowerCase().trim() ?? '';
+    final isAvailable =
+        rawAiStatus != 'unavailable' &&
         rawAiStatus != 'not_available' &&
         rawAiStatus != 'failed' &&
         rawAiStatus != 'queued' &&
@@ -271,8 +274,8 @@ class AiAssessmentModel {
     final aiStatus = rawAiStatus.isNotEmpty
         ? rawAiStatus
         : (statusRequiresClinician
-            ? 'clinician_review_required'
-            : (isAvailable ? 'available' : 'unavailable'));
+              ? 'clinician_review_required'
+              : (isAvailable ? 'available' : 'unavailable'));
     final regimen = json['recommended_regimen'] is Map
         ? AiRecommendedRegimen.fromJson(
             Map<String, dynamic>.from(json['recommended_regimen']),
@@ -282,16 +285,14 @@ class AiAssessmentModel {
         ? Map<String, dynamic>.from(json['product_availability'])
         : const <String, dynamic>{};
 
-    final parsedScore = int.tryParse(json['scalp_health_score']?.toString() ?? '');
-    final scalpHealthScore = isAvailable
-        ? (parsedScore ?? (isCritical ? 55 : 70))
-        : 0;
+    final parsedScore = int.tryParse(
+      json['scalp_health_score']?.toString() ?? '',
+    );
+    final scalpHealthScore = isAvailable ? parsedScore : null;
 
     final parsedStage = json['stage_classification']?.toString();
     final stageClassification = isAvailable
-        ? ((parsedStage != null && parsedStage.isNotEmpty)
-            ? parsedStage
-            : (isCritical ? 'Stage 3 - Noticeable Thinning' : 'Stage 2 - Early Thinning'))
+        ? ((parsedStage != null && parsedStage.isNotEmpty) ? parsedStage : '')
         : '';
 
     return AiAssessmentModel(
@@ -302,6 +303,7 @@ class AiAssessmentModel {
           ? rawCauses
                 .whereType<Map>()
                 .map((m) => AiRootCause.fromJson(Map<String, dynamic>.from(m)))
+                .where((cause) => cause.factor.trim().isNotEmpty)
                 .toList()
           : const [],
       dietPlan: isAvailable && json['diet_plan'] is Map
@@ -324,8 +326,10 @@ class AiAssessmentModel {
           : '',
       isAvailable: isAvailable,
       isCritical: isCritical,
-      patientId: json['patient_id']?.toString() ?? json['patientId']?.toString(),
-      patientCode: json['patient_code']?.toString() ?? json['patientCode']?.toString(),
+      patientId:
+          json['patient_id']?.toString() ?? json['patientId']?.toString(),
+      patientCode:
+          json['patient_code']?.toString() ?? json['patientCode']?.toString(),
       generatedBy: generator.isNotEmpty ? generator : 'Dr. Hair Assistant',
       generatedAt: json['generated_at']?.toString(),
       availableProducts: json['available_products'] is List

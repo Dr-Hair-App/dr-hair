@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:dr_hair/core/storage/app_local_cache.dart';
@@ -38,15 +39,20 @@ class _FakeImagePicker extends Fake implements ImagePicker {
   }
 }
 
-SmartImageUploadService _testImageUploadService() => SmartImageUploadService(
-  supportDirectoryProvider: () async {
-    final directory = Directory(
-      '${Directory.systemTemp.path}/drhair_cubit_upload_test',
+SmartImageUploadService _testImageUploadService({bool compress = false}) =>
+    SmartImageUploadService(
+      supportDirectoryProvider: () async {
+        final directory = Directory(
+          '${Directory.systemTemp.path}/drhair_cubit_upload_test',
+        );
+        await directory.create(recursive: true);
+        return directory;
+      },
+      compressFile: compress
+          ? (path, maxDimension, quality) async =>
+                Uint8List.fromList([0xff, 0xd8, 0xff])
+          : null,
     );
-    await directory.create(recursive: true);
-    return directory;
-  },
-);
 
 void main() {
   group('HairTestCubit', () {
@@ -201,7 +207,7 @@ void main() {
       },
     );
 
-    test('keeps assessment pending until the AI response is ready', () async {
+    test('shows saved assessment while the AI response is pending', () async {
       final aiRequestStarted = Completer<void>();
       final aiResponse = Completer<Map<String, dynamic>>();
       final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
@@ -254,8 +260,8 @@ void main() {
       );
       await aiRequestStarted.future;
 
-      expect(cubit.state.isSubmitting, isTrue);
-      expect(cubit.state.isSubmitted, isFalse);
+      expect(cubit.state.isSubmitting, isFalse);
+      expect(cubit.state.isSubmitted, isTrue);
       expect(cubit.state.aiAssessment, isNull);
 
       aiResponse.complete({
@@ -275,7 +281,7 @@ void main() {
       await submission;
       for (
         var attempt = 0;
-        attempt < 100 && cubit.state.isSubmitting;
+        attempt < 100 && cubit.state.aiAssessment == null;
         attempt++
       ) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -288,7 +294,7 @@ void main() {
     });
 
     test(
-      'makes at most two status reads and keeps loading between them',
+      'makes at most two status reads while the saved report remains available',
       () async {
         final firstStatusRead = Completer<void>();
         final resultReady = Completer<void>();
@@ -363,8 +369,8 @@ void main() {
           patientAge: 30,
         );
         await firstStatusRead.future;
-        expect(cubit.state.isSubmitting, isTrue);
-        expect(cubit.state.isSubmitted, isFalse);
+        expect(cubit.state.isSubmitting, isFalse);
+        expect(cubit.state.isSubmitted, isTrue);
 
         await resultReady.future.timeout(const Duration(seconds: 10));
         expect(submitRequests, 1);
@@ -557,6 +563,20 @@ void main() {
             submitRequests++;
             final form = options.data as FormData;
             expect(
+              jsonDecode(
+                form.fields
+                    .firstWhere((entry) => entry.key == 'photo_selection_order')
+                    .value,
+              ),
+              [
+                'photo_top',
+                'photo_left',
+                'photo_right',
+                'photo_back',
+                'photo_front',
+              ],
+            );
+            expect(
               form.fields.any((entry) => entry.key == 'full_name'),
               isTrue,
             );
@@ -572,6 +592,11 @@ void main() {
               ]),
             );
             expect(fileFields, isNot(contains('photo_front_optimized')));
+            final frontUpload = form.files
+                .firstWhere((entry) => entry.key == 'photo_front')
+                .value;
+            expect(frontUpload.filename, contains('.upload.jpg'));
+            expect(frontUpload.length, lessThan(source.lengthSync()));
             options.onSendProgress?.call(25, 100);
             handler.resolve(
               Response(
@@ -618,7 +643,7 @@ void main() {
         dio: dio,
         cache: cache,
         imagePicker: _FakeImagePicker(fileToReturn: XFile(source.path)),
-        imageUploadService: _testImageUploadService(),
+        imageUploadService: _testImageUploadService(compress: true),
       );
       final progressSubscription = cubit.stream.listen((state) {
         if (state.uploadProgress == 0.25) sawUploadProgress = true;
@@ -638,6 +663,11 @@ void main() {
       for (final label in HairTestState.requiredPhotoLabels) {
         await cubit.pickPhoto(label: label, source: ImageSource.gallery);
       }
+      // Replacing an earlier angle makes it the latest selected photo.
+      await cubit.pickPhoto(
+        label: 'Front Hairline',
+        source: ImageSource.gallery,
+      );
       await cubit.submitTest(
         sessionToken: 'test-session-token',
         patientName: 'Test Patient',
@@ -906,15 +936,16 @@ void main() {
         );
 
         await cubit.setPhoto('Front Hairline', '/tmp/front.jpg');
+        await Future<void>.delayed(Duration.zero);
         expect(
           cubit.state.getAnalysis('Front Hairline')?.status,
-          HairDetectionStatus.awaitingAssessment,
+          HairDetectionStatus.hairDetected,
         );
-        expect(attempt, 0);
+        expect(attempt, 1);
 
         await cubit.retryPhotoAnalysis('Front Hairline');
 
-        expect(attempt, 1);
+        expect(attempt, 2);
         expect(
           cubit.state.getAnalysis('Front Hairline')?.status,
           HairDetectionStatus.hairDetected,
@@ -994,7 +1025,8 @@ void main() {
         await cubit.pickPhoto(label: label, source: ImageSource.gallery);
       }
       await cubit.nextStep();
-      expect(cubit.state.isSubmitted, true);
+      expect(cubit.state.isSubmitted, false);
+      expect(cubit.state.errorMessage, contains('sign in'));
 
       cubit.close();
     });
@@ -1045,42 +1077,86 @@ void main() {
       cubit.close();
     });
 
-    test(
-      'pickPhoto defers AI until all views are submitted together',
-      () async {
-        var individualAiCalls = 0;
-        HairImageDetector.analyzerOverride =
-            (path, {label = 'Scalp', referencePhotoPath}) async {
-              individualAiCalls++;
-              return HairPhotoAnalysis(
-                label: label,
-                photoPath: path,
-                status: HairDetectionStatus.hairDetected,
-                confidence: 0.95,
-                message: 'Scalp photo verified.',
-                details: '',
-              );
-            };
-        addTearDown(() => HairImageDetector.analyzerOverride = null);
+    test('pickPhoto immediately checks the compressed image with AI', () async {
+      final checkedPath = Completer<String>();
+      HairImageDetector.analyzerOverride =
+          (path, {label = 'Scalp', referencePhotoPath}) async {
+            if (!checkedPath.isCompleted) checkedPath.complete(path);
+            return HairPhotoAnalysis(
+              label: label,
+              photoPath: path,
+              status: HairDetectionStatus.hairDetected,
+              confidence: 0.95,
+              message: 'Scalp photo verified.',
+              details: '',
+            );
+          };
+      addTearDown(() => HairImageDetector.analyzerOverride = null);
 
-        final picker = _FakeImagePicker(
-          fileToReturn: XFile('/tmp/scalp_crown.jpg'),
-        );
-        final cubit = HairTestCubit(
-          imagePicker: picker,
-          imageUploadService: _testImageUploadService(),
-        );
+      final picker = _FakeImagePicker(
+        fileToReturn: XFile('/tmp/scalp_crown.jpg'),
+      );
+      final cubit = HairTestCubit(
+        imagePicker: picker,
+        imageUploadService: _testImageUploadService(compress: true),
+      );
 
-        await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.camera);
+      await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.camera);
 
-        final analysis = cubit.state.getAnalysis('Crown / Top');
-        expect(analysis, isNotNull);
-        expect(analysis!.status, HairDetectionStatus.awaitingAssessment);
-        expect(analysis.message, contains('review this view'));
-        expect(individualAiCalls, 0);
-        await cubit.close();
-      },
-    );
+      final analysis = cubit.state.getAnalysis('Crown / Top');
+      expect(analysis, isNotNull);
+      expect(analysis!.status, HairDetectionStatus.analyzing);
+      final scannedPath = await checkedPath.future;
+      expect(scannedPath, cubit.state.optimizedPhotos['Crown / Top']);
+      expect(scannedPath, contains('.upload.jpg'));
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        cubit.state.getAnalysis('Crown / Top')?.status,
+        HairDetectionStatus.hairDetected,
+      );
+      await cubit.close();
+    });
+
+    test('allows the next photo while another AI check is running', () async {
+      final started = <String>[];
+      final bothStarted = Completer<void>();
+      final release = Completer<void>();
+      HairImageDetector.analyzerOverride =
+          (path, {label = 'Scalp', referencePhotoPath}) async {
+            started.add(label);
+            if (started.length == 2) bothStarted.complete();
+            await release.future;
+            return HairPhotoAnalysis(
+              label: label,
+              photoPath: path,
+              status: HairDetectionStatus.hairDetected,
+              confidence: 1,
+              message: 'Checked',
+              details: '',
+            );
+          };
+      addTearDown(() => HairImageDetector.analyzerOverride = null);
+      final cubit = HairTestCubit(
+        cache: AppLocalCache.inMemory(),
+        imagePicker: _FakeImagePicker(
+          fileToReturn: XFile('/tmp/concurrent-scalp.jpg'),
+        ),
+        imageUploadService: _testImageUploadService(compress: true),
+      );
+      await cubit.pickPhoto(
+        label: 'Front Hairline',
+        source: ImageSource.gallery,
+      );
+      await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.gallery);
+      await bothStarted.future.timeout(const Duration(seconds: 3));
+      expect(started, containsAll(['Front Hairline', 'Crown / Top']));
+      expect(cubit.state.photos.length, 2);
+      expect(cubit.state.getAnalysis('Front Hairline')!.isAnalyzing, isTrue);
+      release.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.getAnalysis('Crown / Top')!.isHair, isTrue);
+      await cubit.close();
+    });
 
     test(
       'five required angle slots are enforced before photo submission',
@@ -1107,7 +1183,7 @@ void main() {
     );
 
     test(
-      'markAssessmentSkipped sets cache flag and submit clears it',
+      'a signed-out submission preserves the saved draft and skipped flag',
       () async {
         await AppLocalCache.instance.clearAll();
 
@@ -1120,14 +1196,9 @@ void main() {
         cubit.selectPrimaryConcern('Stage 1 - Receding hairline at temples');
         await cubit.skipPhotosAndSubmit();
 
-        expect(
-          AppLocalCache.instance.getBool('has_completed_hair_test'),
-          isTrue,
-        );
-        expect(
-          AppLocalCache.instance.getBool('has_skipped_hair_test'),
-          isFalse,
-        );
+        expect(cubit.state.isCompleted, isFalse);
+        expect(AppLocalCache.instance.getBool('has_skipped_hair_test'), isTrue);
+        expect(cubit.state.errorMessage, contains('sign in'));
         cubit.close();
       },
     );
@@ -1220,10 +1291,20 @@ void main() {
       expect(cubit.state.isRetesting, isTrue);
       expect(cubit.state.isSubmitted, isFalse);
       expect(cubit.state.currentStep, 0);
-      // Crucial: Old assessment is preserved and NOT wiped out
+      // The previous report remains available, while the new form is empty.
       expect(cubit.state.isCompleted, isTrue);
       expect(cubit.state.referenceNo, equals('HT-2026-0099'));
-      expect(cubit.state.aiAssessment, isNotNull);
+      expect(cubit.state.name, isEmpty);
+      expect(cubit.state.stage, isNull);
+      expect(cubit.state.photos, isEmpty);
+      cubit.setPatientInfo(name: 'New answer');
+      cubit.cancelRetest();
+      expect(
+        cubit.state.aiAssessment?.summary,
+        'Early temple recession summary',
+      );
+      cubit.startRetest();
+      expect(cubit.state.name, 'New answer');
 
       // Simulating restarting the app while retest is in-progress
       final newCubitInstance = HairTestCubit(clinicalApi: fakeClinical);
@@ -1243,6 +1324,149 @@ void main() {
       cubit.close();
       newCubitInstance.close();
     });
+
+    test(
+      'restores a partial retest separately from its previous report',
+      () async {
+        final cache = AppLocalCache.inMemory();
+        final api = _FakeClinicalApi({
+          'assessments': [
+            {
+              'reference_no': 'HT-PREVIOUS',
+              'status': 'submitted',
+              'full_name': 'Previous patient',
+              'hair_loss_stage': 'Old stage',
+              'scalp_photos': [
+                {'angle': 'front', 'url': 'https://example.test/old.jpg'},
+              ],
+              'ai_assessment': {
+                'is_available': true,
+                'summary': 'Previous summary',
+              },
+            },
+          ],
+          'reports': [],
+          'care_plans': [],
+        });
+        final cubit = HairTestCubit(cache: cache, clinicalApi: api);
+        await cubit.bindPatient('draft-patient', sessionToken: 'token');
+        cubit.startRetest();
+        expect(cubit.state.photos, isEmpty);
+        expect(cubit.state.primaryConcern, isNull);
+        cubit.selectPrimaryConcern('New concern');
+        await cubit.nextStep();
+        await cubit.syncFromHomeSummary(status: 'reviewed', stage: 'Old stage');
+        expect(cubit.state.isSubmitted, isFalse);
+        expect(cubit.state.primaryConcern, 'New concern');
+        expect(cubit.state.stage, isNull);
+        const label = 'Back Scalp';
+        const path = 'https://example.test/new.jpg';
+        await cubit.setPhoto(
+          label,
+          path,
+          const HairPhotoAnalysis(
+            label: label,
+            photoPath: path,
+            status: HairDetectionStatus.hairDetected,
+            confidence: 1,
+            message: 'Checked',
+            details: '',
+          ),
+        );
+        cubit.cancelRetest();
+        expect(
+          cubit.state.photos['Front Hairline'],
+          'https://example.test/old.jpg',
+        );
+        expect(cubit.state.photos.containsKey(label), isFalse);
+        await cubit.close();
+
+        final restarted = HairTestCubit(cache: cache, clinicalApi: api);
+        await restarted.bindPatient('draft-patient', sessionToken: 'token');
+        expect(restarted.state.isSubmitted, isTrue);
+        expect(restarted.state.isRetesting, isTrue);
+        expect(
+          restarted.state.photos['Front Hairline'],
+          'https://example.test/old.jpg',
+        );
+        restarted.startRetest();
+        expect(restarted.state.currentStep, 1);
+        expect(restarted.state.primaryConcern, 'New concern');
+        expect(restarted.state.photos[label], path);
+        expect(restarted.state.photos.containsKey('Front Hairline'), isFalse);
+        expect(restarted.state.patientId, 'draft-patient');
+        restarted.cancelRetest();
+        expect(restarted.state.isSubmitted, isTrue);
+        expect(
+          restarted.state.photos['Front Hairline'],
+          'https://example.test/old.jpg',
+        );
+        await restarted.bindPatient(null);
+        expect(restarted.state.photos, isEmpty);
+        expect(cache.containsKey('hair_test_draft_draft-patient_v2'), isFalse);
+        await restarted.close();
+      },
+    );
+    test(
+      'a delayed report refresh cannot overwrite an active retest',
+      () async {
+        final api = _BlockingClinicalApi({
+          'assessments': [
+            {
+              'reference_no': 'HT-OLD',
+              'status': 'submitted',
+              'hair_loss_stage': 'Old stage',
+              'scalp_photos': [
+                {'angle': 'front', 'url': 'https://example.test/old.jpg'},
+              ],
+            },
+          ],
+        });
+        final cubit = HairTestCubit(
+          cache: AppLocalCache.inMemory(),
+          clinicalApi: api,
+        );
+        await cubit.bindPatient('sync-patient', sessionToken: 'token');
+        api.gate = Completer<void>();
+        final refresh = cubit.refreshClinicalReports(force: true);
+        cubit.startRetest();
+        cubit.selectPrimaryConcern('New answer');
+        api.gate!.complete();
+        await refresh;
+        expect(cubit.state.isSubmitted, isFalse);
+        expect(cubit.state.primaryConcern, 'New answer');
+        expect(cubit.state.stage, isNull);
+        expect(cubit.state.photos, isEmpty);
+        await cubit.close();
+      },
+    );
+
+    test('restores saved photo order from the latest assessment', () async {
+      final cubit = HairTestCubit(
+        cache: AppLocalCache.inMemory(),
+        clinicalApi: _FakeClinicalApi({
+          'assessments': [
+            {
+              'reference_no': 'HT-ORDER',
+              'status': 'submitted',
+              'scalp_photos': [
+                {'angle': 'back', 'url': 'https://example.test/back.jpg'},
+                {'angle': 'front', 'url': 'https://example.test/front.jpg'},
+                {'angle': 'top', 'url': 'https://example.test/top.jpg'},
+              ],
+            },
+          ],
+        }),
+      );
+      await cubit.bindPatient('order-patient', sessionToken: 'token');
+      expect(cubit.state.photos.keys.toList(), [
+        'Back Scalp',
+        'Front Hairline',
+        'Crown / Top',
+      ]);
+      expect(cubit.state.photos.values.last, 'https://example.test/top.jpg');
+      await cubit.close();
+    });
   });
 }
 
@@ -1252,6 +1476,17 @@ class _FakeClinicalApi extends PatientClinicalApi {
 
   @override
   Future<Map<String, dynamic>> getClinicalRecord(String accessToken) async {
+    return record;
+  }
+}
+
+class _BlockingClinicalApi extends _FakeClinicalApi {
+  _BlockingClinicalApi(super.record);
+  Completer<void>? gate;
+
+  @override
+  Future<Map<String, dynamic>> getClinicalRecord(String accessToken) async {
+    if (gate != null) await gate!.future;
     return record;
   }
 }

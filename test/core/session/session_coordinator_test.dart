@@ -107,5 +107,24 @@ void main() {
       expect(AppLocalCache.instance.get('has_completed_hair_test'), isNull);
       expect(AppLocalCache.instance.get('has_skipped_hair_test'), isNull);
     });
+
+    test('session expiry retains the assessment draft but clears other patient data', () async {
+      await hairTestCubit.bindPatient('42');
+      hairTestCubit.selectPrimaryConcern('Not sure');
+      await AppLocalCache.instance.put('patient_42_private_data', 'sensitive');
+      await coordinator.clearPatientSession(
+        patientId: '42',
+        hairTestCubit: hairTestCubit,
+        retainAssessmentForReauthentication: true,
+      );
+      expect(hairTestCubit.state.primaryConcern, isNull);
+      expect(AppLocalCache.instance.get('patient_42_private_data'), isNull);
+      expect(
+        AppLocalCache.instance.getString('hair_test_draft_42_v2'),
+        contains('Not sure'),
+      );
+      await hairTestCubit.bindPatient('42');
+      expect(hairTestCubit.state.primaryConcern, 'Not sure');
+    });
   });
 }
