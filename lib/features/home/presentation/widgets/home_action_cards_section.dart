@@ -647,7 +647,7 @@ class HomeActionCardsSection extends StatelessWidget {
           Text(
             card.body,
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
               height: 1.4,
               color: Color(0xFF115E59),
             ),

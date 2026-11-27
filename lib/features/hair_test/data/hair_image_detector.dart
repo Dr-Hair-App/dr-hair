@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/network/dio_client.dart';
@@ -33,7 +34,8 @@ class HairImageDetector {
     }
 
     final file = File(path);
-    if (!await file.exists() || await file.length() == 0) {
+    final fileSize = await file.exists() ? await file.length() : 0;
+    if (fileSize == 0) {
       return HairPhotoAnalysis(
         label: label,
         photoPath: path,
@@ -42,6 +44,34 @@ class HairImageDetector {
         message: 'Photo could not be opened. Please choose it again.',
         details: 'The selected file is missing or empty.',
       );
+    }
+
+    String uploadPath = path;
+    File? tempCompressedFile;
+    if (fileSize > 400 * 1024) {
+      try {
+        final targetPath =
+            '${Directory.systemTemp.path}/drhair_verify_${DateTime.now().microsecondsSinceEpoch}.jpg';
+        final compressed = await FlutterImageCompress.compressAndGetFile(
+          path,
+          targetPath,
+          minWidth: 1024,
+          minHeight: 1024,
+          quality: 75,
+          format: CompressFormat.jpeg,
+        );
+        if (compressed != null) {
+          final compressedFile = File(compressed.path);
+          if (await compressedFile.exists() &&
+              await compressedFile.length() > 0 &&
+              await compressedFile.length() < fileSize) {
+            tempCompressedFile = compressedFile;
+            uploadPath = compressedFile.path;
+          }
+        }
+      } catch (_) {
+        // Fallback to original file when platform image compression is unavailable.
+      }
     }
 
     try {
@@ -60,8 +90,8 @@ class HairImageDetector {
       final formMap = <String, dynamic>{
         'label': label,
         'image': await MultipartFile.fromFile(
-          path,
-          filename: path.split('/').last,
+          uploadPath,
+          filename: uploadPath.split('/').last,
         ),
       };
 
@@ -119,6 +149,14 @@ class HairImageDetector {
         label,
         'The verification service returned an unexpected response. Please retry.',
       );
+    } finally {
+      if (tempCompressedFile != null) {
+        try {
+          if (await tempCompressedFile.exists()) {
+            await tempCompressedFile.delete();
+          }
+        } catch (_) {}
+      }
     }
 
     return _unavailableResult(

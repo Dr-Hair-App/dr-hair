@@ -114,9 +114,36 @@ class DioClient {
           }
           return handler.next(response);
         },
-        onError: (DioException err, handler) {
+        onError: (DioException err, handler) async {
           if (err.requestOptions.extra['silent'] != true) {
             _stopLoading();
+          }
+
+          final requestOptions = err.requestOptions;
+          final retryCount = (requestOptions.extra['_retryCount'] as int?) ?? 0;
+          final isIdempotentGet = requestOptions.method.toUpperCase() == 'GET';
+          final retryDisabled = requestOptions.extra['disableRetry'] == true;
+          final errStatus = err.response?.statusCode;
+          final isTransientError =
+              err.type == DioExceptionType.connectionTimeout ||
+              err.type == DioExceptionType.receiveTimeout ||
+              err.type == DioExceptionType.connectionError ||
+              errStatus == 502 ||
+              errStatus == 503 ||
+              errStatus == 504;
+
+          if (isIdempotentGet &&
+              !retryDisabled &&
+              retryCount < 1 &&
+              isTransientError) {
+            requestOptions.extra['_retryCount'] = retryCount + 1;
+            await Future<void>.delayed(const Duration(milliseconds: 350));
+            try {
+              final retriedResponse = await dio.fetch<dynamic>(requestOptions);
+              return handler.resolve(retriedResponse);
+            } on DioException catch (retryErr) {
+              return handler.next(retryErr);
+            } catch (_) {}
           }
 
           final statusCode = err.response?.statusCode;

@@ -114,6 +114,8 @@ class HomeSummaryCubit extends Cubit<HomeSummaryState> {
             clearErrorMessage: true,
           ),
         );
+        // Silently pre-warm clinical record cache for Care and Treatment tabs.
+        _prefetchClinicalRecord(activeToken);
       }
     } catch (e) {
       if (!isClosed) {
@@ -126,6 +128,14 @@ class HomeSummaryCubit extends Cubit<HomeSummaryState> {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _prefetchClinicalRecord(String token) async {
+    try {
+      await _clinicalApi.getClinicalRecord(token);
+    } catch (_) {
+      // Best-effort background prefetch only.
     }
   }
 
