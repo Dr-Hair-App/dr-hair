@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'core/constants/app_strings.dart';
+import 'core/location/user_location_service.dart';
 import 'core/notifications/firebase_push_service.dart';
 import 'core/services/crashlytics_service.dart';
 import 'core/routes/app_router.dart';
@@ -50,13 +51,18 @@ Future<void> main() async {
   }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await CrashlyticsService.initialize();
-  await FirebasePushService.initialize();
   await AppLocalCache.initialize();
   Bloc.observer = AppBlocObserver();
 
-  // Render Flutter's first frame before waiting for the platform orientation
-  // channel. A delayed native response should not leave the launch screen up.
+  // Render Flutter's first frame before waiting for non-critical platform
+  // channels (orientation lock and push messaging setup).
   runApp(const MyApp());
+
+  unawaited(
+    FirebasePushService.initialize().catchError((Object error) {
+      debugPrint('Could not initialize Firebase push messaging: $error');
+    }),
+  );
 
   unawaited(
     SystemChrome.setPreferredOrientations([
@@ -88,6 +94,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(
+      UserLocationService.instance.detectLocation().then((changed) {
+        if (!mounted) return;
+        if (changed) {
+          context.read<AppConfigCubit?>()?.loadConfig(force: true);
+        }
+        final resolvedCity = UserLocationService.instance.city;
+        if (resolvedCity.isNotEmpty) {
+          context.read<AuthCubit?>()?.syncDetectedCity(resolvedCity);
+        }
+      }).catchError((_) {}),
+    );
     _notificationsCubit = NotificationsCubit();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _initPushNotifications();

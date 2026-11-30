@@ -239,8 +239,7 @@ class _HomeViewState extends State<HomeView>
   }
 
   Widget _revealSection(int index, Widget child) {
-    return FadeTransition(
-      opacity: _sectionOpacity[index],
+    return RepaintBoundary(
       child: SlideTransition(position: _sectionPosition[index], child: child),
     );
   }

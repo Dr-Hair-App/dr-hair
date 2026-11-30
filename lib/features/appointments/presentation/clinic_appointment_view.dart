@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/location/user_location_service.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/storage/app_local_cache.dart';
 import '../../../core/widgets/app_button.dart';
@@ -53,6 +54,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
   };
   bool _didLoadAppointments = false;
   bool _didLoadSchedule = false;
+  bool _didCheckLocationAvailability = false;
   bool _saving = false;
 
   String get _clinicName =>
@@ -78,6 +80,54 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
         .join(' · ');
   }
 
+  Future<void> _checkLocationAvailability() async {
+    final appConfigCubit = context.read<AppConfigCubit?>();
+    if (appConfigCubit == null) return;
+    await appConfigCubit.loadConfig();
+    if (!mounted) return;
+    final rule = appConfigCubit.state.locationRuleFor('clinic_appointment');
+    if (rule == null || rule.allowedCities.isEmpty || rule.locationMatched) {
+      return;
+    }
+
+    final userCity = UserLocationService.instance.city;
+    final providedLocation = rule.serviceLocation.isNotEmpty
+        ? rule.serviceLocation
+        : rule.allowedCities.join(', ');
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Not Available in Your Location'),
+        content: Text(
+          rule.allowTravelOptIn
+              ? 'This appointment is not available at your location${userCity.isNotEmpty ? ' ($userCity)' : ''}. Are you comfortable to go to this provided location ($providedLocation)?'
+              : 'Physical clinic appointments are currently only available in $providedLocation and are not available in your area.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(rule.allowTravelOptIn ? 'No, Go Back' : 'Go Back'),
+          ),
+          if (rule.allowTravelOptIn)
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Yes, Book'),
+            ),
+        ],
+      ),
+    );
+
+    if (confirmed != true && mounted) {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        Navigator.of(context).maybePop();
+      }
+    }
+  }
+
   @override
   void dispose() {
     _reasonController.dispose();
@@ -89,6 +139,12 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
     super.didChangeDependencies();
     tz_data.initializeTimeZones();
     context.read<AppConfigCubit?>()?.loadConfig();
+    if (!_didCheckLocationAvailability) {
+      _didCheckLocationAvailability = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkLocationAvailability();
+      });
+    }
     if (!_didLoadSchedule) {
       _didLoadSchedule = true;
       _loadClinicSchedule();

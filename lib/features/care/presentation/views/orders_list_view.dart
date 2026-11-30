@@ -83,26 +83,23 @@ class _OrdersListViewState extends State<OrdersListView>
 
   String _formatDate(String rawDate) {
     if (rawDate.trim().isEmpty) return 'Recent order';
-    try {
-      final dt = DateTime.parse(rawDate);
-      const months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-      ];
-      return '${dt.day} ${months[dt.month - 1]}, ${dt.year}';
-    } catch (_) {
-      return rawDate;
-    }
+    final dt = DateTime.tryParse(rawDate);
+    if (dt == null) return rawDate;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${dt.day} ${months[dt.month - 1]}, ${dt.year}';
   }
 
   Color _getStatusColor(String status) {

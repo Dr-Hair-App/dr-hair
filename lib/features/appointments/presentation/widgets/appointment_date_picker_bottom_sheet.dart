@@ -366,7 +366,8 @@ class _AppointmentDatePickerBottomSheetState
   String _slot24Hour(String slot) {
     final parts = slot.split(' ');
     final time = parts.first.split(':');
-    var hour = int.parse(time[0]);
+    if (time.length < 2) return '00:00';
+    var hour = int.tryParse(time[0]) ?? 0;
     if (parts.length > 1 && parts[1] == 'PM' && hour != 12) hour += 12;
     if (parts.length > 1 && parts[1] == 'AM' && hour == 12) hour = 0;
     return '${hour.toString().padLeft(2, '0')}:${time[1]}';
@@ -419,8 +420,9 @@ class _AppointmentDatePickerBottomSheetState
   int _minutesFromFormattedSlot(String slot) {
     final parts = slot.split(' ');
     final time = parts.first.split(':');
-    var hour = int.parse(time[0]);
-    final minute = int.parse(time[1]);
+    if (time.length < 2) return 0;
+    var hour = int.tryParse(time[0]) ?? 0;
+    final minute = int.tryParse(time[1]) ?? 0;
     if (parts.length > 1 && parts[1] == 'PM' && hour != 12) hour += 12;
     if (parts.length > 1 && parts[1] == 'AM' && hour == 12) hour = 0;
     return hour * 60 + minute;
@@ -437,8 +439,8 @@ class _AppointmentDatePickerBottomSheetState
   DateTime _combineDateAndTime(DateTime date, String slot) {
     final parts = slot.split(' ');
     final time = parts.first.split(':');
-    var hour = int.parse(time[0]);
-    final minute = int.parse(time[1]);
+    var hour = time.isNotEmpty ? (int.tryParse(time[0]) ?? 0) : 0;
+    final minute = time.length > 1 ? (int.tryParse(time[1]) ?? 0) : 0;
     if (parts.length > 1 && parts[1] == 'PM' && hour != 12) hour += 12;
     if (parts.length > 1 && parts[1] == 'AM' && hour == 12) hour = 0;
     try {

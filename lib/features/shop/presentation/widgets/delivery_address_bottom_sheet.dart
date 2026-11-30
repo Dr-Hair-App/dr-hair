@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/location/user_location_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_form_field.dart';
 import '../../data/models/delivery_address_model.dart';
@@ -72,6 +73,7 @@ class _DeliveryAddressBottomSheetState
   late TextEditingController _stateController;
   late TextEditingController _pinController;
   String _selectedTag = 'Home';
+  bool _locatingAddress = false;
 
   @override
   void initState() {
@@ -110,9 +112,12 @@ class _DeliveryAddressBottomSheetState
           _activeAddress?.phone.replaceAll('+91 ', '') ?? '9876543210';
       _houseController.clear();
       _streetController.clear();
-      _cityController.text = 'Jaipur';
-      _stateController.text = 'Rajasthan';
-      _pinController.text = '302020';
+      final detectedCity = UserLocationService.instance.city;
+      final detectedState = UserLocationService.instance.state;
+      _cityController.text = detectedCity.isNotEmpty ? detectedCity : 'Jaipur';
+      _stateController.text =
+          detectedState.isNotEmpty ? detectedState : 'Rajasthan';
+      _pinController.text = detectedCity.isEmpty ? '302020' : '';
       _selectedTag = 'Home';
       _isEditingOrAdding = true;
     });
@@ -131,6 +136,48 @@ class _DeliveryAddressBottomSheetState
       _selectedTag = address.tag;
       _isEditingOrAdding = true;
     });
+  }
+
+  Future<void> _autofillCurrentLocation() async {
+    if (_locatingAddress) return;
+    setState(() => _locatingAddress = true);
+    try {
+      final resolved = await UserLocationService.instance
+          .detectCurrentAddress();
+      if (!mounted) return;
+      if (resolved == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not fetch current location. Please check location permission or enter address manually.',
+            ),
+          ),
+        );
+        return;
+      }
+      setState(() {
+        if (resolved.houseNumber.isNotEmpty &&
+            _houseController.text.trim().isEmpty) {
+          _houseController.text = resolved.houseNumber;
+        }
+        if (resolved.street.isNotEmpty) {
+          _streetController.text = resolved.street;
+        }
+        if (resolved.city.isNotEmpty) {
+          _cityController.text = resolved.city;
+        }
+        if (resolved.state.isNotEmpty) {
+          _stateController.text = resolved.state;
+        }
+        if (resolved.pincode.isNotEmpty) {
+          _pinController.text = resolved.pincode;
+        }
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _locatingAddress = false);
+      }
+    }
   }
 
   void _saveFormAddress() {
@@ -577,7 +624,32 @@ class _DeliveryAddressBottomSheetState
               );
             }).toList(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          OutlinedButton.icon(
+            onPressed: _locatingAddress ? null : _autofillCurrentLocation,
+            icon: _locatingAddress
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(LucideIcons.locateFixed, size: 16),
+            label: Text(
+              _locatingAddress
+                  ? 'Detecting current location...'
+                  : 'Use Current Location',
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+          ),
+          const SizedBox(height: 14),
 
           // Full Name & Phone
           _buildTextField(

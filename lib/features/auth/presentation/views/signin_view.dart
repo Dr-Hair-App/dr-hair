@@ -900,7 +900,16 @@ class _SigninViewState extends State<SigninView>
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      resendTimer?.cancel();
+      phoneCtrl.dispose();
+      for (final c in otpCtrls) {
+        c.dispose();
+      }
+      for (final f in otpNodes) {
+        f.dispose();
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1197,7 +1206,12 @@ class _SigninViewState extends State<SigninView>
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      resendTimer?.cancel();
+      loginCtrl.dispose();
+      otpCtrl.dispose();
+      newPassCtrl.dispose();
+    });
   }
 
   // ---------------------------------------------------------------------------

@@ -63,6 +63,9 @@ class PatientClinicalApi {
     _clinicalRecordRequests[requestKey] = request;
     try {
       final result = await request;
+      if (_clinicalRecordCache.length >= 8) {
+        _clinicalRecordCache.remove(_clinicalRecordCache.keys.first);
+      }
       _clinicalRecordCache[requestKey] = _CachedPayload(
         data: result,
         fetchedAt: DateTime.now(),
@@ -104,6 +107,9 @@ class PatientClinicalApi {
     _homeSummaryRequests[requestKey] = request;
     try {
       final result = await request;
+      if (_homeSummaryCache.length >= 8) {
+        _homeSummaryCache.remove(_homeSummaryCache.keys.first);
+      }
       _homeSummaryCache[requestKey] = _CachedPayload(
         data: result,
         fetchedAt: DateTime.now(),

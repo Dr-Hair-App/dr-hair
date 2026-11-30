@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../constants/api_endpoints.dart';
+import '../location/user_location_service.dart';
 import '../session/session_coordinator.dart';
 import '../storage/secure_session_store.dart';
 import 'failure.dart';
@@ -70,6 +71,11 @@ class DioClient {
                 options.headers['Authorization'] = 'Bearer ${token.trim()}';
               }
             } catch (_) {}
+          }
+
+          // Attach user location headers (X-User-City, X-User-State) if resolved
+          for (final entry in UserLocationService.instance.headers.entries) {
+            options.headers.putIfAbsent(entry.key, () => entry.value);
           }
 
           if (options.extra['silent'] != true) {

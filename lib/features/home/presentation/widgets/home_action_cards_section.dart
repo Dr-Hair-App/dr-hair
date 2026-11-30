@@ -720,7 +720,7 @@ class HomeActionCardsSection extends StatelessWidget {
                     Text(
                       card.title,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primaryDark,
                       ),

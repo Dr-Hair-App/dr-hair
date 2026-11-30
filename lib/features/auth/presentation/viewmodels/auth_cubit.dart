@@ -7,7 +7,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../../../../core/location/user_location_service.dart';
 import '../../../../core/notifications/firebase_push_service.dart';
+import '../../../treatment/data/patient_clinical_api.dart';
 import '../../domain/models/user_model.dart';
 import '../../domain/repositories/auth_repository.dart';
 import 'auth_state.dart';
@@ -66,6 +68,14 @@ class AuthCubit extends Cubit<AuthState> {
           accessToken: result.token,
         ).then<void>((_) {}),
       );
+    }
+    if (result.isRegistered && result.user != null) {
+      final profileCity = result.user!.city?.trim() ?? '';
+      if (profileCity.isNotEmpty) {
+        UserLocationService.instance.hydrateFromProfile(city: profileCity);
+      } else if (UserLocationService.instance.city.isNotEmpty) {
+        unawaited(syncDetectedCity(UserLocationService.instance.city));
+      }
     }
     return true;
   }
@@ -722,6 +732,30 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  Future<void> syncDetectedCity(String detectedCity) async {
+    final cleanCity = detectedCity.trim();
+    final current = state.user;
+    if (current == null ||
+        state.status != AuthStatus.authenticated ||
+        state.isGuest) {
+      return;
+    }
+    final profileCity = current.city?.trim() ?? '';
+    if (profileCity.isNotEmpty) {
+      UserLocationService.instance.hydrateFromProfile(city: profileCity);
+      return;
+    }
+    if (cleanCity.isEmpty || repository == null) return;
+    try {
+      final updated = await repository!.updateProfile(city: cleanCity);
+      if (!isClosed) {
+        emit(state.copyWith(user: updated));
+      }
+    } catch (_) {
+      // Best-effort silent profile sync; never surface background location errors.
+    }
+  }
+
   Future<bool> updateProfile({
     String? name,
     String? email,
@@ -813,6 +847,8 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> signOut() async {
     _countdownTimer?.cancel();
     final currentToken = state.sessionToken;
+    PatientClinicalApi.clearMemoryCache();
+    UserLocationService.instance.clearSessionCache();
     emit(const AuthState(status: AuthStatus.unauthenticated));
     if (currentToken != null && currentToken.isNotEmpty) {
       unawaited(

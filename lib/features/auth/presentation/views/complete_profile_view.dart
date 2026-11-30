@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/location/user_location_service.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/storage/secure_session_store.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -135,7 +136,12 @@ class _CompleteProfileSheetContentState
     _ageController = TextEditingController(
       text: user?.age != null ? '${user!.age}' : '',
     );
-    _cityController = TextEditingController(text: user?.city ?? '');
+    final existingCity = user?.city?.trim() ?? '';
+    _cityController = TextEditingController(
+      text: existingCity.isNotEmpty
+          ? existingCity
+          : UserLocationService.instance.city,
+    );
     _occupationController = TextEditingController(text: user?.occupation ?? '');
     final existingGender = user?.gender?.trim().toLowerCase();
     _gender = null;

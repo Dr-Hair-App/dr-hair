@@ -384,23 +384,14 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
                       child: Stack(
                         children: [
                           Container(
-                            width: 108,
-                            height: 108,
+                            width: 90,
+                            height: 90,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: AppColors.primary,
                                 width: 3,
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.18,
-                                  ),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
                             ),
                             child: _buildAvatarImage(),
                           ),
@@ -414,7 +405,7 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: Colors.white,
-                                  width: 2.5,
+                                  width: 2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(

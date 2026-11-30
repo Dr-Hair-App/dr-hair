@@ -15,6 +15,8 @@ class AppConfigCubit extends Cubit<AppConfigState> {
       super(
         AppConfigState(
           features: (repository ?? AppConfigRepository()).getCachedFeatures(),
+          featureDetails: (repository ?? AppConfigRepository())
+              .getCachedFeatureDetails(),
           appointmentBilling: (repository ?? AppConfigRepository())
               .getCachedBillingConfig(),
         ),
@@ -50,6 +52,7 @@ class AppConfigCubit extends Cubit<AppConfigState> {
       emit(
         state.copyWith(
           features: bundle.features,
+          featureDetails: bundle.featureDetails,
           appointmentBilling: bundle.appointmentBilling,
           versionCheck: bundle.versionCheck,
           isLoading: false,

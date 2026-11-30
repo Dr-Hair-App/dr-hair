@@ -72,6 +72,8 @@ dependencies:
   crypto: ^3.0.8
   flutter_inappwebview: ^6.2.0-beta.3
   flutter_cashfree_pg_sdk: ^2.4.0
+  geolocator: ^14.0.1
+  geocoding: ^5.0.1
 
 dev_dependencies:
   flutter_test:

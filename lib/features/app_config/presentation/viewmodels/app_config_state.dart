@@ -121,9 +121,63 @@ class AppVersionCheck extends Equatable {
   List<Object?> get props => [updateRequired, updateAvailable, maintenanceMode, maintenanceMessage, latestVersion, minVersion, downloadUrl, releaseNotes, updateMessage];
 }
 
+class FeatureLocationRule extends Equatable {
+  final bool enabled;
+  final bool effectiveEnabled;
+  final bool locationMatched;
+  final List<String> allowedCities;
+  final String serviceLocation;
+  final bool allowTravelOptIn;
+
+  const FeatureLocationRule({
+    this.enabled = true,
+    this.effectiveEnabled = true,
+    this.locationMatched = true,
+    this.allowedCities = const [],
+    this.serviceLocation = '',
+    this.allowTravelOptIn = false,
+  });
+
+  factory FeatureLocationRule.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const FeatureLocationRule();
+    final rawCities = json['allowed_cities'];
+    final cities = rawCities is List
+        ? rawCities.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : const <String>[];
+    return FeatureLocationRule(
+      enabled: json['enabled'] != false,
+      effectiveEnabled: json['effective_enabled'] != false,
+      locationMatched: json['location_matched'] != false,
+      allowedCities: cities,
+      serviceLocation: json['service_location']?.toString().trim() ?? '',
+      allowTravelOptIn: json['allow_travel_opt_in'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'effective_enabled': effectiveEnabled,
+    'location_matched': locationMatched,
+    'allowed_cities': allowedCities,
+    'service_location': serviceLocation,
+    'allow_travel_opt_in': allowTravelOptIn,
+  };
+
+  @override
+  List<Object?> get props => [
+    enabled,
+    effectiveEnabled,
+    locationMatched,
+    allowedCities,
+    serviceLocation,
+    allowTravelOptIn,
+  ];
+}
+
 /// State containing live feature flag availability for the Dr. Hair app.
 class AppConfigState extends Equatable {
   final Map<String, bool> features;
+  final Map<String, FeatureLocationRule> featureDetails;
   final AppointmentBillingConfig appointmentBilling;
   final AppVersionCheck versionCheck;
   final bool isLoading;
@@ -140,6 +194,7 @@ class AppConfigState extends Equatable {
       'reminders': true,
       'reports': true,
     },
+    this.featureDetails = const <String, FeatureLocationRule>{},
     this.appointmentBilling = const AppointmentBillingConfig(),
     this.versionCheck = const AppVersionCheck(),
     this.isLoading = false,
@@ -152,8 +207,11 @@ class AppConfigState extends Equatable {
     return features[key] ?? defaultValue;
   }
 
+  FeatureLocationRule? locationRuleFor(String key) => featureDetails[key];
+
   AppConfigState copyWith({
     Map<String, bool>? features,
+    Map<String, FeatureLocationRule>? featureDetails,
     AppointmentBillingConfig? appointmentBilling,
     AppVersionCheck? versionCheck,
     bool? isLoading,
@@ -161,6 +219,7 @@ class AppConfigState extends Equatable {
   }) {
     return AppConfigState(
       features: features ?? this.features,
+      featureDetails: featureDetails ?? this.featureDetails,
       appointmentBilling: appointmentBilling ?? this.appointmentBilling,
       versionCheck: versionCheck ?? this.versionCheck,
       isLoading: isLoading ?? this.isLoading,
@@ -169,5 +228,5 @@ class AppConfigState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [features, appointmentBilling, versionCheck, isLoading, error];
+  List<Object?> get props => [features, featureDetails, appointmentBilling, versionCheck, isLoading, error];
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:dr_hair/features/appointments/data/patient_appointment_api.dart';
 import 'package:dr_hair/features/appointments/presentation/widgets/appointment_date_picker_bottom_sheet.dart';
 
@@ -65,7 +66,8 @@ void main() {
     'appointment picker automatically assigns earliest open slot for selected date and allows reason selection',
     (tester) async {
       AppointmentDatePickerBottomSheet.clearAvailabilityCache();
-      var date = DateTime.now().add(const Duration(days: 2));
+      final now = DateTime.now();
+      var date = now.add(const Duration(days: 2));
       while (date.weekday == DateTime.sunday) {
         date = date.add(const Duration(days: 1));
       }
@@ -82,6 +84,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      if (date.month != now.month) {
+        await tester.tap(find.byIcon(LucideIcons.chevronRight));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text(date.day.toString()));
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView), const Offset(0, -420));
@@ -102,9 +108,13 @@ void main() {
     'appointment picker marks dates exceeding daily limit as Full and shows alert',
     (tester) async {
       AppointmentDatePickerBottomSheet.clearAvailabilityCache();
-      var date = DateTime.now().add(const Duration(days: 2));
+      final now = DateTime.now();
+      var date = now.add(const Duration(days: 2));
+      if (date.month != now.month) {
+        date = DateTime(now.year, now.month, now.day);
+      }
       while (date.weekday == DateTime.sunday) {
-        date = date.add(const Duration(days: 1));
+        date = date.subtract(const Duration(days: 1));
       }
       final dateKey =
           '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

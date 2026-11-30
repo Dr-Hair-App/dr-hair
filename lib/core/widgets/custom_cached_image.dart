@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import '../constants/app_colors.dart';
 
@@ -76,27 +75,13 @@ class CustomCachedImage extends StatelessWidget {
         memCacheWidth: resolvedMemCacheWidth,
         memCacheHeight: memCacheHeight,
         fit: fit,
-        placeholder: (context, url) {
-          final isTesting =
-              WidgetsBinding.instance.runtimeType.toString().contains('Test');
-          if (isTesting) {
-            return placeholderWidget ??
-                Container(
-                  width: width,
-                  height: height,
-                  color: AppColors.border,
-                );
-          }
-          return placeholderWidget ??
-              Skeletonizer(
-                enabled: true,
-                child: Container(
-                  width: width,
-                  height: height,
-                  color: AppColors.border,
-                ),
-              );
-        },
+        placeholder: (context, url) =>
+            placeholderWidget ??
+            Container(
+              width: width,
+              height: height,
+              color: AppColors.primary5,
+            ),
         errorWidget: (context, url, error) =>
             errorWidget ??
             Container(
