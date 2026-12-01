@@ -544,7 +544,8 @@ class _CheckoutViewState extends State<CheckoutView> {
           : <String, dynamic>{};
       if (_selectedPaymentGateway == 'cashfree' ||
           _selectedPaymentGateway == 'online') {
-        final intent = result['paymentIntent'] ??
+        final intent =
+            result['paymentIntent'] ??
             result['payment_intent'] ??
             rawOrder['payment'];
         if (intent is! Map) {
@@ -555,9 +556,8 @@ class _CheckoutViewState extends State<CheckoutView> {
         final intentMap = Map<String, dynamic>.from(intent);
         if (!intentMap.containsKey('orderId') &&
             !intentMap.containsKey('order_id')) {
-          final rawOrderId = rawOrder['order_id'] ??
-              result['orderId'] ??
-              result['order_id'];
+          final rawOrderId =
+              rawOrder['order_id'] ?? result['orderId'] ?? result['order_id'];
           if (rawOrderId != null) {
             intentMap['orderId'] = rawOrderId.toString();
           }
@@ -670,8 +670,8 @@ class _CheckoutViewState extends State<CheckoutView> {
                     const Text(
                       'PAYMENT NEEDS CONFIRMATION',
                       style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
                         color: AppColors.secondaryDark,
                       ),
@@ -709,7 +709,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                   'DELIVERY ADDRESS',
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.secondaryDark,
                     letterSpacing: 0.8,
                   ),
@@ -732,7 +732,7 @@ class _CheckoutViewState extends State<CheckoutView> {
             const Text(
               'Select your verified delivery address. Orders are dispatched with live courier tracking.',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 height: 1.35,
                 color: AppColors.secondaryDark,
               ),
@@ -779,7 +779,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                                   'Delivery address required',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.primaryDark,
                                   ),
                                 ),
@@ -787,7 +787,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                                 Text(
                                   'Add a saved address before placing an order.',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     color: AppColors.secondaryDark,
                                     height: 1.4,
                                   ),
@@ -828,7 +828,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                                       _selectedAddress!.name,
                                       style: const TextStyle(
                                         fontSize: 14,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         color: AppColors.primaryDark,
                                       ),
                                     ),
@@ -845,8 +845,8 @@ class _CheckoutViewState extends State<CheckoutView> {
                                       child: Text(
                                         _selectedAddress!.tag.toUpperCase(),
                                         style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
                                           color: Color(0xFF1D4ED8),
                                         ),
                                       ),
@@ -891,7 +891,7 @@ class _CheckoutViewState extends State<CheckoutView> {
               'PAYMENT METHOD',
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.secondaryDark,
                 letterSpacing: 0.8,
               ),
@@ -915,8 +915,7 @@ class _CheckoutViewState extends State<CheckoutView> {
             const SizedBox(height: 8),
             _PaymentMethodCard(
               title: 'Pay Online (Cashfree)',
-              subtitle:
-                  'Cards, UPI and wallets through secure test checkout.',
+              subtitle: 'Pay by card, UPI or wallet.',
               icon: LucideIcons.creditCard,
               selected: _selectedPaymentGateway == 'cashfree',
               enabled: true,
@@ -1031,7 +1030,7 @@ class _CheckoutViewState extends State<CheckoutView> {
                     child: Text(
                       'Orders are verified with server-determined pricing and inventory is reserved atomically upon placement.',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: AppColors.secondaryDark,
                         height: 1.35,
                       ),
@@ -1119,7 +1118,7 @@ class _SummaryRow extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: isTotal ? 14 : 12,
-              fontWeight: isTotal ? FontWeight.w800 : FontWeight.w500,
+              fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
               color: isTotal ? AppColors.primaryDark : AppColors.secondaryDark,
             ),
           ),
@@ -1181,14 +1180,14 @@ class _PaymentMethodCard extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: color,
                     ),
                   ),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       color: AppColors.secondaryDark,
                     ),
                   ),

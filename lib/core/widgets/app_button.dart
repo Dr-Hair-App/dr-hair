@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_motion.dart';
 
 /// Available visual styles for [AppButton].
 enum AppButtonVariant { filled, outlined, tonal, ghost }
@@ -86,12 +87,12 @@ class _AppButtonState extends State<AppButton> {
     widget.onPressed?.call();
   }
 
-  static const double _defaultHeight = 54;
+  static const double _defaultHeight = 52;
   static const EdgeInsetsGeometry _defaultPadding = EdgeInsets.symmetric(
-    horizontal: 12,
-    vertical: 5,
+    horizontal: 16,
+    vertical: 8,
   );
-  static const double _defaultFontSize = 13;
+  static const double _defaultFontSize = 14;
 
   Color _resolveBackgroundColor(BuildContext context) {
     if (widget.backgroundColor != null) {
@@ -157,23 +158,19 @@ class _AppButtonState extends State<AppButton> {
   @override
   Widget build(BuildContext context) {
     final bool disableMotion = MediaQuery.disableAnimationsOf(context);
-    final Duration motionDuration = disableMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 140);
+    final Duration motionDuration = AppMotion.duration(context, AppMotion.fast);
 
     final Color bgColor = _resolveBackgroundColor(context);
     final Color fgColor = _resolveForegroundColor(context);
     final BorderSide borderSide = _resolveBorderSide(context);
     final BorderRadius effectiveRadius =
-        widget.borderRadius ?? BorderRadius.circular(16);
+        widget.borderRadius ?? BorderRadius.circular(12);
 
     final TextStyle effectiveTextStyle =
         (widget.textStyle ??
                 TextStyle(
-                  fontFamily: 'Inter',
                   fontSize: _defaultFontSize,
                   fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
                 ))
             .copyWith(color: fgColor);
 
@@ -187,7 +184,7 @@ class _AppButtonState extends State<AppButton> {
               : widget.text),
       liveRegion: widget.isLoading,
       child: AnimatedScale(
-        scale: _isPressed && !_effectiveDisabled ? 0.96 : 1.0,
+        scale: _isPressed && !_effectiveDisabled ? 0.97 : 1.0,
         duration: motionDuration,
         curve: Curves.easeOutCubic,
         child: Container(
@@ -250,7 +247,7 @@ class _AppButtonState extends State<AppButton> {
                                       style: effectiveTextStyle,
                                       textAlign: TextAlign.center,
                                       overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
+                                      maxLines: 2,
                                     ),
                                   ),
                                 if (widget.trailingIcon != null) ...[

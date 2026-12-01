@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/apple_bottom_sheet.dart';
@@ -322,11 +323,14 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
     setState(() => _isSaving = true);
     HapticFeedback.mediumImpact();
 
-    final category =
-        _treatmentType.isNotEmpty ? _treatmentType : 'Care Routine';
-    final effectiveDays =
-        _selectedDays.isNotEmpty ? _selectedDays : const [1, 2, 3, 4, 5, 6, 7];
-    final effectiveTime = _selectedTime ??
+    final category = _treatmentType.isNotEmpty
+        ? _treatmentType
+        : 'Care Routine';
+    final effectiveDays = _selectedDays.isNotEmpty
+        ? _selectedDays
+        : const [1, 2, 3, 4, 5, 6, 7];
+    final effectiveTime =
+        _selectedTime ??
         widget.initialTime ??
         const TimeOfDay(hour: 20, minute: 0);
 
@@ -439,7 +443,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                 'Delete this reminder?',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -595,7 +599,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                           'Select Time',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -610,7 +614,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                             style: TextStyle(
                               fontSize: 15,
                               color: AppColors.primary,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -669,10 +673,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
             builder: (context, animVal, child) {
               return Transform.translate(
                 offset: Offset(0, 16 * (1 - animVal)),
-                child: Opacity(
-                  opacity: animVal,
-                  child: child,
-                ),
+                child: Opacity(opacity: animVal, child: child),
               );
             },
             child: Column(
@@ -708,10 +709,12 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          _isEditing ? 'Edit Care Reminder' : 'Add Care Reminder',
+                          _isEditing
+                              ? 'Edit Care Reminder'
+                              : 'Add Care Reminder',
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                             letterSpacing: -0.2,
                           ),
@@ -898,8 +901,11 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                 padding: const EdgeInsets.only(right: 8),
                                 child: AnimatedScale(
                                   scale: isSelected ? 1.03 : 1.0,
-                                  duration: const Duration(milliseconds: 200),
-                                  curve: Curves.easeOutBack,
+                                  duration: AppMotion.duration(
+                                    context,
+                                    AppMotion.standard,
+                                  ),
+                                  curve: AppMotion.easeOut,
                                   child: Material(
                                     color: Colors.transparent,
                                     child: InkWell(
@@ -907,8 +913,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                       onTap: () {
                                         HapticFeedback.selectionClick();
                                         setState(() {
-                                          _treatmentType =
-                                              isSelected ? '' : type;
+                                          _treatmentType = isSelected
+                                              ? ''
+                                              : type;
                                         });
                                       },
                                       child: AnimatedContainer(
@@ -924,8 +931,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                           color: isSelected
                                               ? AppColors.primary
                                               : Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                           border: Border.all(
                                             color: isSelected
                                                 ? AppColors.primary
@@ -936,7 +944,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                               ? [
                                                   BoxShadow(
                                                     color: AppColors.primary
-                                                        .withValues(alpha: 0.28),
+                                                        .withValues(
+                                                          alpha: 0.28,
+                                                        ),
                                                     blurRadius: 8,
                                                     offset: const Offset(0, 3),
                                                   ),
@@ -1048,8 +1058,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                 boxShadow: _selectedTime != null
                                     ? [
                                         BoxShadow(
-                                          color: AppColors.primary
-                                              .withValues(alpha: 0.08),
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.08,
+                                          ),
                                           blurRadius: 8,
                                           offset: const Offset(0, 2),
                                         ),
@@ -1070,8 +1081,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                                   alpha: 0.12,
                                                 )
                                               : const Color(0xFFF1F5F9),
-                                          borderRadius:
-                                              BorderRadius.circular(9),
+                                          borderRadius: BorderRadius.circular(
+                                            9,
+                                          ),
                                         ),
                                         child: Icon(
                                           LucideIcons.clock,
@@ -1094,7 +1106,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                               fontSize: _selectedTime != null
                                                   ? 17
                                                   : 14.5,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w700,
                                               color: _selectedTime != null
                                                   ? AppColors.primaryDark
                                                   : AppColors.textSecondary,
@@ -1164,15 +1176,19 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                               final time = slot['time'] as TimeOfDay;
                               final label = slot['label'] as String;
                               final icon = slot['icon'] as IconData;
-                              final isPicked = _selectedTime != null &&
+                              final isPicked =
+                                  _selectedTime != null &&
                                   _selectedTime!.hour == time.hour &&
                                   _selectedTime!.minute == time.minute;
                               return Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: AnimatedScale(
                                   scale: isPicked ? 1.03 : 1.0,
-                                  duration: const Duration(milliseconds: 200),
-                                  curve: Curves.easeOutBack,
+                                  duration: AppMotion.duration(
+                                    context,
+                                    AppMotion.standard,
+                                  ),
+                                  curve: AppMotion.easeOut,
                                   child: Material(
                                     color: Colors.transparent,
                                     child: InkWell(
@@ -1180,7 +1196,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                       onTap: () {
                                         HapticFeedback.selectionClick();
                                         setState(() {
-                                          _selectedTime = isPicked ? null : time;
+                                          _selectedTime = isPicked
+                                              ? null
+                                              : time;
                                         });
                                       },
                                       child: AnimatedContainer(
@@ -1196,8 +1214,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                           color: isPicked
                                               ? AppColors.primary
                                               : Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           border: Border.all(
                                             color: isPicked
                                                 ? AppColors.primary
@@ -1212,8 +1231,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                                           alpha: 0.25,
                                                         ),
                                                     blurRadius: 6,
-                                                    offset:
-                                                        const Offset(0, 2),
+                                                    offset: const Offset(0, 2),
                                                   ),
                                                 ]
                                               : [],
@@ -1290,7 +1308,7 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: _selectedDays.length == 7
-                                              ? FontWeight.w800
+                                              ? FontWeight.w700
                                               : FontWeight.w600,
                                           color: _selectedDays.length == 7
                                               ? AppColors.primary
@@ -1301,8 +1319,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                   ),
                                   const Text(
                                     ' · ',
-                                    style:
-                                        TextStyle(color: AppColors.textMuted),
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                    ),
                                   ),
                                   GestureDetector(
                                     onTap: () =>
@@ -1313,7 +1332,8 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: _selectedDays.length == 5 &&
+                                        color:
+                                            _selectedDays.length == 5 &&
                                                 _selectedDays.every(
                                                   (d) => d <= 5,
                                                 )
@@ -1327,14 +1347,15 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                         'Weekdays',
                                         style: TextStyle(
                                           fontSize: 11.5,
-                                          fontWeight: _selectedDays.length ==
-                                                      5 &&
+                                          fontWeight:
+                                              _selectedDays.length == 5 &&
                                                   _selectedDays.every(
                                                     (d) => d <= 5,
                                                   )
-                                              ? FontWeight.w800
+                                              ? FontWeight.w700
                                               : FontWeight.w600,
-                                          color: _selectedDays.length == 5 &&
+                                          color:
+                                              _selectedDays.length == 5 &&
                                                   _selectedDays.every(
                                                     (d) => d <= 5,
                                                   )
@@ -1346,8 +1367,9 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                   ),
                                   const Text(
                                     ' · ',
-                                    style:
-                                        TextStyle(color: AppColors.textMuted),
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                    ),
                                   ),
                                   GestureDetector(
                                     onTap: () => _setPresetDays([1, 3, 5]),
@@ -1357,7 +1379,8 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: _selectedDays.length == 3 &&
+                                        color:
+                                            _selectedDays.length == 3 &&
                                                 _selectedDays.contains(1) &&
                                                 _selectedDays.contains(3) &&
                                                 _selectedDays.contains(5)
@@ -1371,235 +1394,243 @@ class _AddReminderBottomSheetState extends State<AddReminderBottomSheet> {
                                         'Alt Days',
                                         style: TextStyle(
                                           fontSize: 11.5,
-                                          fontWeight: _selectedDays.length ==
-                                                      3 &&
+                                          fontWeight:
+                                              _selectedDays.length == 3 &&
                                                   _selectedDays.contains(1) &&
                                                   _selectedDays.contains(3) &&
                                                   _selectedDays.contains(5)
-                                              ? FontWeight.w800
+                                              ? FontWeight.w700
                                               : FontWeight.w600,
-                                        color: _selectedDays.length == 3 &&
-                                                _selectedDays.contains(1) &&
-                                                _selectedDays.contains(3) &&
-                                                _selectedDays.contains(5)
-                                            ? AppColors.primary
-                                            : AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Row(
-                          children: List.generate(7, (index) {
-                            final dayNumber = index + 1;
-                            final isSelected =
-                                _selectedDays.contains(dayNumber);
-                            return Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  right: index < 6 ? 6 : 0,
-                                ),
-                                child: Semantics(
-                                  label:
-                                      '${_fullDayLabels[dayNumber]}, ${isSelected ? "selected" : "not selected"}',
-                                  button: true,
-                                  child: AnimatedScale(
-                                    scale: isSelected ? 1.04 : 1.0,
-                                    duration:
-                                        const Duration(milliseconds: 180),
-                                    curve: Curves.easeOutBack,
-                                    child: InkWell(
-                                      onTap: () => _toggleDay(dayNumber),
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: AnimatedContainer(
-                                        duration: const Duration(
-                                          milliseconds: 180,
-                                        ),
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          color: isSelected
+                                          color:
+                                              _selectedDays.length == 3 &&
+                                                  _selectedDays.contains(1) &&
+                                                  _selectedDays.contains(3) &&
+                                                  _selectedDays.contains(5)
                                               ? AppColors.primary
-                                              : Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? AppColors.primary
-                                                : AppColors.border,
-                                            width: isSelected ? 1.5 : 1.0,
-                                          ),
-                                          boxShadow: isSelected
-                                              ? [
-                                                  BoxShadow(
-                                                    blurRadius: 4,
-                                                    color: AppColors.primary
-                                                        .withValues(
-                                                          alpha: 0.20,
-                                                        ),
-                                                    offset:
-                                                        const Offset(0, 2),
-                                                  ),
-                                                ]
-                                              : [],
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          _dayLabels[dayNumber]!,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: isSelected
-                                                ? Colors.white
-                                                : AppColors.textPrimary,
-                                          ),
+                                              : AppColors.textSecondary,
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 6. Notes Field
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: TextField(
-                          controller: _notesController,
-                          maxLines: 2,
-                          decoration: InputDecoration(
-                            labelText: 'Optional Dosage / Application Notes',
-                            hintText: 'e.g. 1ml onto clean dry scalp before bed',
-                            prefixIcon: const Icon(
-                              LucideIcons.notepadText,
-                              size: 18,
-                            ),
-                            filled: true,
-                            fillColor: AppColors.background,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: AppColors.border,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // 7. Active Notification Switch
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _isEnabled
-                                    ? LucideIcons.bell
-                                    : LucideIcons.bellOff,
-                                size: 18,
-                                color: _isEnabled
-                                    ? AppColors.primary
-                                    : AppColors.textMuted,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Active Reminder Alert',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.primaryDark,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _isEnabled
-                                          ? 'Notification alarm scheduled'
-                                          : 'Reminder is paused',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.secondaryDark,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Switch.adaptive(
-                                value: _isEnabled,
-                                activeTrackColor: AppColors.primary,
-                                onChanged: (val) {
-                                  HapticFeedback.lightImpact();
-                                  setState(() => _isEnabled = val);
-                                },
+                                ],
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Fixed Save button with Loading State
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    top: BorderSide(color: AppColors.border, width: 0.5),
-                  ),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: AppButton(
-                      height: 48,
-                      text: _isEditing ? 'Update Reminder' : 'Save Reminder',
-                      variant: AppButtonVariant.filled,
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      isLoading: _isSaving,
-                      icon: const Icon(
-                        LucideIcons.check,
-                        size: 16,
-                        color: Colors.white,
-                      ),
-                      onPressed: _isSaving ? null : _saveReminder,
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            children: List.generate(7, (index) {
+                              final dayNumber = index + 1;
+                              final isSelected = _selectedDays.contains(
+                                dayNumber,
+                              );
+                              return Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    right: index < 6 ? 6 : 0,
+                                  ),
+                                  child: Semantics(
+                                    label:
+                                        '${_fullDayLabels[dayNumber]}, ${isSelected ? "selected" : "not selected"}',
+                                    button: true,
+                                    child: AnimatedScale(
+                                      scale: isSelected ? 1.04 : 1.0,
+                                      duration: AppMotion.duration(
+                                        context,
+                                        AppMotion.standard,
+                                      ),
+                                      curve: AppMotion.easeOut,
+                                      child: InkWell(
+                                        onTap: () => _toggleDay(dayNumber),
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          height: 42,
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : Colors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? AppColors.primary
+                                                  : AppColors.border,
+                                              width: isSelected ? 1.5 : 1.0,
+                                            ),
+                                            boxShadow: isSelected
+                                                ? [
+                                                    BoxShadow(
+                                                      blurRadius: 4,
+                                                      color: AppColors.primary
+                                                          .withValues(
+                                                            alpha: 0.20,
+                                                          ),
+                                                      offset: const Offset(
+                                                        0,
+                                                        2,
+                                                      ),
+                                                    ),
+                                                  ]
+                                                : [],
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            _dayLabels[dayNumber]!,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        // 6. Notes Field
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: TextField(
+                            controller: _notesController,
+                            maxLines: 2,
+                            decoration: InputDecoration(
+                              labelText: 'Optional Dosage / Application Notes',
+                              hintText:
+                                  'e.g. 1ml onto clean dry scalp before bed',
+                              prefixIcon: const Icon(
+                                LucideIcons.notepadText,
+                                size: 18,
+                              ),
+                              filled: true,
+                              fillColor: AppColors.background,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: AppColors.border,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // 7. Active Notification Switch
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _isEnabled
+                                      ? LucideIcons.bell
+                                      : LucideIcons.bellOff,
+                                  size: 18,
+                                  color: _isEnabled
+                                      ? AppColors.primary
+                                      : AppColors.textMuted,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Active Reminder Alert',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryDark,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _isEnabled
+                                            ? 'Notification alarm scheduled'
+                                            : 'Reminder is paused',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.secondaryDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Switch.adaptive(
+                                  value: _isEnabled,
+                                  activeTrackColor: AppColors.primary,
+                                  onChanged: (val) {
+                                    HapticFeedback.lightImpact();
+                                    setState(() => _isEnabled = val);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            ],
+                // Fixed Save button with Loading State
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      top: BorderSide(color: AppColors.border, width: 0.5),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: AppButton(
+                        height: 48,
+                        text: _isEditing ? 'Update Reminder' : 'Save Reminder',
+                        variant: AppButtonVariant.filled,
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        isLoading: _isSaving,
+                        icon: const Icon(
+                          LucideIcons.check,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        onPressed: _isSaving ? null : _saveReminder,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

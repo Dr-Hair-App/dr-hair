@@ -746,8 +746,8 @@ class AssessmentTranslations {
     'View': 'देखें',
     'Add': 'जोड़ें',
     'Connect with Doctor on WhatsApp': 'WhatsApp पर डॉक्टर से जुड़ें',
-    'Instant trichology guidance & product advice':
-        'ट्राइकोलॉजी और उत्पादों पर तुरंत सलाह',
+    'Ask the clinic for trichology and product guidance':
+        'ट्राइकोलॉजी और उत्पादों पर मार्गदर्शन के लिए क्लिनिक से संपर्क करें',
     'We couldn’t confirm current stock, so no products are being suggested. You can contact the clinic for guidance.': 'मौजूदा स्टॉक की पुष्टि नहीं हो सकी, इसलिए उत्पाद सुझाए नहीं जा रहे हैं। सलाह के लिए क्लिनिक से संपर्क करें।',
     'No matching in-stock products are available right now. Your care steps remain available above.': 'अभी मेल खाते उत्पाद स्टॉक में नहीं हैं। आपकी देखभाल के चरण ऊपर उपलब्ध हैं।',
     'Contact doctor on WhatsApp': 'WhatsApp पर डॉक्टर से संपर्क करें',

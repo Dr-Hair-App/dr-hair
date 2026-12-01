@@ -74,7 +74,7 @@ class DoctorClinicalCarePlanCard extends StatelessWidget {
                       AssessmentTranslations.t('clinical_care_plan', language),
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF14532D),
                       ),
                     ),
@@ -83,7 +83,7 @@ class DoctorClinicalCarePlanCard extends StatelessWidget {
                       Text(
                         'Prepared by $reviewer',
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: Color(0xFF15803D),
                           fontWeight: FontWeight.w600,
                         ),

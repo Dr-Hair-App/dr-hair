@@ -101,6 +101,10 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
   bool _isProcessing = false;
   String? _errorMessage;
 
+  Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 180);
+
   @override
   void initState() {
     super.initState();
@@ -195,7 +199,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           'Consultation Checkout',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                             letterSpacing: -0.2,
                           ),
@@ -263,7 +267,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           Text(
                             '$dateStr at $timeStr · Physical Clinic Visit',
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppColors.secondaryDark,
                             ),
                           ),
@@ -286,8 +290,8 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                     ? 'SELECT PAYMENT METHOD'
                     : 'BOOKING CONFIRMATION MODE',
                 style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.secondaryDark,
                   letterSpacing: 0.8,
                 ),
@@ -383,7 +387,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           'Total Payable',
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -391,7 +395,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           widget.fee <= 0 ? '₹0 FREE' : '₹${widget.fee}',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: widget.fee <= 0
                                 ? const Color(0xFF0D9488)
                                 : AppColors.primary,
@@ -422,7 +426,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           ? 'Payment is securely processed through Cashfree PG.'
                           : 'You can request changes from your appointments screen.',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: Colors.grey.shade600,
                       ),
                     ),
@@ -477,7 +481,8 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
       }),
       borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: _motionDuration,
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -526,7 +531,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: isSelected
-                                ? FontWeight.w800
+                                ? FontWeight.w700
                                 : FontWeight.w600,
                             color: isSelected
                                 ? AppColors.primaryDark
@@ -550,7 +555,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           child: Text(
                             badge,
                             style: TextStyle(
-                              fontSize: 8,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: isSelected
                                   ? Colors.white
@@ -565,7 +570,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       color: AppColors.secondaryDark,
                     ),
                   ),

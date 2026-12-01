@@ -2,15 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/app_colors.dart';
 
-/// Clean, medical-grade reusable card container for Dr. Hair.
-/// Encapsulates consistent 18-20px rounded corners, subtle shadows,
-/// border treatments, and optional touch feedback / ink ripples.
+/// Shared neutral card surface for patient-facing screens.
 class AppCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Color? color;
   final Color? borderColor;
+  final Border? border;
   final double borderWidth;
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry padding;
@@ -30,6 +29,7 @@ class AppCard extends StatelessWidget {
     this.onLongPress,
     this.color,
     this.borderColor,
+    this.border,
     this.borderWidth = 1.0,
     this.borderRadius,
     this.padding = const EdgeInsets.all(16),
@@ -45,18 +45,10 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveRadius = borderRadius ?? BorderRadius.circular(18);
+    final effectiveRadius = borderRadius ?? BorderRadius.circular(16);
     final effectiveBorderColor = isSelected
         ? (selectedBorderColor ?? AppColors.primary)
         : (borderColor ?? AppColors.border);
-
-    final defaultShadow = [
-      const BoxShadow(
-        color: Color(0x080F172A),
-        blurRadius: 12,
-        offset: Offset(0, 4),
-      ),
-    ];
 
     Widget content = Container(
       width: width,
@@ -65,11 +57,15 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? Colors.white,
         borderRadius: effectiveRadius,
-        border: Border.all(
-          color: effectiveBorderColor,
-          width: isSelected ? (borderWidth < 1.5 ? 1.5 : borderWidth) : borderWidth,
-        ),
-        boxShadow: boxShadow ?? defaultShadow,
+        border:
+            border ??
+            Border.all(
+              color: effectiveBorderColor,
+              width: isSelected
+                  ? (borderWidth < 1.5 ? 1.5 : borderWidth)
+                  : borderWidth,
+            ),
+        boxShadow: boxShadow,
       ),
       child: child,
     );

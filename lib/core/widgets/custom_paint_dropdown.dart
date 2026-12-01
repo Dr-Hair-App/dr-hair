@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_motion.dart';
 
 /// Single option model for [CustomPaintDropdownField].
 class CustomPaintDropdownItem<T> {
@@ -222,17 +223,27 @@ class _CustomPaintDropdownFieldState<T>
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: AppMotion.entrance,
     );
     _expandAnimation = CurvedAnimation(
       parent: _animController,
-      curve: Curves.easeOutBack,
-      reverseCurve: Curves.easeInCubic,
+      curve: AppMotion.easeOut,
+      reverseCurve: AppMotion.easeOut,
     );
     _fadeAnimation = CurvedAnimation(
       parent: _animController,
       curve: Curves.easeOut,
       reverseCurve: Curves.easeIn,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animController.duration = AppMotion.duration(context, AppMotion.entrance);
+    _animController.reverseDuration = AppMotion.duration(
+      context,
+      AppMotion.standard,
     );
   }
 

@@ -80,7 +80,7 @@ class ProductRemoteDataSource {
 
   Future<List<CategoryItem>> fetchCategories({String? type}) async {
     final response = await _dio.get<Map<String, dynamic>>(
-      type != null ? ApiEndpoints.categories : ApiEndpoints.productCategories,
+      ApiEndpoints.productCategories,
       queryParameters: type != null ? {'type': type} : null,
       options: Options(extra: const {'silent': true}),
     );

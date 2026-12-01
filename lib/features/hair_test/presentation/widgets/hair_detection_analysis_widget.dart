@@ -180,7 +180,7 @@ class _HairDetectionAnalysisWidgetState
                         'AI Scalp & Hair Detection',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                           letterSpacing: -0.2,
                         ),
@@ -189,7 +189,7 @@ class _HairDetectionAnalysisWidgetState
                       Text(
                         'Follicular density and scalp zone mapping',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: AppColors.secondaryDark,
                           fontWeight: FontWeight.w500,
                         ),
@@ -288,8 +288,8 @@ class _HairDetectionAnalysisWidgetState
                                   : 'RAW IMAGE',
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 8,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
                               ),
                             ),
@@ -322,8 +322,8 @@ class _HairDetectionAnalysisWidgetState
                                   : (currentAnalysis?.isNotHair == true)
                                   ? const Color(0xFFF87171)
                                   : const Color(0xFF86EFAC),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.6,
                             ),
                           ),
@@ -364,7 +364,7 @@ class _HairDetectionAnalysisWidgetState
                                 'Scanning scalp follicular density…',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -398,7 +398,7 @@ class _HairDetectionAnalysisWidgetState
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 8,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.4,
                                   ),
@@ -425,8 +425,8 @@ class _HairDetectionAnalysisWidgetState
                                     : stageStr.toUpperCase(),
                                 style: const TextStyle(
                                   color: Color(0xFFFDE047),
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0.4,
                                 ),
                               ),
@@ -503,7 +503,7 @@ class _HairDetectionAnalysisWidgetState
                   'Detected Biomarkers',
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                     letterSpacing: -0.2,
                   ),
@@ -594,7 +594,7 @@ class _HairDetectionAnalysisWidgetState
                   Text(
                     angle,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: isSelected
                           ? FontWeight.w700
                           : FontWeight.w500,
@@ -693,7 +693,7 @@ class _HairDetectionAnalysisWidgetState
               const SizedBox(height: 4),
               const Text(
                 'Upload a photo above for live scalp analysis',
-                style: TextStyle(color: Colors.white60, fontSize: 10),
+                style: TextStyle(color: Colors.white60, fontSize: 12),
               ),
             ],
           ),
@@ -727,7 +727,7 @@ class _HairDetectionAnalysisWidgetState
                 child: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: color,
                   ),
@@ -742,7 +742,7 @@ class _HairDetectionAnalysisWidgetState
             value,
             style: const TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
           ),
@@ -750,7 +750,7 @@ class _HairDetectionAnalysisWidgetState
           Text(
             subtext,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               color: AppColors.secondaryDark,
               fontWeight: FontWeight.w500,
             ),

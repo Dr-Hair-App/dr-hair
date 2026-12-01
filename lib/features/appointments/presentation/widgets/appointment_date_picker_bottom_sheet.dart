@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -113,6 +113,10 @@ class _AppointmentDatePickerBottomSheetState
     _reasonController.dispose();
     super.dispose();
   }
+
+  Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : const Duration(milliseconds: 180);
 
   String _dateKey(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -555,7 +559,7 @@ class _AppointmentDatePickerBottomSheetState
                         'Select Clinic Visit Slot',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -593,7 +597,7 @@ class _AppointmentDatePickerBottomSheetState
 
           // Scrollable Calendar Body
           Flexible(
-            child: Skeletonizer(
+            child: AppSkeletonizer(
               enabled: _isLoadingAvailability,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
@@ -606,7 +610,7 @@ class _AppointmentDatePickerBottomSheetState
                         _monthName(_focusedMonth),
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -696,108 +700,124 @@ class _AppointmentDatePickerBottomSheetState
                   ),
 
                   // Optional Consultation Purpose Section
-                  if (_selectedDate != null) ...[
-                    const SizedBox(height: 16),
-
-                    // Consultation Purpose (Optional)
-                    const Text(
-                      'Consultation Purpose (Optional)',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Select a clinical purpose or specify symptoms.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Dynamic service chips
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _appointmentServices.map((service) {
-                        final isSelected =
-                            _reasonController.text.trim() == service.trim();
-                        return InkWell(
-                          onTap: () {
-                            setState(() {
-                              if (isSelected) {
-                                _reasonController.clear();
-                              } else {
-                                _reasonController.text = service;
-                              }
-                            });
-                            widget.onReasonSelected?.call(
-                              _reasonController.text.trim(),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : const Color(0xFFE2E8F0),
-                                width: isSelected ? 1.5 : 1,
-                              ),
-                              boxShadow: [
-                                if (isSelected)
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.15,
+                  SizedBox(
+                    width: double.infinity,
+                    child: AnimatedSize(
+                      duration: _motionDuration,
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      clipBehavior: Clip.hardEdge,
+                      child: _selectedDate == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Consultation Purpose (Optional)',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primaryDark,
                                     ),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
                                   ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (isSelected) ...[
-                                  const Icon(
-                                    LucideIcons.check,
-                                    size: 12,
-                                    color: Colors.white,
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Select a clinical purpose or specify symptoms.',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: _appointmentServices.map((
+                                      service,
+                                    ) {
+                                      final isSelected =
+                                          _reasonController.text.trim() ==
+                                          service.trim();
+                                      return InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            if (isSelected) {
+                                              _reasonController.clear();
+                                            } else {
+                                              _reasonController.text = service;
+                                            }
+                                          });
+                                          widget.onReasonSelected?.call(
+                                            _reasonController.text.trim(),
+                                          );
+                                        },
+                                        borderRadius: BorderRadius.circular(20),
+                                        child: AnimatedContainer(
+                                          duration: _motionDuration,
+                                          curve: Curves.easeOutCubic,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 7,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : Colors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? AppColors.primary
+                                                  : const Color(0xFFE2E8F0),
+                                              width: isSelected ? 1.5 : 1,
+                                            ),
+                                            boxShadow: [
+                                              if (isSelected)
+                                                BoxShadow(
+                                                  color: AppColors.primary
+                                                      .withValues(alpha: 0.15),
+                                                  blurRadius: 6,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                            ],
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (isSelected) ...[
+                                                const Icon(
+                                                  LucideIcons.check,
+                                                  size: 12,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 4),
+                                              ],
+                                              Text(
+                                                service,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color: isSelected
+                                                      ? Colors.white
+                                                      : AppColors.primaryDark,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
                                 ],
-                                Text(
-                                  service,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : AppColors.primaryDark,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                        );
-                      }).toList(),
                     ),
-
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -844,7 +864,7 @@ class _AppointmentDatePickerBottomSheetState
                           _selectedSlotSummary(),
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -901,7 +921,16 @@ class _AppointmentDatePickerBottomSheetState
   }
 
   Widget _buildWeekdayHeader() {
-    const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const fullDays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     return Row(
       children: days.asMap().entries.map((entry) {
         final dayNumber = entry.key + 1;
@@ -910,14 +939,20 @@ class _AppointmentDatePickerBottomSheetState
 
         return Expanded(
           child: Center(
-            child: Text(
-              isClosed ? '$day (Off)' : day,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: isClosed
-                    ? const Color(0xFFEF4444)
-                    : AppColors.textSecondary,
+            child: Semantics(
+              label:
+                  '${fullDays[entry.key]}${isClosed ? ', clinic closed' : ''}',
+              child: ExcludeSemantics(
+                child: Text(
+                  isClosed ? '$day off' : day,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: isClosed
+                        ? const Color(0xFFEF4444)
+                        : AppColors.textSecondary,
+                  ),
+                ),
               ),
             ),
           ),
@@ -967,138 +1002,167 @@ class _AppointmentDatePickerBottomSheetState
                   _selectedDate!.month == cellDate.month &&
                   _selectedDate!.day == cellDate.day;
 
+              final dayStatus = isSelected
+                  ? 'selected'
+                  : isSunday
+                  ? 'clinic closed'
+                  : isLimitReached
+                  ? 'fully booked'
+                  : isHoliday
+                  ? 'clinic holiday'
+                  : isDisabled
+                  ? 'unavailable'
+                  : 'available';
+
               return Expanded(
-                child: GestureDetector(
-                  onTap: isDisabled
-                      ? () {
-                          if (isSunday) {
-                            AppToast.showInfo(
-                              context,
-                              'The clinic is closed on this day.',
-                            );
-                          } else if (isLimitReached) {
-                            AppToast.showInfo(
-                              context,
-                              'This date has reached the maximum daily appointment limit.',
-                            );
-                          } else if (isHoliday) {
-                            AppToast.showInfo(
-                              context,
-                              'Selected date is an official clinic holiday.',
-                            );
-                          } else {
-                            AppToast.showInfo(
-                              context,
-                              'No appointment slots available on this date.',
-                            );
-                          }
-                        }
-                      : () {
-                          setState(() {
-                            _selectedDate = cellDate;
-                            final available = _slotsForDate(cellDate);
-                            _selectedSlot = available.isNotEmpty
-                                ? available.first
-                                : null;
-                          });
-                        },
-                  child: Center(
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isSelected
-                            ? AppColors.primary
-                            : isSunday
-                            ? const Color(0xFFFEF2F2)
-                            : isLimitReached
-                            ? const Color(0xFFFFF7ED)
-                            : isHoliday
-                            ? const Color(0xFFFFFBEB)
-                            : isToday
-                            ? AppColors.primary5
-                            : Colors.transparent,
-                        border: isSelected
-                            ? Border.all(color: AppColors.primary, width: 2)
-                            : isSunday
-                            ? Border.all(
-                                color: const Color(0xFFFCA5A5)
-                                    .withValues(alpha: 0.4),
-                              )
-                            : isLimitReached
-                            ? Border.all(
-                                color: const Color(0xFFFDBA74)
-                                    .withValues(alpha: 0.6),
-                              )
-                            : isHoliday
-                            ? Border.all(
-                                color: const Color(0xFFFCD34D)
-                                    .withValues(alpha: 0.5),
-                              )
-                            : isToday
-                            ? Border.all(
-                                color: AppColors.primary.withValues(
-                                  alpha: 0.35,
-                                ),
-                              )
-                            : null,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            dayIndex.toString(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.1,
-                              fontWeight: isSelected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
+                child: SizedBox(
+                  height: 44,
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    label:
+                        '${MaterialLocalizations.of(context).formatFullDate(cellDate)}, $dayStatus',
+                    child: ExcludeSemantics(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: isDisabled
+                            ? () {
+                                if (isSunday) {
+                                  AppToast.showInfo(
+                                    context,
+                                    'The clinic is closed on this day.',
+                                  );
+                                } else if (isLimitReached) {
+                                  AppToast.showInfo(
+                                    context,
+                                    'This date has reached the maximum daily appointment limit.',
+                                  );
+                                } else if (isHoliday) {
+                                  AppToast.showInfo(
+                                    context,
+                                    'Selected date is an official clinic holiday.',
+                                  );
+                                } else {
+                                  AppToast.showInfo(
+                                    context,
+                                    'No appointment slots available on this date.',
+                                  );
+                                }
+                              }
+                            : () {
+                                setState(() {
+                                  _selectedDate = cellDate;
+                                  final available = _slotsForDate(cellDate);
+                                  _selectedSlot = available.isNotEmpty
+                                      ? available.first
+                                      : null;
+                                });
+                              },
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: _motionDuration,
+                            curve: Curves.easeOutCubic,
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
                               color: isSelected
-                                  ? Colors.white
-                                  : isDisabled
-                                  ? isSunday
-                                        ? const Color(0xFFEF4444)
-                                        : isLimitReached
-                                        ? const Color(0xFFEA580C)
-                                        : isHoliday
-                                        ? const Color(0xFFD97706)
-                                        : AppColors.textMuted
-                                  : AppColors.primaryDark,
+                                  ? AppColors.primary
+                                  : isSunday
+                                  ? const Color(0xFFFEF2F2)
+                                  : isLimitReached
+                                  ? const Color(0xFFFFF7ED)
+                                  : isHoliday
+                                  ? const Color(0xFFFFFBEB)
+                                  : isToday
+                                  ? AppColors.primary5
+                                  : Colors.transparent,
+                              border: isSelected
+                                  ? Border.all(
+                                      color: AppColors.primary,
+                                      width: 2,
+                                    )
+                                  : isSunday
+                                  ? Border.all(
+                                      color: const Color(0xFFFCA5A5)
+                                          .withValues(alpha: 0.4),
+                                    )
+                                  : isLimitReached
+                                  ? Border.all(
+                                      color: const Color(0xFFFDBA74)
+                                          .withValues(alpha: 0.6),
+                                    )
+                                  : isHoliday
+                                  ? Border.all(
+                                      color: const Color(0xFFFCD34D)
+                                          .withValues(alpha: 0.5),
+                                    )
+                                  : isToday
+                                  ? Border.all(
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  dayIndex.toString(),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.1,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : isDisabled
+                                        ? isSunday
+                                              ? const Color(0xFFEF4444)
+                                              : isLimitReached
+                                              ? const Color(0xFFEA580C)
+                                              : isHoliday
+                                              ? const Color(0xFFD97706)
+                                              : AppColors.textMuted
+                                        : AppColors.primaryDark,
+                                  ),
+                                ),
+                                if (isSunday)
+                                  const Text(
+                                    'Off',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      height: 1.0,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFEF4444),
+                                    ),
+                                  )
+                                else if (isLimitReached)
+                                  const Text(
+                                    'Full',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      height: 1.0,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFEA580C),
+                                    ),
+                                  )
+                                else if (isHoliday)
+                                  const Text(
+                                    'Holiday',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      height: 1.0,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFD97706),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                          if (isSunday)
-                            const Text(
-                              'Off',
-                              style: TextStyle(
-                                fontSize: 7,
-                                height: 1.0,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFEF4444),
-                              ),
-                            )
-                          else if (isLimitReached)
-                            const Text(
-                              'Full',
-                              style: TextStyle(
-                                fontSize: 7,
-                                height: 1.0,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFEA580C),
-                              ),
-                            )
-                          else if (isHoliday)
-                            const Text(
-                              'Holiday',
-                              style: TextStyle(
-                                fontSize: 7,
-                                height: 1.0,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFD97706),
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

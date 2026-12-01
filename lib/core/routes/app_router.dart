@@ -34,6 +34,7 @@ import '../../features/care/presentation/views/progress_tracking_view.dart';
 import '../../features/care/presentation/views/reminders_view.dart';
 import '../../features/care/presentation/views/routine_tracker_view.dart';
 import 'route_names.dart';
+import '../constants/app_motion.dart';
 
 Widget _authenticatedRoute(GoRouterState state, Widget child) =>
     AuthRequiredRoute(routePath: state.uri.toString(), child: child);
@@ -225,14 +226,17 @@ class AppRouter {
                 fetchRecommendations: true,
               ),
             ),
-            transitionDuration: const Duration(milliseconds: 380),
-            reverseTransitionDuration: const Duration(milliseconds: 320),
+            transitionDuration: AppMotion.duration(context, AppMotion.entrance),
+            reverseTransitionDuration: AppMotion.duration(
+              context,
+              AppMotion.entrance,
+            ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   final curved = CurvedAnimation(
                     parent: animation,
                     curve: Curves.easeOutCubic,
-                    reverseCurve: Curves.easeInCubic,
+                    reverseCurve: AppMotion.easeOut,
                   );
                   return FadeTransition(
                     opacity: curved,
@@ -266,14 +270,17 @@ class AppRouter {
                 fetchRecommendations: true,
               ),
             ),
-            transitionDuration: const Duration(milliseconds: 380),
-            reverseTransitionDuration: const Duration(milliseconds: 320),
+            transitionDuration: AppMotion.duration(context, AppMotion.entrance),
+            reverseTransitionDuration: AppMotion.duration(
+              context,
+              AppMotion.entrance,
+            ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   final curved = CurvedAnimation(
                     parent: animation,
                     curve: Curves.easeOutCubic,
-                    reverseCurve: Curves.easeInCubic,
+                    reverseCurve: AppMotion.easeOut,
                   );
                   return FadeTransition(
                     opacity: curved,

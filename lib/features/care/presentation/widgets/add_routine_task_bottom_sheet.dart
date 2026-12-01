@@ -291,7 +291,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                             'Add Routine Step',
                             style: TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: -0.2,
                             ),
@@ -317,7 +317,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                             'POPULAR HABITS & PRESETS',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: 0.6,
                             ),
@@ -401,7 +401,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                             'CATEGORY',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: 0.6,
                             ),
@@ -462,7 +462,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                                             style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: isSelected
-                                                  ? FontWeight.w800
+                                                  ? FontWeight.w700
                                                   : FontWeight.w600,
                                               color: isSelected
                                                   ? color
@@ -485,7 +485,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                             'TIME OF DAY',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: 0.6,
                             ),
@@ -542,7 +542,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                                             style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: isSelected
-                                                  ? FontWeight.w800
+                                                  ? FontWeight.w700
                                                   : FontWeight.w600,
                                               color: isSelected
                                                   ? Colors.white
@@ -565,7 +565,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                             'CARE STEP TITLE',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: 0.6,
                             ),
@@ -633,7 +633,7 @@ class _AddRoutineTaskBottomSheetState extends State<AddRoutineTaskBottomSheet> {
                             'INSTRUCTIONS / DOSAGE (OPTIONAL)',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: 0.6,
                             ),

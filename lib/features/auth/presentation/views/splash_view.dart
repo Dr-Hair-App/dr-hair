@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/services/network_connection_service.dart';
 import '../../../../core/storage/app_local_cache.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../viewmodels/auth_cubit.dart';
 import '../viewmodels/auth_state.dart';
 
@@ -69,97 +71,32 @@ class _SplashViewState extends State<SplashView>
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _scaleAnimation;
   late final Animation<Offset> _slideAnimation;
-  late final Animation<double> _glowAnimation;
 
   bool _hasNavigated = false;
 
   @override
   void initState() {
     super.initState();
-    // Professional 3-second cinematic entrance and breathing animation
-    _controller =
-        AnimationController(vsync: this, duration: const Duration(seconds: 3))
-          ..addStatusListener((status) {
-            if (status == AnimationStatus.completed) {
-              _onSplashComplete();
-            }
-          });
+    // Keep the logo entrance brief so it does not delay app startup.
+    _controller = AnimationController(vsync: this, duration: AppMotion.entrance)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          _onSplashComplete();
+        }
+      });
 
-    // 1. Soft fade entrance over first 900ms (0.0 to 0.30)
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.30, curve: Curves.easeOutCubic),
+      curve: AppMotion.easeOut,
     );
-
-    // 2. Subtle upward float entrance over first 900ms
-    _slideAnimation =
-        Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: const Interval(0.0, 0.30, curve: Curves.easeOutCubic),
-          ),
-        );
-
-    // 3. Staged scale: entrance (0.90 -> 1.0), subtle living breath (1.0 -> 1.028 -> 1.0), and steady hold
-    _scaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 0.90,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 35.0, // 0 - 1050ms
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1.0,
-          end: 1.028,
-        ).chain(CurveTween(curve: Curves.easeInOutSine)),
-        weight: 30.0, // 1050 - 1950ms
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1.028,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeInOutSine)),
-        weight: 25.0, // 1950 - 2700ms
-      ),
-      TweenSequenceItem(
-        tween: ConstantTween<double>(1.0),
-        weight: 10.0, // 2700 - 3000ms
-      ),
-    ]).animate(_controller);
-
-    // 4. Ambient aura breathing glow
-    _glowAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 0.0,
-          end: 0.8,
-        ).chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 35.0,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 0.8,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeInOutSine)),
-        weight: 30.0,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1.0,
-          end: 0.6,
-        ).chain(CurveTween(curve: Curves.easeInOutSine)),
-        weight: 25.0,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 0.6,
-          end: 0.5,
-        ).chain(CurveTween(curve: Curves.easeInOutSine)),
-        weight: 10.0,
-      ),
-    ]).animate(_controller);
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.025),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: AppMotion.easeOut));
+    _scaleAnimation = Tween<double>(
+      begin: 0.98,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _controller, curve: AppMotion.easeOut));
 
     _controller.forward();
   }
@@ -247,22 +184,8 @@ class _SplashViewState extends State<SplashView>
                 : _onSplashComplete,
             child: Stack(
               children: [
-                // 1. Serene Clinical Background Gradient
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFFFFFFFF),
-                          Color(0xFFF8FAFC),
-                          Color(0xFFEFF6F7),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                // 1. Neutral clinical background
+                Positioned.fill(child: ColoredBox(color: AppColors.background)),
 
                 // 2. Pure, Minimal Centered Emblem and Branding
                 SafeArea(
@@ -273,42 +196,21 @@ class _SplashViewState extends State<SplashView>
                         position: _slideAnimation,
                         child: ScaleTransition(
                           scale: _scaleAnimation,
-                          child: AnimatedBuilder(
-                            animation: _glowAnimation,
-                            builder: (context, child) {
-                              return Container(
-                                width: 180,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.primary.withValues(
-                                        alpha: 0.10 * _glowAnimation.value,
-                                      ),
-                                      blurRadius: 36,
-                                      spreadRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                                child: child,
-                              );
-                            },
-                            child: Image.asset(
-                              'assets/images/icon.png',
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Center(
-                                    child: Text(
-                                      'DH',
-                                      style: TextStyle(
-                                        color: AppColors.primary,
-                                        fontSize: 32,
-                                        fontWeight: FontWeight.w900,
-                                      ),
+                          child: Image.asset(
+                            'assets/images/icon.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(
+                                  child: Text(
+                                    'DH',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                              width: 180,
-                            ),
+                                ),
+                            width: 180,
                           ),
                         ),
                       ),
@@ -327,22 +229,8 @@ class _SplashViewState extends State<SplashView>
                             padding: const EdgeInsets.all(24),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 420),
-                              child: Container(
+                              child: AppCard(
                                 padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(color: AppColors.border),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.primary.withValues(
-                                        alpha: 0.08,
-                                      ),
-                                      blurRadius: 28,
-                                      offset: const Offset(0, 12),
-                                    ),
-                                  ],
-                                ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,7 +246,7 @@ class _SplashViewState extends State<SplashView>
                                       style: TextStyle(
                                         color: AppColors.primaryDark,
                                         fontSize: 20,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const SizedBox(height: 8),

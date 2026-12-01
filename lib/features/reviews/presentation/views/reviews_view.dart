@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/widgets/category_filter_bar.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
 import '../../data/datasources/review_remote_data_source.dart';
@@ -162,7 +163,7 @@ class _ReviewsViewState extends State<ReviewsView> {
                 key: const ValueKey('reviews_loading'),
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
                 sliver: SliverToBoxAdapter(
-                  child: Skeletonizer(
+                  child: AppSkeletonizer(
                     enabled: true,
                     effect: _kReviewsShimmerEffect,
                     containersColor: Colors.white,
@@ -428,7 +429,7 @@ class _ReviewCardState extends State<_ReviewCard>
                                 r.name,
                                 style: const TextStyle(
                                   fontSize: 15,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                 ),
                                 maxLines: 1,
@@ -452,8 +453,8 @@ class _ReviewCardState extends State<_ReviewCard>
                                 child: const Text(
                                   'VERIFIED',
                                   style: TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: Color(0xFF047857),
                                   ),
                                 ),

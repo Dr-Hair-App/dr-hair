@@ -285,7 +285,7 @@ class _DeliveryAddressBottomSheetState
                                 : 'Select Delivery Address',
                             style: const TextStyle(
                               fontSize: 17,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
@@ -401,7 +401,7 @@ class _DeliveryAddressBottomSheetState
           'SAVED ADDRESSES',
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.secondaryDark,
             letterSpacing: 0.8,
           ),
@@ -497,7 +497,7 @@ class _DeliveryAddressBottomSheetState
                             address.name,
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
@@ -518,8 +518,8 @@ class _DeliveryAddressBottomSheetState
                           child: Text(
                             address.tag.toUpperCase(),
                             style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                               color: address.tag == 'Home'
                                   ? const Color(0xFF1D4ED8)
                                   : const Color(0xFF7E22CE),
@@ -594,7 +594,7 @@ class _DeliveryAddressBottomSheetState
             'ADDRESS TYPE',
             style: TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.secondaryDark,
               letterSpacing: 0.8,
             ),
@@ -611,7 +611,7 @@ class _DeliveryAddressBottomSheetState
                   selectedColor: AppColors.primary5,
                   labelStyle: TextStyle(
                     fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                     color: isSelected
                         ? AppColors.primary
                         : AppColors.textSecondary,

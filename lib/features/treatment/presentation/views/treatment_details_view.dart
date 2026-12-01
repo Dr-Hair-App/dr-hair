@@ -6,9 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -119,7 +120,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
     );
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 450),
+      duration: AppMotion.entrance,
     );
     _fadeAnimation = CurvedAnimation(
       parent: _animController,
@@ -252,7 +253,11 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
         _loadingRecord = false;
         _recordError = null;
       });
-      _animController.forward(from: 0.0);
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _animController.value = 1;
+      } else {
+        _animController.forward(from: 0.0);
+      }
     } catch (e) {
       if (!mounted) return;
       final isAuthError =
@@ -394,7 +399,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                 style: TextStyle(
                   color: AppColors.primaryDark,
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
                 ),
               ),
@@ -429,7 +434,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                     unselectedLabelColor: AppColors.secondaryDark,
                     labelStyle: const TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 0.1,
                     ),
                     unselectedLabelStyle: const TextStyle(
@@ -453,7 +458,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0.1,
                                 ),
                               ),
@@ -476,7 +481,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0.1,
                                 ),
                               ),
@@ -622,7 +627,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: const BoxDecoration(
-              gradient: AppColors.navyGradient,
+              color: AppColors.primary,
               borderRadius: BorderRadius.vertical(top: Radius.circular(19)),
             ),
             child: Row(
@@ -648,8 +653,8 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                         'YOUR CLINIC CARE PLAN',
                         style: TextStyle(
                           color: Colors.white70,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
                         ),
                       ),
@@ -679,7 +684,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                       '#$refNo',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -698,7 +703,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                   style: const TextStyle(
                     color: AppColors.primaryDark,
                     fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -728,8 +733,8 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                                 'CLINICIAN ASSESSMENT',
                                 style: TextStyle(
                                   color: AppColors.primary,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -917,7 +922,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
             'Prescribed medicines & products',
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
               letterSpacing: -0.2,
             ),
@@ -933,8 +938,8 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
             child: Text(
               '${_medicines.length} items',
               style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
                 color: AppColors.primary,
               ),
             ),
@@ -975,7 +980,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                       med.name,
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                         letterSpacing: -0.1,
                       ),
@@ -1007,8 +1012,8 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                   child: Text(
                     med.timing,
                     style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.secondary,
                     ),
                   ),
@@ -1048,7 +1053,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                     child: Text(
                       med.instructions,
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: AppColors.secondaryDark,
                         height: 1.35,
                       ),
@@ -1103,7 +1108,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
           Text(
             text,
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
@@ -1149,7 +1154,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                     title,
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                     ),
                   ),
@@ -1277,7 +1282,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                   'Reports shared by your clinic',
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                   ),
                 ),
@@ -1285,7 +1290,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                 Text(
                   'Private documents uploaded to your patient record. Download links are created securely when you open a report.',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     color: AppColors.secondaryDark,
                     height: 1.3,
                   ),
@@ -1320,7 +1325,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
   // SHARED STATES & PLACEHOLDERS
   // ==========================================
   Widget _buildSkeletonLoader() {
-    return Skeletonizer(
+    return AppSkeletonizer(
       enabled: true,
       child: ListView(
         physics: const NeverScrollableScrollPhysics(),
@@ -1516,7 +1521,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
             'No Active Care Plan Yet',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
           ),

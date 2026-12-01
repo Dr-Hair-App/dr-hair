@@ -162,7 +162,7 @@ class _CartViewState extends State<CartView> {
                     title,
                     style: const TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                     ),
                   ),
@@ -383,7 +383,7 @@ class _CartViewState extends State<CartView> {
             'Your Cart is Empty',
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
               letterSpacing: -0.3,
             ),
@@ -412,10 +412,7 @@ class _CartViewState extends State<CartView> {
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24,
-              vertical: 5,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
             onPressed: () {
               if (Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
@@ -469,7 +466,7 @@ class _CartViewState extends State<CartView> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Clinical Regimen Curated • Authentic formulations guaranteed with free dermatologist review',
+                    'Questions about a product? Contact the Dr. Hair team for guidance.',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: AppColors.secondaryDark,
@@ -492,7 +489,7 @@ class _CartViewState extends State<CartView> {
                 'Cart Items ($_totalItemCount)',
                 style: const TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -595,7 +592,7 @@ class _CartViewState extends State<CartView> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.primaryDark,
                                   ),
                                 ),
@@ -634,7 +631,7 @@ class _CartViewState extends State<CartView> {
                                 '₹${item['price']}',
                                 style: const TextStyle(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                 ),
                               ),
@@ -672,7 +669,7 @@ class _CartViewState extends State<CartView> {
                                         '${item['quantity']}',
                                         style: const TextStyle(
                                           fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           color: AppColors.primaryDark,
                                         ),
                                       ),
@@ -723,7 +720,7 @@ class _CartViewState extends State<CartView> {
                   'Apply a coupon',
                   style: TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                   ),
                 ),
@@ -832,7 +829,7 @@ class _CartViewState extends State<CartView> {
                   'Order Summary',
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                   ),
                 ),
@@ -893,7 +890,7 @@ class _CartViewState extends State<CartView> {
                       '₹$_totalAmount',
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                         letterSpacing: -0.4,
                       ),
@@ -963,7 +960,7 @@ class _CartViewState extends State<CartView> {
             label,
             style: TextStyle(
               fontSize: isTotal ? 14 : 12.5,
-              fontWeight: isTotal ? FontWeight.w800 : FontWeight.w500,
+              fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
               color: isTotal ? AppColors.primaryDark : AppColors.secondaryDark,
             ),
           ),
@@ -971,7 +968,7 @@ class _CartViewState extends State<CartView> {
             value,
             style: TextStyle(
               fontSize: isTotal ? 16 : 13,
-              fontWeight: isTotal ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: isTotal ? FontWeight.w700 : FontWeight.w700,
               color: valueColor,
             ),
           ),

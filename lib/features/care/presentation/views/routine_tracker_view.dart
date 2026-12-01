@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/app_button.dart';
@@ -88,11 +89,11 @@ class RoutineTrackerView extends StatelessWidget {
                           children: [
                             Text(
                               isAllCompleted
-                                  ? '🎉 Daily Regimen Complete!'
+                                  ? 'Daily regimen complete'
                                   : 'Today’s Care Progress',
                               style: const TextStyle(
                                 fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
                             ),
@@ -119,13 +120,17 @@ class RoutineTrackerView extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              const Text('🔥', style: TextStyle(fontSize: 12)),
+                              const Icon(
+                                LucideIcons.flame,
+                                size: 14,
+                                color: Color(0xFFEA580C),
+                              ),
                               const SizedBox(width: 4),
                               Text(
-                                '${state.routineStreakDays} Days',
+                                '${state.routineStreakDays}-day streak',
                                 style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
                                   color: Color(0xFFEA580C),
                                 ),
                               ),
@@ -139,7 +144,10 @@ class RoutineTrackerView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       child: TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0, end: progress),
-                        duration: const Duration(milliseconds: 400),
+                        duration: AppMotion.duration(
+                          context,
+                          AppMotion.entrance,
+                        ),
                         builder: (context, value, child) =>
                             LinearProgressIndicator(
                               borderRadius: BorderRadius.circular(8),
@@ -210,7 +218,7 @@ class RoutineTrackerView extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: isToday
-                                        ? FontWeight.w800
+                                        ? FontWeight.w700
                                         : FontWeight.w500,
                                     color: isToday
                                         ? AppColors.primary
@@ -323,7 +331,7 @@ class RoutineTrackerView extends StatelessWidget {
                         'Care Routine in Preparation',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -453,7 +461,7 @@ class RoutineTrackerView extends StatelessWidget {
                                         child: Text(
                                           task.category,
                                           style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w700,
                                             color: tagColor,
                                           ),
@@ -463,7 +471,7 @@ class RoutineTrackerView extends StatelessWidget {
                                       Text(
                                         '· ${task.timeOfDay}',
                                         style: const TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 12,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
@@ -487,7 +495,7 @@ class RoutineTrackerView extends StatelessWidget {
                                   Text(
                                     task.subtitle,
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       color: AppColors.secondaryDark,
                                       height: 1.35,
                                     ),
@@ -852,7 +860,7 @@ class _SymptomCheckInBottomSheetState
                             'Symptom check-in',
                             style: TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: -0.4,
                             ),
@@ -930,7 +938,7 @@ class _SymptomCheckInBottomSheetState
                               child: Text(
                                 '${_selected.length} selected',
                                 style: const TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
                                 ),

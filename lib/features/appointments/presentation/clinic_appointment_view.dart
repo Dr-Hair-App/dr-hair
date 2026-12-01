@@ -436,7 +436,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                 'Cancel this appointment?',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -624,13 +624,9 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFFE6FFFA), Color(0xFFCCFBF1)],
-                            ),
+                            color: AppColors.primary5,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFF99F6E4)),
+                            border: Border.all(color: AppColors.primary100),
                           ),
                           child: const Icon(
                             LucideIcons.stethoscope,
@@ -652,7 +648,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                           : _doctorName,
                                       style: const TextStyle(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         color: AppColors.primaryDark,
                                         letterSpacing: -0.2,
                                       ),
@@ -767,7 +763,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                       Text(
                                         'Directions on Google Maps',
                                         style: TextStyle(
-                                          fontSize: 10.5,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.primary,
                                         ),
@@ -804,7 +800,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                             child: Text(
                               _clinicHours,
                               style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.primaryDark,
                               ),
@@ -889,7 +885,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                                 : 'Online Payment Required')),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: isFirstFree
                                       ? const Color(0xFF15803D)
                                       : (billing.payAtClinicEnabled &&
@@ -941,7 +937,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                     : 'Choose a new time',
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                   letterSpacing: -0.2,
                 ),
@@ -998,7 +994,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                   ? 'Appointment Date & Sitting Slot'
                                   : 'Selected Appointment Slot',
                               style: const TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textSecondary,
                               ),
@@ -1034,7 +1030,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                     Text(
                                       'Purpose: ${_reasonController.text.trim()}',
                                       style: const TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.primary,
                                       ),
@@ -1070,7 +1066,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                               Text(
                                 'Picked',
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFF15803D),
                                 ),
@@ -1096,7 +1092,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                 'Your Scheduled Visits',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -1197,7 +1193,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                           ? 'Slot Requested'
                                           : 'OPD Confirmed',
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: isCancelled
                                             ? const Color(0xFF991B1B)
@@ -1214,7 +1210,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                 _dateLabel(request.startsAt),
                                 style: const TextStyle(
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                 ),
                               ),
@@ -1233,7 +1229,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                     ? 'Venue: $_clinicName'
                                     : 'Venue: $_clinicAddress',
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
@@ -1267,7 +1263,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                           Text(
                                             'Token: ${request.tokenNumber}',
                                             style: const TextStyle(
-                                              fontSize: 10,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w700,
                                               color: Color(0xFF334155),
                                             ),
@@ -1347,7 +1343,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                                     ? 'Free 1st Visit · ₹0'
                                                     : 'Payment Pending · ${request.consultationFee != null ? "₹${request.consultationFee}" : (billing.consultationFee != null ? "₹${billing.consultationFee}" : "Fee pending")} (Pay at clinic)'),
                                           style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w700,
                                             color:
                                                 request.paymentStatus ==
@@ -1592,7 +1588,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                           : 'Consultation · ₹$fee',
                       style: const TextStyle(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -1613,7 +1609,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                       child: const Text(
                         'Clinic or Online',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF166534),
                         ),
@@ -1635,7 +1631,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                       child: const Text(
                         'Online payment',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF1D4ED8),
                         ),
@@ -1657,7 +1653,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                       child: const Text(
                         'Pay at clinic desk',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF166534),
                         ),
@@ -1721,7 +1717,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                               canRequest ? _replacingId : 'sign-in',
                             ),
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 14.5,
                               letterSpacing: 0.2,
                             ),

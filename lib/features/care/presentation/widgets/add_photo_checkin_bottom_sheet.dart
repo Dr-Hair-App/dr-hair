@@ -301,7 +301,7 @@ class _AddPhotoCheckInBottomSheetState
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 10.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -343,7 +343,7 @@ class _AddPhotoCheckInBottomSheetState
                     const Text(
                       '+ Add Photo',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: AppColors.primary,
                       ),
@@ -420,7 +420,7 @@ class _AddPhotoCheckInBottomSheetState
                               'Log Hair Progress Check-in',
                               style: TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
                             ),
@@ -485,7 +485,7 @@ class _AddPhotoCheckInBottomSheetState
                           'Upload 3 Angles',
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -532,7 +532,7 @@ class _AddPhotoCheckInBottomSheetState
                       'Current Daily Shedding Level',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),

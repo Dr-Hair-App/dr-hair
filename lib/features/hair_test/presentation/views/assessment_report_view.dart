@@ -345,7 +345,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
               ),
               style: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.primaryDark,
               ),
             ),
@@ -692,7 +692,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                 'Assessment Summary (PDF)',
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w800,
+                                                  fontWeight: FontWeight.w700,
                                                   color: Color(0xFF134E4A),
                                                 ),
                                               ),
@@ -703,7 +703,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                     ? 'आपके रिकॉर्ड के लिए AI सारांश। यह हस्ताक्षरित क्लिनिकल रिपोर्ट नहीं है।'
                                                     : 'AI-generated summary for your records. Not a signed clinical report.',
                                                 style: const TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 12,
                                                   color: Color(0xFF0F766E),
                                                 ),
                                               ),
@@ -792,7 +792,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                               Text(
                                                 'AI screening summary, possible factors, and daily care ideas.',
                                                 style: TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 12,
                                                   color: Color(0xFF64748B),
                                                 ),
                                               ),
@@ -938,7 +938,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                           ),
                                           style: const TextStyle(
                                             fontSize: 17,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w700,
                                             color: AppColors.primaryDark,
                                           ),
                                         ),
@@ -985,9 +985,9 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                                       style: const TextStyle(
                                                         color:
                                                             AppColors.primary,
-                                                        fontSize: 10,
+                                                        fontSize: 12,
                                                         fontWeight:
-                                                            FontWeight.w800,
+                                                            FontWeight.w700,
                                                       ),
                                                     ),
                                                   ),

@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/routes/app_destination.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
@@ -119,7 +119,7 @@ class _NotificationsContentState extends State<_NotificationsContent> {
                 ),
             ],
           ),
-          body: Skeletonizer(
+          body: AppSkeletonizer(
             enabled: state.isLoading && state.notifications.isEmpty,
             child: RefreshIndicator(
               onRefresh: () =>
@@ -135,15 +135,16 @@ class _NotificationsContentState extends State<_NotificationsContent> {
                     for (final item in notifications)
                       _notificationCard(context, item),
                     const SizedBox(height: 8),
-                    const Center(
-                      child: Text(
-                        'You’re all caught up',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.secondaryDark,
+                    if (state.unreadCount == 0)
+                      const Center(
+                        child: Text(
+                          'You’re all caught up',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.secondaryDark,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ],
               ),
@@ -184,7 +185,7 @@ class _NotificationsContentState extends State<_NotificationsContent> {
             'No notifications yet',
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
           ),
@@ -265,7 +266,7 @@ class _NotificationsContentState extends State<_NotificationsContent> {
                               style: const TextStyle(
                                 color: AppColors.primaryDark,
                                 fontSize: 14,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -306,7 +307,7 @@ class _NotificationsContentState extends State<_NotificationsContent> {
                         notification.formattedTime,
                         style: const TextStyle(
                           color: AppColors.secondaryDark,
-                          fontSize: 10.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

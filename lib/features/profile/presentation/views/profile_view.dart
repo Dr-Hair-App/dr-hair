@@ -79,7 +79,7 @@ class ProfileView extends StatelessWidget {
               'Sign Out of Dr.Hair?',
               style: TextStyle(
                 fontSize: 20,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.primaryDark,
               ),
             ),
@@ -315,7 +315,7 @@ class ProfileView extends StatelessWidget {
                         const Text(
                           'Dr.Hair · Hair care, made personal',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             color: AppColors.textMuted,
                           ),
                         ),
@@ -407,7 +407,7 @@ class ProfileView extends StatelessWidget {
             title,
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: 0.8,
               color: AppColors.primary,
             ),
@@ -417,7 +417,7 @@ class ProfileView extends StatelessWidget {
             Text(
               subtitle,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 color: AppColors.secondaryDark,
               ),
             ),
@@ -527,7 +527,7 @@ class ProfileView extends StatelessWidget {
                             'Patient ID: $patientId',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppColors.secondaryDark,
                             ),
                           ),
@@ -555,7 +555,7 @@ class ProfileView extends StatelessWidget {
                     const Text(
                       'Sign in to view your patient ID',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: AppColors.secondaryDark,
                       ),
                     ),
@@ -565,40 +565,15 @@ class ProfileView extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GestureDetector(
-                  onTap: () => context.push(RouteNames.settings),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.3),
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      LucideIcons.settings,
-                      color: AppColors.primary,
-                      size: 16,
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'Settings',
+                  onPressed: () => context.push(RouteNames.settings),
+                  icon: const Icon(LucideIcons.settings, size: 20),
                 ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => context.push(RouteNames.updateProfile),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.3),
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      LucideIcons.pencil,
-                      color: AppColors.primary,
-                      size: 16,
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'Edit profile',
+                  onPressed: () => context.push(RouteNames.updateProfile),
+                  icon: const Icon(LucideIcons.pencil, size: 20),
                 ),
               ],
             ),
@@ -740,8 +715,8 @@ class _ProfileMenuTileState extends State<_ProfileMenuTile> {
                                   child: Text(
                                     widget.badgeText!,
                                     style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
                                       color:
                                           widget.badgeColor ??
                                           AppColors.primary,

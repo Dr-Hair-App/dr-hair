@@ -198,7 +198,7 @@ class _AiAnalysisLoadingOverlayState extends State<AiAnalysisLoadingOverlay>
                                 color: Color(0xFF163A36),
                                 fontSize: 21,
                                 height: 1.2,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: -0.4,
                               ),
                             ),

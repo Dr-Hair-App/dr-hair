@@ -7,10 +7,12 @@ import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/routes/app_destination.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
@@ -60,12 +62,7 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView>
-    with SingleTickerProviderStateMixin {
-  static const int _sectionCount = 12;
-  late final AnimationController _entranceController;
-  late final List<Animation<double>> _sectionOpacity;
-  late final List<Animation<Offset>> _sectionPosition;
+class _HomeViewState extends State<HomeView> {
   Future<List<VideoStoryModel>>? _videoStoriesFuture;
   Future<List<ProductItem>>? _productsFuture;
   Future<List<ReviewModel>>? _reviewsFuture;
@@ -77,7 +74,6 @@ class _HomeViewState extends State<HomeView>
   bool? _videosEnabled;
   bool? _shopEnabled;
   bool? _reviewsEnabled;
-  bool _motionConfigured = false;
 
   void _fetchVideoStories() {
     _videoStoriesFuture = widget.videoRepository == null && _isTestExecution
@@ -188,40 +184,11 @@ class _HomeViewState extends State<HomeView>
   void initState() {
     super.initState();
     _contentApi = widget.contentApi ?? ContentApi();
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1150),
-    );
-
-    _sectionOpacity = List.generate(_sectionCount, (index) {
-      final start = (index * 0.04).clamp(0.0, 0.55);
-      final end = (start + 0.30).clamp(0.0, 1.0);
-      return CurvedAnimation(
-        parent: _entranceController,
-        curve: Interval(start, end, curve: Curves.easeOutCubic),
-      );
-    });
-    _sectionPosition = _sectionOpacity
-        .map(
-          (opacity) => Tween<Offset>(
-            begin: const Offset(0, 0.035),
-            end: Offset.zero,
-          ).animate(opacity),
-        )
-        .toList(growable: false);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_motionConfigured) {
-      _motionConfigured = true;
-      if (MediaQuery.disableAnimationsOf(context)) {
-        _entranceController.value = 1;
-      } else {
-        _entranceController.forward();
-      }
-    }
     final authState = context.read<AuthCubit?>()?.state;
     final token = authState?.sessionToken;
     final homeCubit =
@@ -234,15 +201,10 @@ class _HomeViewState extends State<HomeView>
 
   @override
   void dispose() {
-    _entranceController.dispose();
     super.dispose();
   }
 
-  Widget _revealSection(int index, Widget child) {
-    return RepaintBoundary(
-      child: SlideTransition(position: _sectionPosition[index], child: child),
-    );
-  }
+  Widget _revealSection(int _, Widget child) => RepaintBoundary(child: child);
 
   Future<void> _launchWhatsapp() async {
     final success = await WhatsAppLauncher.launchGeneralConsultation();
@@ -465,7 +427,7 @@ class _HomeViewState extends State<HomeView>
                     _revealSection(7, _buildExpertTips()),
 
                     const SizedBox(height: 16),
-                    _revealSection(8, _buildWhyTrustDrHair()),
+                    _revealSection(8, _buildCareSupport()),
 
                     const SizedBox(height: 16),
                     _revealSection(10, _buildFaqSection()),
@@ -575,7 +537,7 @@ class _HomeViewState extends State<HomeView>
                             Text(
                               reminder.message,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 color: isHighPriority
                                     ? const Color(0xFFB45309)
                                     : AppColors.textSecondary,
@@ -835,7 +797,7 @@ class _HomeViewState extends State<HomeView>
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.primary,
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -865,7 +827,7 @@ class _HomeViewState extends State<HomeView>
                 style: TextStyle(
                   color: titleColor,
                   fontSize: isHero ? 16 : 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   height: 1.16,
                   letterSpacing: -.3,
                 ),
@@ -886,7 +848,7 @@ class _HomeViewState extends State<HomeView>
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: isHero ? AppColors.secondaryDark : Colors.white,
-              fontSize: 10,
+              fontSize: 12,
               height: 1.3,
             ),
           );
@@ -916,7 +878,7 @@ class _HomeViewState extends State<HomeView>
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 9,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -939,13 +901,7 @@ class _HomeViewState extends State<HomeView>
               )
             : BorderRadius.circular(18),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [background, Color.lerp(background, Colors.white, .15)!],
-            ),
-          ),
+          decoration: BoxDecoration(color: background),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
@@ -1018,11 +974,7 @@ class _HomeViewState extends State<HomeView>
           height: bannerHeight,
           width: double.infinity,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFFF7ED), Color(0xFFFEF3E2)],
-            ),
+            color: AppColors.surfaceMuted,
             borderRadius: BorderRadius.only(
               bottomLeft: Radius.circular(36),
               bottomRight: Radius.circular(36),
@@ -1102,7 +1054,7 @@ class _HomeViewState extends State<HomeView>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: AppColors.primary,
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.3,
                                 ),
@@ -1117,7 +1069,7 @@ class _HomeViewState extends State<HomeView>
                         text: const TextSpan(
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                             height: 1.25,
                             letterSpacing: -0.3,
@@ -1129,7 +1081,7 @@ class _HomeViewState extends State<HomeView>
                               text: 'right here',
                               style: TextStyle(
                                 color: AppColors.primary,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -1138,7 +1090,7 @@ class _HomeViewState extends State<HomeView>
                       const SizedBox(height: 15),
                       // CTA Button
                       AppButton(
-                        height: 38,
+                        height: 48,
                         text: hasCompletedAssessment
                             ? 'Connect with us'
                             : hasAssessmentProgress
@@ -1238,7 +1190,7 @@ class _HomeViewState extends State<HomeView>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -1354,8 +1306,8 @@ class _HomeViewState extends State<HomeView>
                 'URGENT CARE',
                 style: TextStyle(
                   color: AppColors.primary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
                 ),
               ),
@@ -1481,7 +1433,7 @@ class _HomeViewState extends State<HomeView>
                         'Your care today',
                         style: TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -1492,7 +1444,7 @@ class _HomeViewState extends State<HomeView>
                           : '${state.completedRoutineCount}/${state.routineTasks.length}',
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
                     ),
@@ -1537,7 +1489,7 @@ class _HomeViewState extends State<HomeView>
                         ),
                         subtitle: const Text(
                           'Optional food idea',
-                          style: TextStyle(fontSize: 10),
+                          style: TextStyle(fontSize: 12),
                         ),
                         onChanged: (value) => context
                             .read<CareCubit>()
@@ -1701,7 +1653,7 @@ class _HomeViewState extends State<HomeView>
                         'Hair & Scalp Assessment',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -1733,8 +1685,8 @@ class _HomeViewState extends State<HomeView>
                   child: const Text(
                     'PENDING',
                     style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                       color: Color(0xFFB45309),
                       letterSpacing: 0.6,
                     ),
@@ -1782,7 +1734,7 @@ class _HomeViewState extends State<HomeView>
                                   stages[i].stepNum,
                                   style: TextStyle(
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: i == activeIndex
                                         ? Colors.white
                                         : const Color(0xFF9CA3AF),
@@ -1794,9 +1746,9 @@ class _HomeViewState extends State<HomeView>
                       Text(
                         stages[i].label,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: i == activeIndex
-                              ? FontWeight.w800
+                              ? FontWeight.w700
                               : FontWeight.w600,
                           color: i == activeIndex
                               ? AppColors.primaryDark
@@ -1863,7 +1815,7 @@ class _HomeViewState extends State<HomeView>
             // CTA Button to Resume / Start Assessment
             AppButton(
               width: double.infinity,
-              height: 42,
+              height: 48,
               text: hasProgress
                   ? 'Resume Assessment (Step ${currentStep + 1} of ${hairState.totalSteps})'
                   : 'Start Free Hair Assessment',
@@ -1889,29 +1841,29 @@ class _HomeViewState extends State<HomeView>
     );
   }
 
-  // --- SECTION 6: WHY TRUST DR. HAIR ---
-  Widget _buildWhyTrustDrHair() {
+  // --- SECTION 6: SUPPORT THROUGH YOUR CARE JOURNEY ---
+  Widget _buildCareSupport() {
     final trustPoints = [
       {
-        'title': 'Science-Backed',
+        'title': 'Personalized Guidance',
         'icon': LucideIcons.flaskConical,
         'bg': const Color(0xFFEAF1F6),
         'color': const Color(0xFF1A365D),
       },
       {
-        'title': 'Doctor Verified',
+        'title': 'Doctor Support',
         'icon': LucideIcons.stethoscope,
         'bg': const Color(0xFFECFDF5),
         'color': const Color(0xFF0D9488),
       },
       {
-        'title': 'Clinically Verified',
+        'title': 'Assessment Tools',
         'icon': LucideIcons.shieldCheck,
         'bg': const Color(0xFFFAF5FF),
         'color': const Color(0xFF7E22CE),
       },
       {
-        'title': 'Painless Solution',
+        'title': 'Clear Next Steps',
         'icon': LucideIcons.flower2,
         'bg': const Color(0xFFFFF7ED),
         'color': const Color(0xFFEA580C),
@@ -1924,17 +1876,17 @@ class _HomeViewState extends State<HomeView>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Why Trust Dr.Hair',
+            'Support for your care journey',
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
           ),
           const SizedBox(height: 2),
           const Text(
             'Clinical standards, verified ingredients, and personalized trichology care.',
-            style: TextStyle(fontSize: 10, color: AppColors.secondaryDark),
+            style: TextStyle(fontSize: 12, color: AppColors.secondaryDark),
           ),
           const SizedBox(height: 16),
           GridView.builder(
@@ -2015,7 +1967,7 @@ class _HomeViewState extends State<HomeView>
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 240,
-                  child: Skeletonizer(
+                  child: AppSkeletonizer(
                     enabled: true,
                     effect: _kHomeShimmerEffect,
                     containersColor: Colors.white,
@@ -2110,7 +2062,7 @@ class _HomeViewState extends State<HomeView>
               'Real Patient Stories',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.primaryDark,
               ),
             ),
@@ -2192,14 +2144,14 @@ class _HomeViewState extends State<HomeView>
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 10),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
             ),
@@ -2258,7 +2210,7 @@ class _HomeViewState extends State<HomeView>
                         color: AppColors.primaryDark,
                         fontSize: 14,
                         height: 1.2,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -2278,7 +2230,7 @@ class _HomeViewState extends State<HomeView>
               ),
               const SizedBox(width: 8),
               AppButton(
-                height: 40,
+                height: 48,
                 text: compact ? 'Book' : 'Book visit',
                 trailingIcon: const Icon(
                   LucideIcons.arrowRight,
@@ -2341,7 +2293,7 @@ class _HomeViewState extends State<HomeView>
                       'Voices of Success',
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -2454,12 +2406,12 @@ class _HomeViewState extends State<HomeView>
     return FutureBuilder<List<ContentItem>>(
       future: _tipsFuture,
       builder: (context, snapshot) {
-        final List<Map<String, String>> tips;
+        final List<Map<String, Object>> tips;
         if (snapshot.hasData && snapshot.data!.isNotEmpty) {
           tips = snapshot.data!
               .map(
                 (item) => {
-                  'icon': '💡',
+                  'icon': LucideIcons.lightbulb,
                   'title': item.title,
                   'desc': item.content,
                 },
@@ -2468,26 +2420,24 @@ class _HomeViewState extends State<HomeView>
         } else {
           tips = [
             {
-              'icon': '🔥',
+              'icon': LucideIcons.flame,
               'title': 'Avoid excessive heat styling',
-              'desc':
-                  'High temperatures weaken hair shafts and damage follicles.',
+              'desc': 'High heat can dry and weaken hair strands. Use lower settings when possible.',
             },
             {
-              'icon': '🥗',
+              'icon': LucideIcons.salad,
               'title': 'Protein-rich diet',
               'desc': 'Hair is built of keratin, requiring healthy dietary protein.',
             },
             {
-              'icon': '🧘',
+              'icon': LucideIcons.brain,
               'title': 'Manage stress levels',
-              'desc':
-                  'Chronic stress triggers telogen effluvium hair shedding.',
+              'desc': 'Stress can affect hair shedding. Seek clinical advice if changes persist.',
             },
             {
-              'icon': '🧴',
-              'title': 'Sulfate-free shampoos',
-              'desc': 'Preserve essential scalp lipids and moisture balance.',
+              'icon': LucideIcons.droplets,
+              'title': 'Gentle scalp care',
+              'desc': 'Choose hair products that suit your scalp and follow clinician guidance.',
             },
           ];
         }
@@ -2501,7 +2451,7 @@ class _HomeViewState extends State<HomeView>
                 'Expert Tips',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -2516,21 +2466,22 @@ class _HomeViewState extends State<HomeView>
                 separatorBuilder: (context, index) => const SizedBox(width: 14),
                 itemBuilder: (context, index) {
                   final t = tips[index];
-                  return Container(
+                  return AppCard(
                     width: 250,
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary5,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.primary100),
-                    ),
+                    color: AppColors.primary5,
+                    borderColor: AppColors.primary100,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t['icon']!, style: const TextStyle(fontSize: 24)),
+                        Icon(
+                          t['icon'] as IconData,
+                          color: AppColors.primary,
+                          size: 22,
+                        ),
                         const SizedBox(height: 8),
                         Text(
-                          t['title']!,
+                          t['title']! as String,
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -2541,11 +2492,11 @@ class _HomeViewState extends State<HomeView>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          t['desc']!,
+                          t['desc']! as String,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             color: AppColors.secondaryDark,
                           ),
                         ),
@@ -2592,7 +2543,7 @@ class _HomeViewState extends State<HomeView>
                 'Frequently Asked',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -2730,7 +2681,7 @@ class _HomeViewState extends State<HomeView>
               child: Text(
                 'Clinical Medical Notice: Dr. Hair provides trichological wellness guidance, personalized follicular care plans, and licensed doctor consultations. Digital assessments are informational and do not replace emergency medical diagnosis or hospital care.',
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 12,
                   color: Color(0xFF64748B),
                   height: 1.45,
                 ),
@@ -2766,7 +2717,7 @@ class _EssentialProductsSection extends StatelessWidget {
               const SizedBox(height: 12),
               SizedBox(
                 height: 270,
-                child: Skeletonizer(
+                child: AppSkeletonizer(
                   enabled: true,
                   effect: _kHomeShimmerEffect,
                   containersColor: Colors.white,
@@ -2858,7 +2809,7 @@ class _EssentialProductsSection extends StatelessWidget {
                   'Essential Products',
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                   ),
                 ),

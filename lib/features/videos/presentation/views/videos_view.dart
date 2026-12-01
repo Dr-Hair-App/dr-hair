@@ -7,13 +7,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/custom_app_bar.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
@@ -190,7 +190,7 @@ class _VideosContentState extends State<_VideosContent>
                     ? _buildErrorState(context, state.errorMessage!)
                     : _buildEmptyState(context)
               else
-                Skeletonizer(
+                AppSkeletonizer(
                   enabled: state.isLoading,
                   child: PageView.builder(
                     controller: _pageController,
@@ -243,7 +243,7 @@ class _VideosContentState extends State<_VideosContent>
                   left: 0,
                   right: 0,
                   child: Center(
-                    child: Skeletonizer(
+                    child: AppSkeletonizer(
                       enabled: true,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -270,7 +270,7 @@ class _VideosContentState extends State<_VideosContent>
   }
 
   Widget _buildSkeletonReel(BuildContext context, VideosState state) {
-    return Skeletonizer(
+    return AppSkeletonizer(
       enabled: true,
       child: Stack(
         fit: StackFit.expand,
@@ -397,7 +397,7 @@ class _VideosContentState extends State<_VideosContent>
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: isSelected
-                          ? FontWeight.w800
+                          ? FontWeight.w700
                           : FontWeight.w600,
                       color: isSelected ? AppColors.primary : Colors.white,
                     ),
@@ -558,7 +558,7 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
 
     _heartAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 160),
     );
 
     if (widget.isActive) {
@@ -777,14 +777,15 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
 
   void _handleDoubleTap(TapDownDetails details) {
     HapticFeedback.mediumImpact();
+    if (!widget.video.isLiked) {
+      context.read<VideosCubit>().toggleLike(widget.video.id);
+    }
+    if (MediaQuery.disableAnimationsOf(context)) return;
+
     setState(() {
       _heartPosition = details.localPosition;
       _showHeartAnimation = true;
     });
-
-    if (!widget.video.isLiked) {
-      context.read<VideosCubit>().toggleLike(widget.video.id);
-    }
 
     _heartAnimController.forward(from: 0.0).then((_) {
       if (mounted) {
@@ -1063,10 +1064,10 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
             child: IgnorePointer(
               ignoring: true,
               child: ScaleTransition(
-                scale: Tween<double>(begin: 0.4, end: 1.4).animate(
+                scale: Tween<double>(begin: 0.86, end: 1.08).animate(
                   CurvedAnimation(
                     parent: _heartAnimController,
-                    curve: Curves.elasticOut,
+                    curve: Curves.easeOutCubic,
                   ),
                 ),
                 child: FadeTransition(
@@ -1163,7 +1164,7 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16.5,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.2,
                           shadows: [
                             Shadow(color: Colors.black87, blurRadius: 4),
@@ -1272,7 +1273,7 @@ class _MinimalReelPlayerState extends State<_MinimalReelPlayer>
   }
 
   Widget _buildVideoLoadingSkeleton() {
-    return Skeletonizer(
+    return AppSkeletonizer(
       enabled: true,
       child: Stack(
         fit: StackFit.expand,

@@ -44,7 +44,7 @@ class OrderProgressStepper extends StatelessWidget {
                       : 'Order cancelled',
                   style: const TextStyle(
                     color: AppColors.danger,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -118,7 +118,7 @@ class OrderProgressStepper extends StatelessWidget {
                               : AppColors.secondaryDark,
                           fontSize: 13,
                           fontWeight: isCurrent
-                              ? FontWeight.w800
+                              ? FontWeight.w700
                               : FontWeight.w600,
                         ),
                       ),

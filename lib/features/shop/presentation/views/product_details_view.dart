@@ -8,6 +8,8 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/constants/app_urls.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/routes/app_destination.dart';
@@ -230,7 +232,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
             .clamp(240.0, 320.0)
             .toDouble();
 
-        return Skeletonizer(
+        return AppSkeletonizer(
           enabled: state.isLoading,
           effect: const ShimmerEffect(
             baseColor: Color(0xFFF1F5F9),
@@ -486,7 +488,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                               child: Text(
                                 product.category.trim(),
                                 style: const TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.2,
                                   color: AppColors.primary,
@@ -501,7 +503,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                             product.name,
                             style: const TextStyle(
                               fontSize: 22,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                               letterSpacing: -0.3,
                             ),
@@ -555,7 +557,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                           '${product.rating}',
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w700,
                                             color: AppColors.primaryDark,
                                           ),
                                         ),
@@ -563,7 +565,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                         Text(
                                           '(${product.reviewsCount} reviews)',
                                           style: const TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w500,
                                             color: AppColors.textSecondary,
                                           ),
@@ -595,7 +597,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                     Text(
                                       'In Stock',
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.success,
                                       ),
@@ -618,7 +620,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                 '₹${state.selectedSupplyPlan.packagePrice}',
                                 style: const TextStyle(
                                   fontSize: 26,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                   letterSpacing: -0.5,
                                 ),
@@ -646,8 +648,8 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                 child: Text(
                                   'Save ${state.discountPercentage}%',
                                   style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.success,
                                   ),
                                 ),
@@ -675,7 +677,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                   'Choose a supply plan',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.primaryDark,
                                     letterSpacing: -0.2,
                                   ),
@@ -759,7 +761,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                               plan.selectionTitle,
                                               style: TextStyle(
                                                 fontSize: 14,
-                                                fontWeight: FontWeight.w800,
+                                                fontWeight: FontWeight.w700,
                                                 color: isSelected
                                                     ? AppColors.primaryDark
                                                     : AppColors.textPrimary,
@@ -776,7 +778,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                               '₹${plan.packagePrice}',
                                               style: TextStyle(
                                                 fontSize: 14,
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w700,
                                                 color: isSelected
                                                     ? AppColors.primaryDark
                                                     : AppColors.textPrimary,
@@ -790,7 +792,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                             Text(
                                               '₹${plan.packageMrp}',
                                               style: const TextStyle(
-                                                fontSize: 10.5,
+                                                fontSize: 12,
                                                 fontWeight: FontWeight.w500,
                                                 color: AppColors.textMuted,
                                                 decoration:
@@ -818,7 +820,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                             child: Text(
                                               '₹${plan.monthlyPrice}/mo',
                                               style: TextStyle(
-                                                fontSize: 9.5,
+                                                fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                                 color: isSelected
                                                     ? AppColors.primary
@@ -841,7 +843,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                             const Text(
                               'Multi-month options include multiple monthly packs. Final price and stock are verified at checkout.',
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 color: AppColors.textSecondary,
                                 height: 1.35,
                               ),
@@ -955,7 +957,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                         'Recommended for you',
                                         style: TextStyle(
                                           fontSize: 16,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           color: AppColors.primaryDark,
                                         ),
                                       ),
@@ -1075,15 +1077,12 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                         cartQuantity > 0 ||
                         (cart == null && state.isAddedToCart);
                     final total = state.currentUnitPrice * quantity;
-                    final reduceMotion = MediaQuery.disableAnimationsOf(
-                      barContext,
-                    );
-
                     return AnimatedContainer(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 320),
-                      curve: Curves.easeOutCubic,
+                      duration: AppMotion.duration(
+                        barContext,
+                        AppMotion.standard,
+                      ),
+                      curve: AppMotion.easeOut,
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -1114,20 +1113,23 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                         vertical: 8,
                       ),
                       child: AnimatedSize(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
+                        duration: AppMotion.duration(
+                          barContext,
+                          AppMotion.standard,
+                        ),
+                        curve: AppMotion.easeOut,
                         alignment: Alignment.center,
                         child: AnimatedSwitcher(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 320),
-                          reverseDuration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 240),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
+                          duration: AppMotion.duration(
+                            barContext,
+                            AppMotion.standard,
+                          ),
+                          reverseDuration: AppMotion.duration(
+                            barContext,
+                            AppMotion.fast,
+                          ),
+                          switchInCurve: AppMotion.easeOut,
+                          switchOutCurve: AppMotion.easeOut,
                           transitionBuilder: (child, animation) {
                             final curved = CurvedAnimation(
                               parent: animation,
@@ -1198,7 +1200,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                                               style: const TextStyle(
                                                 color: AppColors.primaryDark,
                                                 fontSize: 17,
-                                                fontWeight: FontWeight.w800,
+                                                fontWeight: FontWeight.w700,
                                                 letterSpacing: -0.3,
                                               ),
                                             ),
@@ -1541,8 +1543,8 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                       child: Text(
                         concentration,
                         style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
@@ -1578,7 +1580,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                       '${step.step}',
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),
@@ -1635,7 +1637,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                     metric.percentage,
                     style: const TextStyle(
                       fontSize: 24,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primary,
                       letterSpacing: -0.5,
                     ),
@@ -1716,7 +1718,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
             product.rating > 0 ? product.rating.toStringAsFixed(1) : '—',
             style: const TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
           ),
@@ -1795,7 +1797,7 @@ class _ProductDetailsContentState extends State<_ProductDetailsContent>
                       const Text(
                         'Verified',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppColors.success,
                         ),
@@ -1934,7 +1936,7 @@ class _SuggestedProductCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 12,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -1946,7 +1948,7 @@ class _SuggestedProductCard extends StatelessWidget {
                     '₹${product.supplyPlans.first.price}',
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primary,
                     ),
                   ),

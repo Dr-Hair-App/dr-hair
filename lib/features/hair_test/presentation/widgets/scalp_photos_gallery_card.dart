@@ -254,7 +254,7 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.secondaryDark,
               ),
@@ -447,14 +447,14 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                     AssessmentTranslations.t('clinical_scalp_photos', language),
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                     ),
                   ),
                   Text(
                     AssessmentTranslations.t('scalp_photos_notice', language),
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       color: AppColors.secondaryDark,
                     ),
                   ),
@@ -519,8 +519,8 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.primaryDark,
                                   ),
                                 ),
@@ -556,8 +556,8 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: Color(0xFF1E40AF),
                                   ),
                                 ),
@@ -590,8 +590,8 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                                 Text(
                                   '${uploadedPhotos.length} ${uploadedPhotos.length == 1 ? "Photo" : "Photos"}',
                                   style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                     color: Color(0xFF15803D),
                                   ),
                                 ),
@@ -794,7 +794,7 @@ class ScalpPhotosGalleryCard extends StatelessWidget {
                                 ),
                                 style: const TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primaryDark,
                                 ),
                               ),
@@ -973,7 +973,7 @@ class _AssessmentPhotoHistorySheetState
                     ),
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                       letterSpacing: -0.2,
                     ),
@@ -1139,7 +1139,7 @@ class _AssessmentPhotoHistorySheetState
                                         : '${date.day} ${careMonthName(date.month)} ${date.year} · ${TimeOfDay.fromDateTime(date).format(context)}',
                                     style: const TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       color: AppColors.primaryDark,
                                     ),
                                   ),
@@ -1186,7 +1186,7 @@ class _AssessmentPhotoHistorySheetState
                           '${photos.length} ${photos.length == 1 ? "Photo" : "Photos"}',
                           style: const TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: Color(0xFF15803D),
                           ),
                         ),

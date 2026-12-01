@@ -89,6 +89,13 @@ class _ProductsContentState extends State<_ProductsContent> {
     return scaledExtent.clamp(baseExtent, 380.0).toDouble();
   }
 
+  int _productGridCrossAxisCount(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 1000) return 4;
+    if (width >= 640) return 3;
+    return width < 380 ? 1 : 2;
+  }
+
   void _handleAddToCart(ProductItem product) {
     if (product.supplyPlans.isEmpty) {
       AppToast.showInfo(context, 'This product has no purchase option yet.');
@@ -346,15 +353,9 @@ class _ProductsContentState extends State<_ProductsContent> {
                                           gridDelegate:
                                               SliverGridDelegateWithFixedCrossAxisCount(
                                                 crossAxisCount:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width >=
-                                                        1000
-                                                    ? 4
-                                                    : MediaQuery.sizeOf(context)
-                                                              .width >=
-                                                          640
-                                                    ? 3
-                                                    : 2,
+                                                    _productGridCrossAxisCount(
+                                                      context,
+                                                    ),
                                                 crossAxisSpacing: 8,
                                                 mainAxisSpacing: 8,
                                                 mainAxisExtent:
@@ -424,15 +425,9 @@ class _ProductsContentState extends State<_ProductsContent> {
                                           gridDelegate:
                                               SliverGridDelegateWithFixedCrossAxisCount(
                                                 crossAxisCount:
-                                                    MediaQuery.sizeOf(context)
-                                                            .width >=
-                                                        1000
-                                                    ? 4
-                                                    : MediaQuery.sizeOf(context)
-                                                              .width >=
-                                                          640
-                                                    ? 3
-                                                    : 2,
+                                                    _productGridCrossAxisCount(
+                                                      context,
+                                                    ),
                                                 crossAxisSpacing: 8,
                                                 mainAxisSpacing: 8,
                                                 mainAxisExtent:
@@ -568,7 +563,7 @@ class _ProductsContentState extends State<_ProductsContent> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -666,7 +661,7 @@ class _ProductsContentState extends State<_ProductsContent> {
                     child: Text(
                       cat.badge!,
                       style: const TextStyle(
-                        fontSize: 8.5,
+                        fontSize: 12,
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ),
@@ -686,7 +681,7 @@ class _ProductsContentState extends State<_ProductsContent> {
                     child: Text(
                       '${cat.itemCount}',
                       style: const TextStyle(
-                        fontSize: 9.5,
+                        fontSize: 12,
                         color: AppColors.primary,
                         fontWeight: FontWeight.w700,
                       ),
@@ -726,7 +721,7 @@ class _ProductsContentState extends State<_ProductsContent> {
               'No matching products',
               style: TextStyle(
                 color: AppColors.primaryDark,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 fontSize: 16,
               ),
             ),
@@ -780,7 +775,7 @@ class _ProductsContentState extends State<_ProductsContent> {
               'Unable to load products',
               style: TextStyle(
                 color: AppColors.primaryDark,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 fontSize: 16,
               ),
             ),
@@ -1139,7 +1134,7 @@ class _ProductGridCard extends StatelessWidget {
                           child: Text(
                             tagLabel,
                             style: TextStyle(
-                              fontSize: 8,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: isAyurveda
                                   ? AppColors.success
@@ -1166,8 +1161,8 @@ class _ProductGridCard extends StatelessWidget {
                             child: Text(
                               '$discountPercent% OFF',
                               style: const TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
                             ),
@@ -1200,7 +1195,7 @@ class _ProductGridCard extends StatelessWidget {
                                 Text(
                                   product.rating.toStringAsFixed(1),
                                   style: const TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                   ),
@@ -1239,7 +1234,7 @@ class _ProductGridCard extends StatelessWidget {
                             maxLines: isNarrow ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1259,7 +1254,7 @@ class _ProductGridCard extends StatelessWidget {
                                       Text(
                                         mrp,
                                         style: const TextStyle(
-                                          fontSize: 10.5,
+                                          fontSize: 12,
                                           decoration:
                                               TextDecoration.lineThrough,
                                           color: AppColors.textMuted,
@@ -1269,7 +1264,7 @@ class _ProductGridCard extends StatelessWidget {
                                       price,
                                       style: const TextStyle(
                                         fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         color: AppColors.primary,
                                       ),
                                     ),
@@ -1305,7 +1300,7 @@ class _ProductGridCard extends StatelessWidget {
                                       Text(
                                         'Add',
                                         style: TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.primary,
                                         ),

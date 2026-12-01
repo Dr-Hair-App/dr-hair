@@ -140,7 +140,7 @@ class AssessmentSummaryCard extends StatelessWidget {
                         score?.toString() ?? '—',
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: isCritical
                               ? const Color(0xFFDC2626)
                               : AppColors.primary,
@@ -150,7 +150,7 @@ class AssessmentSummaryCard extends StatelessWidget {
                       const Text(
                         'SCORE',
                         style: TextStyle(
-                          fontSize: 8,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textSecondary,
                         ),
@@ -168,7 +168,7 @@ class AssessmentSummaryCard extends StatelessWidget {
                       stage,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),

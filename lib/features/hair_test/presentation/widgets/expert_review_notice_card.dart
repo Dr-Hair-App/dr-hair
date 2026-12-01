@@ -246,7 +246,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
     final palette = _palette(status);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 320);
+        : const Duration(milliseconds: 220);
     final title = widget.titleOverride ?? _text(status, 'title');
     final message = widget.messageOverride ?? _text(status, 'body');
     final reviewer = widget.showReviewer && status == _ReviewStatus.reviewed
@@ -336,10 +336,10 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: palette.accent,
-                                  fontSize: 9.5,
+                                  fontSize: 12,
                                   height: 1.1,
                                   letterSpacing: 0.35,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -348,7 +348,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                                 '·  ~1-2 mins',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -363,7 +363,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                             color: AppColors.primaryDark,
                             fontSize: _isCompact ? 15 : 17,
                             height: 1.2,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -380,7 +380,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -653,7 +653,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
                 ),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -751,7 +751,7 @@ class _TimelineStep extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: color,
-            fontSize: 10,
+            fontSize: 12,
             height: 1.15,
             fontWeight: isDone || isActive ? FontWeight.w700 : FontWeight.w500,
           ),

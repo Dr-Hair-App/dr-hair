@@ -219,7 +219,7 @@ class _AssessmentResultContentState extends State<_AssessmentResultContent> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),

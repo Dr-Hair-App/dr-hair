@@ -9,11 +9,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/constants/app_urls.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/session/session_coordinator.dart';
 import '../../../../core/storage/app_local_cache.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../viewmodels/auth_cubit.dart';
 import '../viewmodels/auth_state.dart';
@@ -83,14 +85,14 @@ class _SigninViewState extends State<SigninView>
     super.initState();
     _cardEntranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 380),
+      duration: AppMotion.entrance,
     );
     _cardOpacity = CurvedAnimation(
       parent: _cardEntranceController,
       curve: Curves.easeOutCubic,
     );
     _cardSlide = Tween<Offset>(
-      begin: const Offset(0, 0.08),
+      begin: const Offset(0, 0.035),
       end: Offset.zero,
     ).animate(_cardOpacity);
 
@@ -657,7 +659,7 @@ class _SigninViewState extends State<SigninView>
                       'Verify Mobile Number',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -1031,7 +1033,7 @@ class _SigninViewState extends State<SigninView>
                       'Reset Password',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -1288,13 +1290,7 @@ class _SigninViewState extends State<SigninView>
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
               errorBuilder: (context, error, stackTrace) => const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFF7F9FC), Color(0xFFEAF4F7)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
+                decoration: BoxDecoration(color: AppColors.background),
               ),
             ),
           ),
@@ -1348,29 +1344,13 @@ class _SigninViewState extends State<SigninView>
                     physics: const ClampingScrollPhysics(),
                     child: SafeArea(
                       bottom: true,
-                      child: Container(
+                      child: AppCard(
                         margin: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 20,
                           vertical: 20,
                         ),
                         width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.08),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primaryDark.withValues(
-                                alpha: 0.14,
-                              ),
-                              blurRadius: 28,
-                              offset: const Offset(0, -6),
-                            ),
-                          ],
-                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1382,13 +1362,14 @@ class _SigninViewState extends State<SigninView>
 
                             // Content Form with Smooth Slide & Fade Motion
                             AnimatedSize(
-                              duration: Duration(
-                                milliseconds: reduceMotion ? 0 : 300,
+                              duration: AppMotion.duration(
+                                context,
+                                AppMotion.standard,
                               ),
-                              curve: Curves.easeOutCubic,
+                              curve: AppMotion.easeOut,
                               child: AnimatedSwitcher(
                                 duration: Duration(
-                                  milliseconds: reduceMotion ? 0 : 320,
+                                  milliseconds: reduceMotion ? 0 : 180,
                                 ),
                                 switchInCurve: Curves.easeOutCubic,
                                 switchOutCurve: Curves.easeInCubic,
@@ -1521,7 +1502,7 @@ class _SigninViewState extends State<SigninView>
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: isSignIn
-                                ? FontWeight.w800
+                                ? FontWeight.w700
                                 : FontWeight.w600,
                             color: isSignIn
                                 ? AppColors.primaryDark
@@ -1557,7 +1538,7 @@ class _SigninViewState extends State<SigninView>
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: !isSignIn
-                                ? FontWeight.w800
+                                ? FontWeight.w700
                                 : FontWeight.w600,
                             color: !isSignIn
                                 ? AppColors.primaryDark
@@ -1693,7 +1674,7 @@ class _SigninViewState extends State<SigninView>
               child: Text(
                 'OR CONTINUE WITH',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textMuted,
                   letterSpacing: 0.8,
@@ -1768,7 +1749,7 @@ class _SigninViewState extends State<SigninView>
                 'Sign Up',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primary,
                 ),
               ),
@@ -1809,7 +1790,7 @@ class _SigninViewState extends State<SigninView>
         ),
         const SizedBox(height: 4),
         const Text(
-          'Join Dr.Hair for clinically verified hair care',
+          'Start your hair care journey with Dr. Hair',
           style: TextStyle(fontSize: 12, color: AppColors.secondaryDark),
         ),
         const SizedBox(height: 20),
@@ -1947,7 +1928,7 @@ class _SigninViewState extends State<SigninView>
                 'Sign In',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primary,
                 ),
               ),
@@ -2019,7 +2000,7 @@ class _SigninViewState extends State<SigninView>
           'Enter Verification Code',
           style: TextStyle(
             fontSize: 22,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
             letterSpacing: -0.3,
           ),
@@ -2254,14 +2235,14 @@ class _SigninViewState extends State<SigninView>
         children: [
           const Text(
             'By continuing, you agree to our',
-            style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           GestureDetector(
             onTap: () => context.push(RouteNames.terms),
             child: const Text(
               'Terms & Conditions',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primary,
                 decoration: TextDecoration.underline,
@@ -2270,7 +2251,7 @@ class _SigninViewState extends State<SigninView>
           ),
           const Text(
             'and',
-            style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           GestureDetector(
             onTap: () => launchUrl(
@@ -2280,7 +2261,7 @@ class _SigninViewState extends State<SigninView>
             child: const Text(
               'Privacy Policy',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primary,
                 decoration: TextDecoration.underline,

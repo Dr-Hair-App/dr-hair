@@ -97,7 +97,7 @@ class ClinicalReportCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 14,
                               height: 1.25,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
@@ -134,8 +134,8 @@ class ClinicalReportCard extends StatelessWidget {
                                 const Text(
                                   'NEW',
                                   style: TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
                                     color: Color(0xFF0D9488),
                                     letterSpacing: 0.4,
                                   ),
@@ -153,7 +153,7 @@ class ClinicalReportCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           height: 1.3,
                           color: AppColors.secondaryDark,
                         ),
@@ -168,7 +168,7 @@ class ClinicalReportCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppColors.secondaryDark,
                             ),
                           ),
@@ -177,14 +177,14 @@ class ClinicalReportCard extends StatelessWidget {
                           const Text(
                             ' · ',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppColors.secondaryDark,
                             ),
                           ),
                           Text(
                             fileSize,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: AppColors.secondaryDark,
                             ),
                           ),
@@ -201,7 +201,7 @@ class ClinicalReportCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 12,
                                 color: AppColors.secondaryDark,
                               ),
                             ),
@@ -210,7 +210,7 @@ class ClinicalReportCard extends StatelessWidget {
                             const Text(
                               ' · ',
                               style: TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 12,
                                 color: AppColors.secondaryDark,
                               ),
                             ),
@@ -230,7 +230,7 @@ class ClinicalReportCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.secondaryDark,
                               ),
@@ -246,8 +246,8 @@ class ClinicalReportCard extends StatelessWidget {
               Tooltip(
                 message: actionLabel,
                 child: Container(
-                  width: 38,
-                  height: 38,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: AppColors.primary5,
                     borderRadius: BorderRadius.circular(12),
@@ -279,12 +279,7 @@ class ClinicalReportCard extends StatelessWidget {
 
     child: Text(
       label,
-      style: TextStyle(
-        color: color,
-        fontSize: 8,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 0.35,
-      ),
+      style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
     ),
   );
 

@@ -171,7 +171,7 @@ class MedicineCard extends StatelessWidget {
                               Text(
                                 category.displayName,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: isAyurveda
                                       ? AppColors.success
@@ -232,7 +232,7 @@ class MedicineCard extends StatelessWidget {
                                 price,
                                 style: const TextStyle(
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
                                 ),
                               ),

@@ -183,7 +183,7 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                       'Manage Progress Check-in',
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -433,7 +433,7 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                 'Delete this progress check-in?',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -642,7 +642,7 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                             'Make comparisons easier',
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
@@ -707,7 +707,7 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                             'No Treatment Check-ins Yet',
                             style: TextStyle(
                               fontSize: 17,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
@@ -784,7 +784,7 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                                         '${ci.date.day} ${careMonthName(ci.date.month)} ${ci.date.year}',
                                         style: const TextStyle(
                                           fontSize: 12,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           color: AppColors.primaryDark,
                                         ),
                                       ),

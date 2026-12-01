@@ -111,7 +111,7 @@ class RemindersView extends StatelessWidget {
                 'Snooze "${reminder.title}"',
                 style: const TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -276,7 +276,7 @@ class RemindersView extends StatelessWidget {
                         'No Care Reminders Scheduled',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -404,7 +404,7 @@ class RemindersView extends StatelessWidget {
                                               child: const Text(
                                                 'Snoozed',
                                                 style: TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 12,
                                                   fontWeight: FontWeight.w700,
                                                   color: Color(0xFFB45309),
                                                 ),
@@ -611,7 +611,7 @@ class RemindersView extends StatelessWidget {
                   title,
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                   ),
                 ),

@@ -77,7 +77,7 @@ class AssessmentLifestyleSummaryCard extends StatelessWidget {
                 AssessmentTranslations.t('what_you_shared', language),
                 style: const TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
                   color: AppColors.primary,
                 ),
@@ -126,7 +126,7 @@ class AssessmentLifestyleSummaryCard extends StatelessWidget {
                       AssessmentTranslations.t('how_to_use_result', language),
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFFB45309),
                       ),
                     ),

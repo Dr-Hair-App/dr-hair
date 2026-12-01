@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../data/patient_clinical_api.dart';
 
@@ -249,7 +250,7 @@ class _ClinicalReportViewerSheetState extends State<ClinicalReportViewerSheet> {
     );
   }
 
-  Widget _buildLoading() => Skeletonizer(
+  Widget _buildLoading() => AppSkeletonizer(
     effect: const ShimmerEffect(
       baseColor: Color(0xFFE4EAF1),
       highlightColor: Color(0xFFF8FAFC),

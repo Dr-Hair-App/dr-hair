@@ -108,7 +108,7 @@ class _DoctorClinicalDocumentsCardState
                     ),
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.primaryDark,
                     ),
                   ),

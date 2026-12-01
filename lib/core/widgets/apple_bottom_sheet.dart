@@ -3,6 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 
 import '../constants/app_colors.dart';
+import '../constants/app_motion.dart';
 
 /// Presents a bottom sheet with a coordinated, iOS-style background transition.
 ///
@@ -134,8 +135,8 @@ class _AppleSheetBackgroundTransitionState
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 460),
-    reverseDuration: const Duration(milliseconds: 360),
+    duration: AppMotion.entrance,
+    reverseDuration: AppMotion.standard,
   );
 
   @override
@@ -143,6 +144,19 @@ class _AppleSheetBackgroundTransitionState
     super.initState();
     AppleSheetMotion._activeSheets.addListener(_syncAnimation);
     if (AppleSheetMotion.isActive) _controller.value = 1;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = AppMotion.duration(context, AppMotion.entrance);
+    _controller.reverseDuration = AppMotion.duration(
+      context,
+      AppMotion.standard,
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = AppleSheetMotion.isActive ? 1 : 0;
+    }
   }
 
   void _syncAnimation() {

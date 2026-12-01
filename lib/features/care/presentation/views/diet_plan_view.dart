@@ -60,7 +60,7 @@ class DietPlanView extends StatelessWidget {
                                       : 'Your nutrition plan',
                                   style: const TextStyle(
                                     fontSize: 17,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: Color(0xFF9A3412),
                                   ),
                                 ),
@@ -111,13 +111,13 @@ class DietPlanView extends StatelessWidget {
                                             'Scalp Hydration Tracker',
                                             style: TextStyle(
                                               fontSize: 14,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                           Text(
                                             '${state.waterCups}/8 glasses (${state.waterCups * 300} ml)',
                                             style: const TextStyle(
-                                              fontSize: 10,
+                                              fontSize: 12,
                                               color: AppColors.secondaryDark,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -238,7 +238,7 @@ class DietPlanView extends StatelessWidget {
                                                 Text(
                                                   '$glassNumber',
                                                   style: TextStyle(
-                                                    fontSize: 10,
+                                                    fontSize: 12,
                                                     fontWeight: FontWeight.w700,
                                                     color: isFilled
                                                         ? Colors.white
@@ -328,7 +328,7 @@ class DietPlanView extends StatelessWidget {
                               style: const TextStyle(
                                 color: AppColors.primaryDark,
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 3),
@@ -336,7 +336,7 @@ class DietPlanView extends StatelessWidget {
                               'AI-generated general nutrition ideas · not a prescribed diet',
                               style: TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 10.5,
+                                fontSize: 12,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -369,7 +369,7 @@ class DietPlanView extends StatelessWidget {
                                             Text(
                                               meal.benefit,
                                               style: const TextStyle(
-                                                fontSize: 10.5,
+                                                fontSize: 12,
                                                 height: 1.35,
                                                 color: AppColors.textSecondary,
                                               ),
@@ -399,7 +399,7 @@ class DietPlanView extends StatelessWidget {
                               'My optional food schedule',
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
                             ),
@@ -407,7 +407,7 @@ class DietPlanView extends StatelessWidget {
                             const Text(
                               'General AI food ideas you chose to track · not a prescription',
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -452,7 +452,7 @@ class DietPlanView extends StatelessWidget {
                                                 ? cadence
                                                 : '$cadence · not due today',
                                             style: const TextStyle(
-                                              fontSize: 10,
+                                              fontSize: 12,
                                               color: AppColors.textSecondary,
                                             ),
                                           ),
@@ -542,7 +542,7 @@ class DietPlanView extends StatelessWidget {
                               'No Custom Diet Plan Assigned Yet',
                               style: TextStyle(
                                 fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
                             ),
@@ -657,8 +657,8 @@ class DietPlanView extends StatelessWidget {
                                               Text(
                                                 meal.type.toUpperCase(),
                                                 style: const TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
                                                   color: AppColors.primary,
                                                   letterSpacing: 0.5,
                                                 ),
@@ -680,7 +680,7 @@ class DietPlanView extends StatelessWidget {
                                                 child: Text(
                                                   meal.nutrients,
                                                   style: const TextStyle(
-                                                    fontSize: 8,
+                                                    fontSize: 12,
                                                     fontWeight: FontWeight.w700,
                                                     color: Color(0xFF059669),
                                                   ),
@@ -730,27 +730,27 @@ class DietPlanView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        careSectionHeader(title: 'HAIR SUPERFOODS GLOSSARY'),
+                        careSectionHeader(title: 'Hair superfoods'),
                         careCard(
                           padding: const EdgeInsets.all(16),
                           child: Column(
                             children: [
                               _buildSuperfoodRow(
-                                icon: '🫐',
+                                icon: LucideIcons.apple,
                                 title: 'Amla & Berries',
-                                desc: 'Highest natural Vitamin C; drives scalp collagen.',
+                                desc: 'Vitamin C sources that can be part of a balanced diet.',
                               ),
                               const Divider(height: 20),
                               _buildSuperfoodRow(
-                                icon: '🎃',
+                                icon: LucideIcons.leaf,
                                 title: 'Pumpkin Seeds',
-                                desc: 'Rich in phytosterols & zinc to suppress DHT naturally.',
+                                desc: 'A source of zinc and other nutrients for a balanced diet.',
                               ),
                               const Divider(height: 20),
                               _buildSuperfoodRow(
-                                icon: '🥬',
+                                icon: LucideIcons.salad,
                                 title: 'Spinach & Methi',
-                                desc: 'Bioavailable non-heme iron to lift ferritin levels.',
+                                desc: 'Plant foods that contribute iron and other nutrients.',
                               ),
                             ],
                           ),
@@ -768,13 +768,13 @@ class DietPlanView extends StatelessWidget {
   }
 
   static Widget _buildSuperfoodRow({
-    required String icon,
+    required IconData icon,
     required String title,
     required String desc,
   }) {
     return Row(
       children: [
-        Text(icon, style: const TextStyle(fontSize: 22)),
+        Icon(icon, size: 22, color: AppColors.primary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

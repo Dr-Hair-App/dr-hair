@@ -204,10 +204,10 @@ class _OrdersListViewState extends State<OrdersListView>
                     duration: const Duration(milliseconds: 200),
                     opacity: innerBoxIsScrolled ? 1.0 : 0.0,
                     child: const Text(
-                      '',
+                      'My Orders',
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                         letterSpacing: -0.2,
                       ),
@@ -456,7 +456,7 @@ class _OrdersListViewState extends State<OrdersListView>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                     color: Color.lerp(
                       AppColors.secondaryDark,
                       AppColors.primaryDark,
@@ -484,8 +484,8 @@ class _OrdersListViewState extends State<OrdersListView>
                   child: Text(
                     '$count',
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                       color: Color.lerp(
                         AppColors.textSecondary,
                         AppColors.primary,
@@ -706,7 +706,7 @@ class _OrdersListViewState extends State<OrdersListView>
                           displayOrderId,
                           style: const TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                             letterSpacing: -0.2,
                           ),
@@ -744,8 +744,8 @@ class _OrdersListViewState extends State<OrdersListView>
                         Text(
                           order.status,
                           style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                             color: statusColor,
                           ),
                         ),
@@ -914,7 +914,7 @@ class _OrdersListViewState extends State<OrdersListView>
                         '₹${order.totalAmount}',
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),

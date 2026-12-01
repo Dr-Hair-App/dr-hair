@@ -93,8 +93,8 @@ class AssessmentOverviewCard extends StatelessWidget {
                 AssessmentTranslations.t('assessment_overview', language),
                 style: const TextStyle(
                   color: AppColors.secondaryDark,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.7,
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -106,7 +106,7 @@ class AssessmentOverviewCard extends StatelessWidget {
                   state.referenceNo!,
                   style: const TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.secondaryDark,
                   ),
@@ -158,7 +158,7 @@ class AssessmentOverviewCard extends StatelessWidget {
                           pattern.label,
                           style: const TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -204,7 +204,7 @@ class AssessmentOverviewCard extends StatelessWidget {
                       localizedStageTitle,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                         letterSpacing: -0.3,
                       ),
@@ -245,7 +245,7 @@ class AssessmentOverviewCard extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.primaryDark,
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),

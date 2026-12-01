@@ -120,7 +120,7 @@ class _NoInternetViewState extends State<NoInternetView> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primaryDark,
                     letterSpacing: -0.3,
                   ),

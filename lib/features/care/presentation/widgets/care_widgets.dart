@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
 
@@ -159,7 +161,7 @@ class CareHorizontalTabBar extends StatelessWidget {
             onTabSelected(i);
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: AppMotion.duration(context, AppMotion.standard),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             decoration: BoxDecoration(
               color: isSelected ? AppColors.primary : Colors.white,
@@ -168,21 +170,7 @@ class CareHorizontalTabBar extends StatelessWidget {
                 color: isSelected ? AppColors.primary : AppColors.border,
                 width: 1.2,
               ),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.18),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ]
-                  : [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
+              boxShadow: null,
             ),
             child: Text(
               tabs[i],
@@ -208,26 +196,17 @@ Widget careCard({
   Color? backgroundColor,
   Border? border,
   BorderRadius? borderRadius,
-}) => Container(
+}) => AppCard(
   width: double.infinity,
   margin: margin,
   padding: padding,
-  decoration: BoxDecoration(
-    color: Colors.white,
-    borderRadius: borderRadius ?? BorderRadius.circular(20),
-    border: border ?? Border.all(color: AppColors.border),
-    boxShadow: [
-      BoxShadow(
-        color: AppColors.primary.withValues(alpha: 0.03),
-        blurRadius: 10,
-        offset: const Offset(0, 4),
-      ),
-    ],
-  ),
+  color: backgroundColor ?? Colors.white,
+  border: border ?? Border.all(color: AppColors.border),
+  borderRadius: borderRadius ?? BorderRadius.circular(16),
   child: child,
 );
 
-/// Section header with primary color tracking title and optional descriptive subtitle.
+/// Section header for care page sections with an optional subtitle.
 Widget careSectionHeader({required String title, String? subtitle}) => Padding(
   padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
   child: Column(
@@ -236,10 +215,9 @@ Widget careSectionHeader({required String title, String? subtitle}) => Padding(
       Text(
         title,
         style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: AppColors.primary,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primaryDark,
         ),
       ),
       if (subtitle != null) ...[
@@ -271,7 +249,7 @@ Widget careStatPill({
         value,
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           color: valueColor ?? AppColors.primaryDark,
         ),
       ),

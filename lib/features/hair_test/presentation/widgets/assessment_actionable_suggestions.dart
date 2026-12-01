@@ -430,7 +430,7 @@ class _AssessmentActionableSuggestionsCardState
                       'Actionable Suggestions & AI Plan',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -505,7 +505,7 @@ class _AssessmentActionableSuggestionsCardState
                     : 'Doctor Guidance & Clinical Review',
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: isCritical
                       ? const Color(0xFF92400E)
                       : const Color(0xFF14532D),
@@ -631,7 +631,7 @@ class _AssessmentActionableSuggestionsCardState
                 'Daily Routine Modifications',
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -739,7 +739,7 @@ class _AssessmentActionableSuggestionsCardState
                 'Dietary & Nutritional Modifications',
                 style: TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -802,8 +802,8 @@ class _AssessmentActionableSuggestionsCardState
             child: Text(
               badge,
               style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
                 color: badgeColor,
                 letterSpacing: 0.5,
               ),
@@ -860,7 +860,7 @@ class _AssessmentActionableSuggestionsCardState
                   'Routine added to your daily care plan.',
                   style: TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: Color(0xFF065F46),
                   ),
                 ),

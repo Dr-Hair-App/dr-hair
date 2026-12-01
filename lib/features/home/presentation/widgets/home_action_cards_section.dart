@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../domain/models/home_action_card.dart';
 import '../viewmodels/home_summary_cubit.dart';
 import '../viewmodels/home_summary_state.dart';
@@ -54,7 +55,7 @@ class HomeActionCardsSection extends StatelessWidget {
                 }
 
                 return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 350),
+                  duration: AppMotion.duration(context, AppMotion.standard),
                   child: cardWidget,
                 );
               }),
@@ -68,7 +69,7 @@ class HomeActionCardsSection extends StatelessWidget {
   Widget _buildSkeletonPlaceholder(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Skeletonizer(
+      child: AppSkeletonizer(
         enabled: true,
         child: Container(
           padding: const EdgeInsets.all(16),
@@ -120,7 +121,7 @@ class HomeActionCardsSection extends StatelessWidget {
               const SizedBox(height: 14),
               Container(
                 width: 120,
-                height: 36,
+                height: 48,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(18),
@@ -197,7 +198,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF881337),
                       ),
                     ),
@@ -228,7 +229,7 @@ class HomeActionCardsSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AppButton(
-            height: 36,
+            height: 48,
             text: card.actionLabel,
             icon: const Icon(
               LucideIcons.calendarDays,
@@ -288,7 +289,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF78350F),
                       ),
                     ),
@@ -319,7 +320,7 @@ class HomeActionCardsSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AppButton(
-            height: 36,
+            height: 48,
             text: card.actionLabel,
             icon: const Icon(
               LucideIcons.arrowRight,
@@ -386,7 +387,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -417,7 +418,7 @@ class HomeActionCardsSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AppButton(
-            height: 36,
+            height: 48,
             text: card.actionLabel,
             icon: const Icon(
               LucideIcons.arrowRight,
@@ -487,7 +488,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF064E3B),
                       ),
                     ),
@@ -520,7 +521,7 @@ class HomeActionCardsSection extends StatelessWidget {
           Row(
             children: [
               AppButton(
-                height: 35,
+                height: 48,
                 isLoading: isOpening,
                 text: isOpening ? 'Opening…' : card.actionLabel,
                 icon: const Icon(
@@ -623,7 +624,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF134E4A),
                       ),
                     ),
@@ -654,7 +655,7 @@ class HomeActionCardsSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AppButton(
-            height: 36,
+            height: 48,
             text: card.actionLabel,
             icon: const Icon(
               LucideIcons.arrowRight,
@@ -721,7 +722,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -800,7 +801,7 @@ class HomeActionCardsSection extends StatelessWidget {
                             price != null ? '₹$price' : 'In Stock',
                             style: const TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primary,
                             ),
                           ),
@@ -814,7 +815,7 @@ class HomeActionCardsSection extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           AppButton(
-            height: 36,
+            height: 48,
             text: card.actionLabel,
             icon: const Icon(
               LucideIcons.shoppingBag,
@@ -881,7 +882,7 @@ class HomeActionCardsSection extends StatelessWidget {
                       card.title,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -912,7 +913,7 @@ class HomeActionCardsSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AppButton(
-            height: 36,
+            height: 48,
             text: card.actionLabel,
             icon: const Icon(
               LucideIcons.calendarDays,
@@ -950,7 +951,7 @@ class HomeActionCardsSection extends StatelessWidget {
             card.title,
             style: const TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.primaryDark,
             ),
           ),
@@ -966,7 +967,7 @@ class HomeActionCardsSection extends StatelessWidget {
           const SizedBox(height: 12),
           if (card.destinationRoute != null)
             AppButton(
-              height: 36,
+              height: 48,
               text: card.actionLabel,
               variant: AppButtonVariant.filled,
               backgroundColor: AppColors.primary,

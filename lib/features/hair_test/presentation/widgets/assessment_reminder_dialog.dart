@@ -220,7 +220,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                           'Select Time',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -235,7 +235,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                             style: TextStyle(
                               fontSize: 15,
                               color: AppColors.primary,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -395,7 +395,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                       isEditing ? 'Modify Reminder' : 'Set Product Reminder',
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -511,7 +511,7 @@ class _AssessmentReminderDialogState extends State<AssessmentReminderDialog> {
                       child: Text(
                         'Recommended: ${widget.defaultTiming} (${widget.defaultDosage})',
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),

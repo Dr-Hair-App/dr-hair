@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/widgets/app_skeletonizer.dart';
 import '../../../../core/media/data/smart_image_upload_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
@@ -152,7 +152,7 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
                 'Remove profile photo?',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -362,7 +362,7 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
           onPressed: _isSaving ? null : () => Navigator.pop(context),
         ),
       ),
-      body: Skeletonizer(
+      body: AppSkeletonizer(
         enabled: _isSaving,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -569,7 +569,7 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
                         Text(
                           'Verified',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: AppColors.secondary,
                           ),
@@ -708,7 +708,7 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
           ],
         ),
         child: SafeArea(
-          child: Skeletonizer(
+          child: AppSkeletonizer(
             enabled: _isSaving,
             child: AppButton(
               text: _isSaving ? 'Saving Changes...' : 'Save Changes',

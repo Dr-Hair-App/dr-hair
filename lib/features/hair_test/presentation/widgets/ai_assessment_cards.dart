@@ -267,23 +267,19 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F766E), Color(0xFF0284C7)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.sparkles, color: Colors.white, size: 12),
+                    Icon(LucideIcons.sparkles, color: Colors.white, size: 14),
                     SizedBox(width: 5),
                     Text(
                       'Dr. Hair Assistant',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.3,
                       ),
@@ -302,7 +298,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                   AssessmentTranslations.t('screening_result', widget.language),
                   style: const TextStyle(
                     color: Color(0xFF475569),
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -320,7 +316,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 style: const TextStyle(
                   fontSize: 34,
                   height: 1,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                   letterSpacing: -1.2,
                 ),
@@ -379,7 +375,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                       widget.language,
                     ),
                     style: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primaryDark,
                     ),
@@ -703,7 +699,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             ),
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: Color(0xFF115E59),
             ),
           ),
@@ -713,7 +709,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
               'General nutrition guidance · not a diagnosis or treatment plan',
               widget.language,
             ),
-            style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+            style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
           ),
           if ((plan['summary']?.toString() ?? '').isNotEmpty) ...[
             const SizedBox(height: 5),
@@ -764,7 +760,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
             Text(
               plan['safety_note'].toString(),
               style: const TextStyle(
-                fontSize: 10.5,
+                fontSize: 12,
                 height: 1.35,
                 color: Color(0xFF64748B),
               ),

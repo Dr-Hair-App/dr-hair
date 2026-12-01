@@ -173,7 +173,7 @@ class _SettingsViewState extends State<SettingsView> {
                           'Permanently Delete Account?',
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -245,7 +245,7 @@ class _SettingsViewState extends State<SettingsView> {
                           height: 45,
                           text: 'Keep Account',
                           textStyle: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),
                           variant: AppButtonVariant.outlined,
@@ -263,7 +263,7 @@ class _SettingsViewState extends State<SettingsView> {
                           backgroundColor: AppColors.danger,
                           foregroundColor: Colors.white,
                           textStyle: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 14,
                             color: Colors.white,
                           ),
@@ -333,7 +333,7 @@ class _SettingsViewState extends State<SettingsView> {
           'Settings & Preferences',
           style: TextStyle(
             fontSize: 17,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
           ),
         ),
@@ -601,7 +601,7 @@ class _SettingsViewState extends State<SettingsView> {
                       'Permanently Delete Account',
                       style: TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.danger,
                       ),
                     ),
@@ -647,7 +647,7 @@ class _SettingsViewState extends State<SettingsView> {
         title,
         style: TextStyle(
           fontSize: 11,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
           color: color,
         ),

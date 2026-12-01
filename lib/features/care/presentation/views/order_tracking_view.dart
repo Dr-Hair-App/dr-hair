@@ -431,14 +431,14 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                       'Order #${order.orderId}',
                                       style: const TextStyle(
                                         fontSize: 14,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         color: AppColors.primaryDark,
                                       ),
                                     ),
                                     Text(
                                       'Placed on ${order.orderDate}',
                                       style: const TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 12,
                                         color: AppColors.secondaryDark,
                                       ),
                                     ),
@@ -456,7 +456,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                   child: Text(
                                     order.status,
                                     style: const TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: Colors.white,
                                     ),
@@ -487,7 +487,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                             ? 'Estimated arrival: ${_liveTracking!.estimatedDelivery}'
                                             : 'Shipment updates refresh automatically'),
                                   style: const TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: Color(0xFF065F46),
                                   ),
@@ -499,7 +499,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                       ),
 
                       if (!isPreviewOrder) ...[
-                        careSectionHeader(title: 'ORDER PROGRESS'),
+                        careSectionHeader(title: 'Order progress'),
                         careCard(
                           child: OrderProgressStepper(
                             order: order,
@@ -507,7 +507,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                           ),
                         ),
 
-                        careSectionHeader(title: 'LIVE COURIER TRACKING'),
+                        careSectionHeader(title: 'Live courier tracking'),
                         careCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -529,7 +529,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                           : 'Live courier tracking starts after dispatch',
                                       style: const TextStyle(
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         color: AppColors.primaryDark,
                                       ),
                                     ),
@@ -681,7 +681,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                           ),
                         ),
 
-                        careSectionHeader(title: 'SHIPPING & ITEMS'),
+                        careSectionHeader(title: 'Shipping and items'),
 
                         // Courier & AWB Card
                         careCard(
@@ -701,8 +701,8 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                       const Text(
                                         'ORDER ID',
                                         style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
                                           color: AppColors.textSecondary,
                                           letterSpacing: 0.5,
                                         ),
@@ -712,7 +712,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                         '#${order.orderId}',
                                         style: const TextStyle(
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           color: AppColors.primaryDark,
                                         ),
                                       ),
@@ -904,7 +904,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                       : 'Items in this shipment',
                                   style: const TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Container(
@@ -968,14 +968,14 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                                       : 'Order total',
                                   style: const TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
                                   '₹${order.totalAmount}',
                                   style: const TextStyle(
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.primary,
                                   ),
                                 ),
@@ -986,7 +986,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
                       ),
 
                       if (!isPreviewOrder) ...[
-                        careSectionHeader(title: 'PAYMENT & REFUND'),
+                        careSectionHeader(title: 'Payment and refund'),
                         careCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
@@ -1066,7 +1066,7 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
 
                       if (!isPreviewOrder &&
                           (order.history ?? const []).isNotEmpty) ...[
-                        careSectionHeader(title: 'ORDER ACTIVITY'),
+                        careSectionHeader(title: 'Order activity'),
                         careCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1337,7 +1337,7 @@ class _CancelOrderBottomSheetState extends State<_CancelOrderBottomSheet> {
                         'Cancel Care Order',
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                           letterSpacing: -0.3,
                         ),

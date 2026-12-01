@@ -241,7 +241,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
                         ),
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
@@ -358,7 +358,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
                         '₹$price',
                         style: const TextStyle(
                           fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
                       ),
@@ -462,14 +462,14 @@ class AssessmentRecommendationCard extends StatelessWidget {
                       ),
                       style: TextStyle(
                         fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF14532D),
                       ),
                     ),
                     SizedBox(height: 2),
                     Text(
                       AssessmentTranslations.text(
-                        'Instant trichology guidance & product advice',
+                        'Ask the clinic for trichology and product guidance',
                         language,
                       ),
                       style: TextStyle(

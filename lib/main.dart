@@ -95,16 +95,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(
-      UserLocationService.instance.detectLocation().then((changed) {
-        if (!mounted) return;
-        if (changed) {
-          context.read<AppConfigCubit?>()?.loadConfig(force: true);
-        }
-        final resolvedCity = UserLocationService.instance.city;
-        if (resolvedCity.isNotEmpty) {
-          context.read<AuthCubit?>()?.syncDetectedCity(resolvedCity);
-        }
-      }).catchError((_) {}),
+      UserLocationService.instance
+          .detectLocation(requestPermission: false)
+          .then((changed) {
+            if (!mounted) return;
+            if (changed) {
+              context.read<AppConfigCubit?>()?.loadConfig(force: true);
+            }
+            final resolvedCity = UserLocationService.instance.city;
+            if (resolvedCity.isNotEmpty) {
+              context.read<AuthCubit?>()?.syncDetectedCity(resolvedCity);
+            }
+          })
+          .catchError((_) {}),
     );
     _notificationsCubit = NotificationsCubit();
     WidgetsBinding.instance.addPostFrameCallback((_) {

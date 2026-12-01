@@ -83,13 +83,11 @@ class ApiEndpoints {
   static const String videos = '/api/v1/videos';
 
   // ---------------------------------------------------------------------------
-  // 5. Products & Catalog Endpoints (/api/v1/products)
+  // 5. Products & Catalog Endpoints (/api/v1/products, /api/v1/videos)
   // ---------------------------------------------------------------------------
   static const String products = '/api/v1/products';
   static const String productCategories = '/api/v1/products/categories';
-  static const String categories = '/api/v1/categories';
   static const String videoCategories = '/api/v1/videos/categories';
-  static const String categoryVideos = '/api/v1/categories/videos';
   static String productById(String id) =>
       '/api/v1/products/${Uri.encodeComponent(id)}';
 
@@ -110,37 +108,30 @@ class ApiEndpoints {
   static const String commerceShippingQuote = '/api/v1/commerce/shipping/quote';
   static const String commerceVerifyPayment = '/api/v1/commerce/verify-payment';
   static const String patientAddresses = '/api/v1/patient/addresses';
-  static String patientAddressById(String id) =>
-      '/api/v1/patient/addresses/${Uri.encodeComponent(id)}';
   static const String patientOrders = '/api/v1/patient/orders';
-  static String patientOrderById(String orderId) =>
+  static String _patientOrderById(String orderId) =>
       '/api/v1/patient/orders/${Uri.encodeComponent(orderId)}';
   static String patientOrderTracking(String orderId) =>
-      '${patientOrderById(orderId)}/tracking';
+      '${_patientOrderById(orderId)}/tracking';
   static String patientOrderCancel(String orderId) =>
       '/api/v1/patient/orders/${Uri.encodeComponent(orderId)}/cancel';
   static String patientOrderPaymentReconciliation(String orderId) =>
-      '${patientOrderById(orderId)}/reconcile-payment';
+      '${_patientOrderById(orderId)}/reconcile-payment';
 
   // ---------------------------------------------------------------------------
-  // 8. Content, FAQs & Policies Endpoints (/api/v1/content)
+  // 8. Content & Policies Endpoints (/api/v1/content)
   // ---------------------------------------------------------------------------
   static const String content = '/api/v1/content';
-  static const String contentPolicies = '/api/v1/content/policies';
   static String contentPolicyBySlug(String slug) =>
       '/api/v1/content/policies/${Uri.encodeComponent(slug)}';
-  static const String contentFaqs = '/api/v1/content/faqs';
-  static const String contentStories = '/api/v1/content/stories';
-  static const String contentTips = '/api/v1/content/tips';
 
   // ---------------------------------------------------------------------------
   // 9. Reviews Endpoints (/api/v1/reviews)
   // ---------------------------------------------------------------------------
   static const String reviewsGet = '/api/v1/reviews/review_get';
-  static const String reviewsCreate = '/api/v1/reviews/create';
 
   // ---------------------------------------------------------------------------
-  // 10. Hair Test & Assessment Endpoints (/api/v1/hair-tests, /api/v1/patient/assessment)
+  // 10. Hair Test & Assessment Endpoints (/api/v1/hair-tests)
   // ---------------------------------------------------------------------------
   static const String hairTestDetectScalpImage = '/HairTest/detect_scalp_image';
   static const String hairTestSubmitForm = '/api/v1/hair-tests/submit_form';
@@ -152,10 +143,6 @@ class ApiEndpoints {
       '/api/v1/hair-tests/${Uri.encodeComponent(referenceNo)}/ai_assessment/status';
   static String hairTestAiAssessmentRetry(String referenceNo) =>
       '/api/v1/hair-tests/${Uri.encodeComponent(referenceNo)}/ai_assessment/retry';
-  static const String patientAssessmentDraft =
-      '/api/v1/patient/assessment/draft';
-  static const String patientAssessmentSubmit =
-      '/api/v1/patient/assessment/submit';
 
   // ---------------------------------------------------------------------------
   // 11. Care, Clinical & Diet Endpoints (/api/v1/patient)
@@ -189,25 +176,11 @@ class ApiEndpoints {
       '/api/v1/patient/appointments/create-payment-intent';
   static const String patientAppointmentVerifyAndBook =
       '/api/v1/patient/appointments/verify-and-book';
-  static const String appointmentsClosedDates =
-      '/api/v1/appointments/closed-dates';
   static const String appointmentAvailability =
       '/api/v1/appointments/availability';
 
   // ---------------------------------------------------------------------------
-  // 13. Support Endpoints (/api/v1/support)
-  // ---------------------------------------------------------------------------
-  static const String supportInquiries = '/api/v1/support/inquiries';
-
-  // ---------------------------------------------------------------------------
-  // 14. App Config & Health Endpoints
+  // 13. App Config Endpoints
   // ---------------------------------------------------------------------------
   static const String appConfig = '/api/v1/app/config';
-  static const String appVersion = '/api/v1/app/version';
-  static const String health = '/health';
-
-  // Legacy compatibility aliases
-  static const String services = '/services';
-  static const String doctors = '/doctors';
-  static const String profile = '/profile';
 }

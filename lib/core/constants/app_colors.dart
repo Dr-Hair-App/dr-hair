@@ -10,16 +10,16 @@ class AppColors {
   static const Color primary600 = Color(0xFF596E8C);
   static const Color primary500 = Color(0xFF6F819C);
   static const Color primary200 = Color(0xFFB4BFCD);
-  static const Color primary100 = Color(0xFFD6E0FC);
-  static const Color primary50 = Color(0xFFEFF6FF);
-  static const Color primary5 = Color(0xFFF0F7FF);
+  static const Color primary100 = Color(0xFFE2E8F0);
+  static const Color primary50 = Color(0xFFF1F5F9);
+  static const Color primary5 = Color(0xFFF8FAFC);
   static const Color secondary = Color(0xFF0D9488); // Teal accent
 
   // Surface & Neutrals
-  static const Color background = Color(0xFFF7F9FC);
+  static const Color background = Color(0xFFF8FAFC);
   static const Color surface = Colors.white;
-  static const Color surfaceMuted = Color(0xFFF0F7FF);
-  static const Color card = Color(0xFFD6E0FC);
+  static const Color surfaceMuted = Color(0xFFF1F5F9);
+  static const Color card = Color(0xFFF1F5F9);
   static const Color border = Color(0xFFE2E8F0);
 
   // Neutrals Palette
@@ -39,7 +39,7 @@ class AppColors {
   static const Color primaryDark = Color(0xFF1A1C1C);
   static const Color secondaryDark = Color(0xFF444655);
   static const Color textSecondary = Color(0xFF596E8C);
-  static const Color textMuted = Color(0xFFA0A4A8);
+  static const Color textMuted = Color(0xFF64748B);
 
   // Status & Brand Accents
   static const Color whatsapp = Color(0xFF25D366);
@@ -47,17 +47,4 @@ class AppColors {
   static const Color danger = Color(0xFFC40C0C);
   static const Color success = Color(0xFF358916);
   static const Color error = Color(0xFFEF4444);
-
-  // Gradients
-  static const LinearGradient navyGradient = LinearGradient(
-    colors: [Color(0xFF1E3A8A), Color(0xFF002147)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient lightCardGradient = LinearGradient(
-    colors: [Color(0xFFD6E0FC), Colors.white],
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-  );
 }

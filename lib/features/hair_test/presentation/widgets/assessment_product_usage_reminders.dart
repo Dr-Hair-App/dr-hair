@@ -266,7 +266,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                       ),
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -277,7 +277,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                         language,
                       ),
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w500,
                       ),
@@ -351,7 +351,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                       spec.productName,
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
@@ -359,7 +359,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                     Text(
                       spec.category,
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
@@ -393,7 +393,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                       Text(
                         existingReminder.timeFormatted,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF065F46),
                         ),
@@ -505,7 +505,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                         Text(
                           '${i + 1}. ',
                           style: const TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: AppColors.primary,
                           ),
@@ -514,7 +514,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                           child: Text(
                             spec.applicationSteps[i],
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               height: 1.35,
                               color: AppColors.primaryDark,
                             ),
@@ -572,7 +572,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
@@ -614,7 +614,7 @@ class AssessmentProductUsageRemindersCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFFDC2626),
                               ),

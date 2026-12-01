@@ -84,7 +84,7 @@ class DoctorConsultationActionCard extends StatelessWidget {
                   Text(
                     'Clinician review suggested',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -116,7 +116,7 @@ class DoctorConsultationActionCard extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFF1E3A8A),
                       ),
                     ),
@@ -124,7 +124,7 @@ class DoctorConsultationActionCard extends StatelessWidget {
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 12,
                         color: Color(0xFF2563EB),
                         fontWeight: FontWeight.w600,
                       ),

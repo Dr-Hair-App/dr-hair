@@ -207,8 +207,8 @@ class _CompleteProfileSheetContentState
       final preservedName = name.isNotEmpty
           ? name
           : (currentUser?.name.trim().isNotEmpty == true
-              ? currentUser!.name
-              : 'Patient');
+                ? currentUser!.name
+                : 'Patient');
       final preservedCity = city ?? currentUser?.city;
       final preservedOccupation = occupation ?? currentUser?.occupation;
       success = await auth.updateProfile(
@@ -477,54 +477,7 @@ class _CompleteProfileSheetContentState
         ),
         const SizedBox(height: 14),
 
-        // Quick Gender Selection Chips
-        const Text(
-          'Quick Selection',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: AppColors.secondaryDark,
-            letterSpacing: 0.3,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _genderOptions.map((option) {
-            final isSelected = _gender == option;
-            return InkWell(
-              onTap: isBusy ? null : () => setState(() => _gender = option),
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
-                    width: isSelected ? 1.5 : 1,
-                  ),
-                ),
-                child: Text(
-                  option,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? Colors.white : AppColors.primaryDark,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 10),
-
-        // Gender Dropdown (Required)
+        // One accessible selector keeps the required field and saved value in sync.
         AppDropdownFormField<String>(
           initialValue: _gender,
           labelText: 'Gender *',
@@ -638,7 +591,7 @@ class _CompleteProfileSheetContentState
                             widget.title ?? 'Complete your profile',
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.primaryDark,
                             ),
                           ),
@@ -697,7 +650,7 @@ class _CompleteProfileSheetContentState
           'Complete your profile',
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
           ),
         ),

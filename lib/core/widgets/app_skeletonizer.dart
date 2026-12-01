@@ -7,6 +7,8 @@ import '../constants/app_colors.dart';
 class AppSkeletonizer extends StatelessWidget {
   final Widget child;
   final bool enabled;
+  final PaintingEffect? effect;
+  final Color? containersColor;
   final Color? baseColor;
   final Color? highlightColor;
 
@@ -14,6 +16,8 @@ class AppSkeletonizer extends StatelessWidget {
     super.key,
     required this.child,
     this.enabled = true,
+    this.effect,
+    this.containersColor,
     this.baseColor,
     this.highlightColor,
   });
@@ -64,13 +68,18 @@ class AppSkeletonizer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
     return Skeletonizer(
       enabled: enabled,
-      effect: ShimmerEffect(
-        baseColor: baseColor ?? const Color(0xFFF1F5F9),
-        highlightColor: highlightColor ?? const Color(0xFFFFFFFF),
-        duration: const Duration(milliseconds: 1400),
-      ),
+      containersColor: containersColor,
+      effect: reducedMotion
+          ? SolidColorEffect(color: baseColor ?? const Color(0xFFF1F5F9))
+          : effect ??
+                ShimmerEffect(
+                  baseColor: baseColor ?? const Color(0xFFF1F5F9),
+                  highlightColor: highlightColor ?? const Color(0xFFFFFFFF),
+                  duration: const Duration(milliseconds: 1400),
+                ),
       child: child,
     );
   }

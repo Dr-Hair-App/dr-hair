@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_motion.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_text_form_field.dart';
@@ -83,19 +84,13 @@ class _HairTestContent extends StatelessWidget {
             context,
             SnackBar(
               content: Text(
-                AssessmentFormStrings.text(
-                  state.errorMessage!,
-                  'en',
-                ),
+                AssessmentFormStrings.text(state.errorMessage!, 'en'),
               ),
               backgroundColor: AppColors.danger,
               action: state.submissionConflictReference == null
                   ? null
                   : SnackBarAction(
-                      label: AssessmentFormStrings.text(
-                        'View',
-                        'en',
-                      ),
+                      label: AssessmentFormStrings.text('View', 'en'),
                       onPressed: () =>
                           unawaited(cubit.openConflictingSubmission()),
                     ),
@@ -155,10 +150,7 @@ class _HairTestContent extends StatelessWidget {
               centerTitle: true,
               automaticallyImplyLeading: false,
               title: Text(
-                AssessmentFormStrings.text(
-                  'Hair & Scalp Assessment',
-                  'en',
-                ),
+                AssessmentFormStrings.text('Hair & Scalp Assessment', 'en'),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 16,
@@ -181,10 +173,7 @@ class _HairTestContent extends StatelessWidget {
               actions: [
                 Semantics(
                   button: true,
-                  label: AssessmentFormStrings.text(
-                    'Save & exit',
-                    'en',
-                  ),
+                  label: AssessmentFormStrings.text('Save & exit', 'en'),
                   child: InkWell(
                     onTap: () async {
                       await context
@@ -207,10 +196,7 @@ class _HairTestContent extends StatelessWidget {
                     child: Text(
                       MediaQuery.sizeOf(context).width < 360
                           ? ('en' == 'hi' ? 'सहेजें' : 'Save')
-                          : AssessmentFormStrings.text(
-                              'Save & exit',
-                              'en',
-                            ),
+                          : AssessmentFormStrings.text('Save & exit', 'en'),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -472,6 +458,7 @@ class _HairTestContent extends StatelessWidget {
         return _buildHairPatternSelector(state, cubit);
       case 1:
         return _buildOptionSelector(
+          context,
           title: 'How long have you noticed hair loss or thinning?',
           subtitle: 'Choose the closest timeframe.',
           options: const [
@@ -486,6 +473,7 @@ class _HairTestContent extends StatelessWidget {
         );
       case 2:
         return _buildOptionSelector(
+          context,
           title: 'How is your scalp feeling lately?',
           subtitle: 'Choose the closest description. You can discuss symptoms with a clinician.',
           options: const [
@@ -502,6 +490,7 @@ class _HairTestContent extends StatelessWidget {
         );
       case 3:
         return _buildOptionSelector(
+          context,
           title: 'How would you describe your recent stress level?',
           subtitle: 'There are no right or wrong answers.',
           options: const [
@@ -516,6 +505,7 @@ class _HairTestContent extends StatelessWidget {
         );
       case 4:
         return _buildOptionSelector(
+          context,
           title: 'Any digestion or gut-health concerns?',
           subtitle: 'Choose the option that best reflects your experience.',
           options: const ['No', 'Sometimes', 'Often', 'Not sure'],
@@ -525,6 +515,7 @@ class _HairTestContent extends StatelessWidget {
         );
       case 5:
         return _buildOptionSelector(
+          context,
           title: 'Is hair thinning common in your family?',
           subtitle: 'This is optional context for a future conversation with a clinician.',
           options: const ['Yes', 'No', 'Not sure'],
@@ -534,6 +525,7 @@ class _HairTestContent extends StatelessWidget {
         );
       case 6:
         return _buildOptionSelector(
+          context,
           title: 'Has your hair loss changed quickly recently?',
           subtitle:
               'This helps the clinician understand the timing and urgency.',
@@ -548,6 +540,7 @@ class _HairTestContent extends StatelessWidget {
         );
       case 7:
         return _buildOptionSelector(
+          context,
           title: 'Do you have scalp pain, burning, sores, or bleeding?',
           subtitle:
               'Choose the closest answer; a clinician can review any symptoms.',
@@ -562,7 +555,7 @@ class _HairTestContent extends StatelessWidget {
           onSelected: cubit.selectScalpSymptoms,
         );
       case 8:
-        return _buildMedicationSafetyStep(state, cubit);
+        return _buildMedicationSafetyStep(context, state, cubit);
       case 9:
         final bool hasNonHair = state.hasNonHairPhoto;
         return Column(
@@ -572,10 +565,7 @@ class _HairTestContent extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    AssessmentFormStrings.text(
-                      'Scalp photos',
-                      'en',
-                    ),
+                    AssessmentFormStrings.text('Scalp photos', 'en'),
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -758,18 +748,19 @@ class _HairTestContent extends StatelessWidget {
     }
   }
 
-  Widget _buildMedicationSafetyStep(HairTestState state, HairTestCubit cubit) {
+  Widget _buildMedicationSafetyStep(
+    BuildContext context,
+    HairTestState state,
+    HairTestCubit cubit,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AssessmentFormStrings.text(
-            'Medication & allergy safety',
-            'en',
-          ),
+          AssessmentFormStrings.text('Medication & allergy safety', 'en'),
           style: TextStyle(
             fontSize: 22,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
           ),
         ),
@@ -787,6 +778,7 @@ class _HairTestContent extends StatelessWidget {
         ),
         const SizedBox(height: 22),
         _buildOptionSelector(
+          context,
           title: 'Do you have any known allergies?',
           subtitle: 'Include medicine, food, or product allergies if known.',
           options: const [
@@ -802,10 +794,7 @@ class _HairTestContent extends StatelessWidget {
           const SizedBox(height: 4),
           AppTextFormField(
             initialValue: state.allergyDetails,
-            labelText: AssessmentFormStrings.text(
-              'List known allergies',
-              'en',
-            ),
+            labelText: AssessmentFormStrings.text('List known allergies', 'en'),
             hintText: AssessmentFormStrings.text(
               'Name the medicine, ingredient, or product if known',
               'en',
@@ -821,6 +810,7 @@ class _HairTestContent extends StatelessWidget {
         ],
         const SizedBox(height: 18),
         _buildOptionSelector(
+          context,
           title: 'Are you taking any medicines or supplements?',
           subtitle: 'Include prescriptions and non-prescription products.',
           options: const ['No', 'Yes', 'Not sure'],
@@ -982,12 +972,9 @@ class _HairTestContent extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        AssessmentFormStrings.text(
-                          'Tap to add photo',
-                          'en',
-                        ),
+                        AssessmentFormStrings.text('Tap to add photo', 'en'),
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 12,
                           color: AppColors.secondaryDark,
                         ),
                       ),
@@ -1004,12 +991,9 @@ class _HairTestContent extends StatelessWidget {
                           Icon(icon, size: 11, color: Colors.white),
                           const SizedBox(width: 4),
                           Text(
-                            AssessmentFormStrings.text(
-                              label,
-                              'en',
-                            ),
+                            AssessmentFormStrings.text(label, 'en'),
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: Colors.white,
                             ),
                           ),
@@ -1040,12 +1024,9 @@ class _HairTestContent extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            AssessmentFormStrings.text(
-                              'Change',
-                              'en',
-                            ),
+                            AssessmentFormStrings.text('Change', 'en'),
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               color: Colors.white,
                             ),
                           ),
@@ -1173,7 +1154,7 @@ class _HairTestContent extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 9.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: Colors.white,
             ),
@@ -1252,7 +1233,7 @@ class _HairTestContent extends StatelessWidget {
                     : 'Remove $label photo?',
                 style: const TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
               ),
@@ -1274,10 +1255,7 @@ class _HairTestContent extends StatelessWidget {
                   Expanded(
                     child: AppButton(
                       height: 44,
-                      text: AssessmentFormStrings.text(
-                        'Keep photo',
-                        'en',
-                      ),
+                      text: AssessmentFormStrings.text('Keep photo', 'en'),
                       variant: AppButtonVariant.outlined,
                       onPressed: () => Navigator.pop(sheetContext, false),
                     ),
@@ -1286,10 +1264,7 @@ class _HairTestContent extends StatelessWidget {
                   Expanded(
                     child: AppButton(
                       height: 44,
-                      text: AssessmentFormStrings.text(
-                        'Remove photo',
-                        'en',
-                      ),
+                      text: AssessmentFormStrings.text('Remove photo', 'en'),
                       variant: AppButtonVariant.filled,
                       backgroundColor: AppColors.danger,
                       foregroundColor: Colors.white,
@@ -1306,7 +1281,8 @@ class _HairTestContent extends StatelessWidget {
     if (confirmed == true) cubit.removePhoto(label);
   }
 
-  Widget _buildOptionSelector({
+  Widget _buildOptionSelector(
+    BuildContext context, {
     required String title,
     required String subtitle,
     required List<String> options,
@@ -1321,7 +1297,7 @@ class _HairTestContent extends StatelessWidget {
           AssessmentFormStrings.text(title, language),
           style: const TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
             letterSpacing: -0.2,
           ),
@@ -1338,15 +1314,21 @@ class _HairTestContent extends StatelessWidget {
         const SizedBox(height: 24),
         ...options.map((opt) {
           final isSelected = selected == opt;
+          final optionLabel = AssessmentFormStrings.text(opt, language);
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
-            child: Material(
-              color: Colors.transparent,
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              label:
+                  '${AssessmentFormStrings.text(title, language)}: $optionLabel',
               child: InkWell(
+                excludeFromSemantics: true,
                 onTap: () => onSelected(opt),
                 borderRadius: BorderRadius.circular(16),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
+                  duration: AppMotion.duration(context, AppMotion.entrance),
+                  curve: AppMotion.easeOut,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 14,
@@ -1398,7 +1380,7 @@ class _HairTestContent extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          AssessmentFormStrings.text(opt, language),
+                          optionLabel,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -1440,7 +1422,7 @@ class _HairTestContent extends StatelessWidget {
           ),
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.primaryDark,
             letterSpacing: -0.2,
           ),
@@ -1470,10 +1452,7 @@ class _HairTestContent extends StatelessWidget {
                   children: [
                     for (final (label, imageAsset) in stages.take(5))
                       _buildHairPatternCard(
-                        label: AssessmentFormStrings.text(
-                          label,
-                          'en',
-                        ),
+                        label: AssessmentFormStrings.text(label, 'en'),
                         imageAsset: imageAsset,
                         selected:
                             state.primaryConcern == label ||
@@ -1485,10 +1464,7 @@ class _HairTestContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  AssessmentFormStrings.text(
-                    'Other concerns',
-                    'en',
-                  ),
+                  AssessmentFormStrings.text('Other concerns', 'en'),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -1502,10 +1478,7 @@ class _HairTestContent extends StatelessWidget {
                   children: [
                     for (final (label, imageAsset) in stages.skip(5))
                       _buildHairPatternCard(
-                        label: AssessmentFormStrings.text(
-                          label,
-                          'en',
-                        ),
+                        label: AssessmentFormStrings.text(label, 'en'),
                         imageAsset: imageAsset,
                         selected:
                             state.primaryConcern == label ||
@@ -1580,7 +1553,7 @@ class _HairTestContent extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.2,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                       color: selected
                           ? AppColors.primary
                           : AppColors.primaryDark,
@@ -1637,7 +1610,7 @@ class _HairTestContent extends StatelessWidget {
                     AssessmentFormStrings.text('Not sure', language),
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                       color: selected
                           ? AppColors.primary
                           : AppColors.primaryDark,
