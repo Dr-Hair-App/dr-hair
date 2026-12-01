@@ -77,19 +77,20 @@ void main() {
       await tester.enterText(textFields.at(3), '9876543210');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Send Verification OTP'));
+      await tester.tap(find.text('Verify Phone & Email'));
       await tester.pumpAndSettle();
 
       // In OTP step
       expect(find.text('Enter Verification Code'), findsOneWidget);
       expect(find.textContaining('9876543210'), findsWidgets);
 
-      // Tap Change Number / Back
-      await tester.tap(find.text('Change Number'));
+      // The verification step confirms both destinations before requesting codes.
+      expect(find.textContaining('9876543210'), findsWidgets);
+      expect(find.text('Mobile verification code'), findsOneWidget);
+      expect(find.text('Email verification code'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 60));
       await tester.pumpAndSettle();
-
-      // Back in registration form with phone preserved
-      expect(find.text('9876543210'), findsOneWidget);
+      expect(find.text('Resend OTP'), findsOneWidget);
     });
   });
 }

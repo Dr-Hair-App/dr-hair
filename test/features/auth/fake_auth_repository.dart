@@ -11,6 +11,8 @@ class FakeAuthRepository implements AuthRepository {
   String? lastRequestedLogin;
   String? lastVerifiedLogin;
   String? lastVerifiedOtp;
+  String? lastVerifiedEmailOtp;
+  String? lastSignupEmail;
   int requestCount = 0;
   int verifyCount = 0;
   bool sessionCleared = false;
@@ -81,9 +83,15 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> sendSignupOtp(String phone, {String? tempToken}) async {
+  Future<void> sendSignupOtp(
+    String phone, {
+    String? email,
+    String? name,
+    String? tempToken,
+  }) async {
     requestCount++;
     lastRequestedLogin = phone;
+    lastSignupEmail = email;
   }
 
   @override
@@ -93,10 +101,12 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
     required String phone,
     required String otp,
+    required String emailOtp,
   }) async {
     verifyCount++;
     lastVerifiedLogin = phone;
     lastVerifiedOtp = otp;
+    lastVerifiedEmailOtp = emailOtp;
     return AuthVerification(
       token: 'unit-test-token',
       login: email,

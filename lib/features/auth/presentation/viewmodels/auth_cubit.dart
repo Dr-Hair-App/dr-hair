@@ -132,7 +132,7 @@ class AuthCubit extends Cubit<AuthState> {
           status: AuthStatus.unauthenticated,
           isOtpSent: true,
           phoneNumber: normalizedLogin,
-          resendCountdown: 30,
+          resendCountdown: 60,
           clearError: true,
         ),
       );
@@ -232,7 +232,12 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  Future<bool> sendSignupOtp(String phone, {String? tempToken}) async {
+  Future<bool> sendSignupOtp(
+    String phone, {
+    String? email,
+    String? name,
+    String? tempToken,
+  }) async {
     final normalized = phone.trim();
     final effectiveTempToken = tempToken ?? state.tempToken;
     emit(state.copyWith(status: AuthStatus.loading, clearError: true));
@@ -243,7 +248,12 @@ class AuthCubit extends Cubit<AuthState> {
           'Authentication is not configured.',
         );
       }
-      await repo.sendSignupOtp(normalized, tempToken: effectiveTempToken);
+      await repo.sendSignupOtp(
+        normalized,
+        email: email,
+        name: name,
+        tempToken: effectiveTempToken,
+      );
 
       _startCountdownTimer();
       emit(
@@ -251,7 +261,7 @@ class AuthCubit extends Cubit<AuthState> {
           status: AuthStatus.unauthenticated,
           isOtpSent: true,
           phoneNumber: normalized,
-          resendCountdown: 30,
+          resendCountdown: 60,
           clearError: true,
         ),
       );
@@ -274,6 +284,7 @@ class AuthCubit extends Cubit<AuthState> {
     required String password,
     required String phone,
     required String otp,
+    required String emailOtp,
   }) async {
     final cleanEmail = email.trim();
     emit(state.copyWith(status: AuthStatus.loading, clearError: true));
@@ -290,6 +301,7 @@ class AuthCubit extends Cubit<AuthState> {
         password: password,
         phone: phone.trim(),
         otp: otp.trim(),
+        emailOtp: emailOtp.trim(),
       );
       return _handleAuthVerificationResult(result, login: cleanEmail);
     } catch (error) {
@@ -349,10 +361,11 @@ class AuthCubit extends Cubit<AuthState> {
       // in the modern bottom sheet picker instead of only previously used ones.
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         try {
-          final result = await _googleAuthChannel.invokeMapMethod<String, dynamic>(
-            'signInWithBottomSheet',
-            <String, dynamic>{'serverClientId': _googleServerClientId},
-          );
+          final result = await _googleAuthChannel
+              .invokeMapMethod<String, dynamic>(
+                'signInWithBottomSheet',
+                <String, dynamic>{'serverClientId': _googleServerClientId},
+              );
           if (result != null) {
             idToken = result['idToken']?.toString();
             accountEmail = result['email']?.toString() ?? '';

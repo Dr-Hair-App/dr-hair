@@ -64,6 +64,14 @@ class _SigninViewState extends State<SigninView>
     (_) => TextEditingController(),
   );
   final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
+  final List<TextEditingController> _emailOtpControllers = List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
+  final List<FocusNode> _emailOtpFocusNodes = List.generate(
+    6,
+    (_) => FocusNode(),
+  );
 
   bool _isLoading = false;
   bool _entryMotionConfigured = false;
@@ -127,6 +135,12 @@ class _SigninViewState extends State<SigninView>
       c.dispose();
     }
     for (final f in _otpFocusNodes) {
+      f.dispose();
+    }
+    for (final c in _emailOtpControllers) {
+      c.dispose();
+    }
+    for (final f in _emailOtpFocusNodes) {
       f.dispose();
     }
     super.dispose();
@@ -361,7 +375,7 @@ class _SigninViewState extends State<SigninView>
 
     setState(() => _isLoading = true);
     final authCubit = context.read<AuthCubit>();
-    final sent = await authCubit.sendSignupOtp(phone);
+    final sent = await authCubit.sendSignupOtp(phone, email: email, name: name);
 
     if (!mounted) return;
     setState(() {
@@ -369,6 +383,9 @@ class _SigninViewState extends State<SigninView>
       if (sent) {
         _signupStep = _SignupStep.otp;
         for (final c in _otpControllers) {
+          c.clear();
+        }
+        for (final c in _emailOtpControllers) {
           c.clear();
         }
       }
@@ -399,11 +416,13 @@ class _SigninViewState extends State<SigninView>
 
   Future<void> _submitRegistration() async {
     final code = _otpControllers.map((c) => c.text).join();
-    if (code.length != 6 || !RegExp(r'^\d{6}$').hasMatch(code)) {
+    final emailCode = _emailOtpControllers.map((c) => c.text).join();
+    if (!RegExp(r'^\d{6}$').hasMatch(code) ||
+        !RegExp(r'^\d{6}$').hasMatch(emailCode)) {
       AppToast.show(
         context,
         const SnackBar(
-          content: Text('Enter the complete 6-digit verification code.'),
+          content: Text('Enter both 6-digit verification codes.'),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -418,6 +437,7 @@ class _SigninViewState extends State<SigninView>
       password: _signupPasswordController.text,
       phone: _signupPhoneController.text.trim(),
       otp: code,
+      emailOtp: emailCode,
     );
 
     if (!mounted) return;
@@ -454,20 +474,10 @@ class _SigninViewState extends State<SigninView>
       if (nextIndex < _otpFocusNodes.length) {
         _otpFocusNodes[nextIndex].requestFocus();
       } else {
-        _otpFocusNodes.last.requestFocus();
+        _emailOtpFocusNodes.first.requestFocus();
       }
 
-      final fullCode = _otpControllers.map((c) => c.text).join();
-      if (fullCode.length == 6 && RegExp(r'^\d{6}$').hasMatch(fullCode)) {
-        FocusScope.of(context).unfocus();
-        if (!_isTesting) {
-          Future.delayed(const Duration(milliseconds: 150), () {
-            if (mounted && !_isLoading) {
-              _submitRegistration();
-            }
-          });
-        }
-      }
+      _maybeAutoSubmitRegistration();
       return;
     }
 
@@ -477,19 +487,55 @@ class _SigninViewState extends State<SigninView>
         _otpFocusNodes[index + 1].requestFocus();
       }
 
-      final fullCode = _otpControllers.map((c) => c.text).join();
-      if (fullCode.length == 6 && RegExp(r'^\d{6}$').hasMatch(fullCode)) {
-        FocusScope.of(context).unfocus();
-        if (!_isTesting) {
-          Future.delayed(const Duration(milliseconds: 150), () {
-            if (mounted && !_isLoading) {
-              _submitRegistration();
-            }
-          });
-        }
-      }
+      _maybeAutoSubmitRegistration();
     } else if (index > 0) {
       _otpFocusNodes[index - 1].requestFocus();
+    }
+  }
+
+  void _maybeAutoSubmitRegistration() {
+    final phoneCode = _otpControllers.map((c) => c.text).join();
+    final emailCode = _emailOtpControllers.map((c) => c.text).join();
+    if (_isTesting ||
+        !RegExp(r'^\d{6}$').hasMatch(phoneCode) ||
+        !RegExp(r'^\d{6}$').hasMatch(emailCode)) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (mounted && !_isLoading) _submitRegistration();
+    });
+  }
+
+  void _handleEmailOtpChanged(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.length > 1) {
+      for (var slot = index; slot < _emailOtpControllers.length; slot++) {
+        _emailOtpControllers[slot].clear();
+      }
+      final count = digits.length
+          .clamp(0, _emailOtpControllers.length - index)
+          .toInt();
+      for (var offset = 0; offset < count; offset++) {
+        _emailOtpControllers[index + offset].text = digits[offset];
+      }
+      final nextIndex = index + count;
+      _emailOtpFocusNodes[nextIndex < _emailOtpFocusNodes.length
+              ? nextIndex
+              : _emailOtpFocusNodes.length - 1]
+          .requestFocus();
+      _maybeAutoSubmitRegistration();
+      return;
+    }
+
+    if (digits.isNotEmpty) {
+      if (value != digits) _emailOtpControllers[index].text = digits;
+      if (index < _emailOtpFocusNodes.length - 1) {
+        _emailOtpFocusNodes[index + 1].requestFocus();
+      }
+      _maybeAutoSubmitRegistration();
+    } else if (index > 0) {
+      _emailOtpFocusNodes[index - 1].requestFocus();
     }
   }
 
@@ -512,10 +558,17 @@ class _SigninViewState extends State<SigninView>
     final phone = _signupPhoneController.text.trim();
     if (phone.isEmpty) return;
     final authCubit = context.read<AuthCubit>();
-    final sent = await authCubit.sendSignupOtp(phone);
+    final sent = await authCubit.sendSignupOtp(
+      phone,
+      email: _signupEmailController.text.trim(),
+      name: _nameController.text.trim(),
+    );
     if (!mounted) return;
     if (sent) {
       for (final c in _otpControllers) {
+        c.clear();
+      }
+      for (final c in _emailOtpControllers) {
         c.clear();
       }
       _otpFocusNodes[0].requestFocus();
@@ -523,7 +576,9 @@ class _SigninViewState extends State<SigninView>
         context,
         SnackBar(
           backgroundColor: AppColors.primary,
-          content: Text('A fresh verification code was sent to +91 $phone.'),
+          content: Text(
+            'Fresh verification codes were sent to your phone and email.',
+          ),
         ),
       );
     } else {
@@ -550,11 +605,11 @@ class _SigninViewState extends State<SigninView>
     bool isSheetBusy = false;
     String? phoneErr;
     Timer? resendTimer;
-    int resendCountdown = 30;
+    int resendCountdown = 60;
 
     void startSheetCountdown(void Function(void Function()) setSheetState) {
       resendTimer?.cancel();
-      resendCountdown = 30;
+      resendCountdown = 60;
       resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
         if (resendCountdown <= 1) {
           t.cancel();
@@ -924,11 +979,11 @@ class _SigninViewState extends State<SigninView>
     bool obscureNewPass = true;
     String? errText;
     Timer? resendTimer;
-    int resendCountdown = 30;
+    int resendCountdown = 60;
 
     void startResetCountdown(void Function(void Function()) setSheetState) {
       resendTimer?.cancel();
-      resendCountdown = 30;
+      resendCountdown = 60;
       resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
         if (resendCountdown <= 1) {
           t.cancel();
@@ -984,7 +1039,7 @@ class _SigninViewState extends State<SigninView>
                     Text(
                       otpSent
                           ? 'Enter the 6-digit verification code and your new password.'
-                          : 'Enter your registered email address or mobile number to receive a reset code.',
+                          : 'Enter your registered email address to receive a reset code.',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.secondaryDark,
@@ -995,9 +1050,9 @@ class _SigninViewState extends State<SigninView>
 
                     if (!otpSent) ...[
                       AuthInputField(
-                        label: 'Registered Email or Mobile Number',
+                        label: 'Registered Email Address',
                         controller: loginCtrl,
-                        hintText: 'e.g. user@gmail.com or 9876543210',
+                        hintText: 'e.g. user@gmail.com',
                         prefixIcon: LucideIcons.mail,
                         keyboardType: TextInputType.emailAddress,
                         errorText: errText,
@@ -1008,10 +1063,11 @@ class _SigninViewState extends State<SigninView>
                         isLoading: isResetBusy,
                         onPressed: () async {
                           final val = loginCtrl.text.trim();
-                          if (val.isEmpty) {
+                          if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                              .hasMatch(val)) {
                             setSheetState(
-                              () =>
-                                  errText = 'Enter your email or phone number',
+                              () => errText =
+                                  'Enter a valid registered email address',
                             );
                             return;
                           }
@@ -1858,7 +1914,7 @@ class _SigninViewState extends State<SigninView>
         AppButton(
           height: 48,
           isLoading: isBusy,
-          text: 'Send Verification OTP',
+          text: 'Verify Phone & Email',
           trailingIcon: const Icon(
             LucideIcons.arrowRight,
             size: 16,
@@ -1943,7 +1999,7 @@ class _SigninViewState extends State<SigninView>
                     ),
                     SizedBox(width: 4),
                     Text(
-                      'Change Number',
+                      'Change Details',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -1970,7 +2026,7 @@ class _SigninViewState extends State<SigninView>
         ),
         const SizedBox(height: 4),
         Text(
-          'We\'ve sent a 6-digit OTP to $phoneDisplay',
+          'We sent one code to $phoneDisplay and another to ${_signupEmailController.text.trim()}. Enter both to verify your account.',
           style: const TextStyle(
             fontSize: 12,
             color: AppColors.secondaryDark,
@@ -1980,7 +2036,16 @@ class _SigninViewState extends State<SigninView>
 
         const SizedBox(height: 18),
 
-        // 6 OTP Digit Inputs
+        const Text(
+          'Mobile verification code',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+
         AutofillGroup(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2021,6 +2086,62 @@ class _SigninViewState extends State<SigninView>
                     ),
                   ),
                   onChanged: (value) => _handleOtpChanged(index, value),
+                ),
+              );
+            }),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+        const Text(
+          'Email verification code',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        AutofillGroup(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(6, (index) {
+              return SizedBox(
+                width: 44,
+                height: 44,
+                child: TextField(
+                  controller: _emailOtpControllers[index],
+                  focusNode: _emailOtpFocusNodes[index],
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryDark,
+                  ),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    filled: true,
+                    fillColor: AppColors.primary5,
+                    contentPadding: EdgeInsets.zero,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                  onChanged: (value) => _handleEmailOtpChanged(index, value),
                 ),
               );
             }),

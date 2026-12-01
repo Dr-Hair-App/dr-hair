@@ -64,7 +64,12 @@ abstract interface class AuthRepository {
   });
 
   /// Requests a real 6-digit signup verification OTP for a mobile number
-  Future<void> sendSignupOtp(String phone, {String? tempToken});
+  Future<void> sendSignupOtp(
+    String phone, {
+    String? email,
+    String? name,
+    String? tempToken,
+  });
 
   /// Registers a new patient with Name, Email, Password, Phone, and verified OTP
   Future<AuthVerification> registerWithPassword({
@@ -73,6 +78,7 @@ abstract interface class AuthRepository {
     required String password,
     required String phone,
     required String otp,
+    required String emailOtp,
   });
 
   /// Social Login with Google or Apple

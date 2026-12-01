@@ -46,14 +46,20 @@ class AuthRemoteDataSource {
 
   Future<Map<String, dynamic>> sendSignupOtp(
     String phone, {
+    String? email,
+    String? name,
     String? tempToken,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.authSendSignupOtp,
       data: {
         'phone': phone.trim(),
+        if (email != null && email.trim().isNotEmpty)
+          'email': email.trim().toLowerCase(),
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
         if (tempToken != null && tempToken.isNotEmpty) 'tempToken': tempToken,
       },
+      options: Options(extra: const {'sensitive': true}),
     );
     return _asMap(response.data);
   }
@@ -64,6 +70,7 @@ class AuthRemoteDataSource {
     required String password,
     required String phone,
     required String otp,
+    required String emailOtp,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.authRegister,
@@ -73,6 +80,7 @@ class AuthRemoteDataSource {
         'password': password,
         'phone': phone.trim(),
         'otp': otp.trim(),
+        'email_otp': emailOtp.trim(),
       },
       options: Options(extra: const {'sensitive': true}),
     );

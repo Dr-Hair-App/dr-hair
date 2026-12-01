@@ -65,7 +65,7 @@ void main() {
       expect(find.text('Email Address'), findsOneWidget);
       expect(find.text('Password'), findsOneWidget);
       expect(find.text('Mobile Number'), findsOneWidget);
-      expect(find.text('Send Verification OTP'), findsOneWidget);
+      expect(find.text('Verify Phone & Email'), findsOneWidget);
     });
   });
 }

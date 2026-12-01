@@ -154,9 +154,19 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> sendSignupOtp(String phone, {String? tempToken}) async {
+  Future<void> sendSignupOtp(
+    String phone, {
+    String? email,
+    String? name,
+    String? tempToken,
+  }) async {
     try {
-      await _remote.sendSignupOtp(phone, tempToken: tempToken);
+      await _remote.sendSignupOtp(
+        phone,
+        email: email,
+        name: name,
+        tempToken: tempToken,
+      );
     } on DioException catch (error) {
       throw _mapError(error, fallback: 'Could not send the signup code.');
     }
@@ -169,6 +179,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
     required String phone,
     required String otp,
+    required String emailOtp,
   }) async {
     try {
       final response = await _remote.registerWithPassword(
@@ -177,6 +188,7 @@ class AuthRepositoryImpl implements AuthRepository {
         password: password,
         phone: phone,
         otp: otp,
+        emailOtp: emailOtp,
       );
       final responseData = _mapValue(response['data']);
       final token = _stringValue(response, responseData, 'token');

@@ -112,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Create Patient Chart'), findsOneWidget);
-      expect(find.text('Send Verification OTP'), findsOneWidget);
+      expect(find.text('Verify Phone & Email'), findsOneWidget);
 
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(0), 'Ramesh Kumar');
@@ -121,7 +121,7 @@ void main() {
       await tester.enterText(textFields.at(3), '9876543210');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Send Verification OTP'));
+      await tester.tap(find.text('Verify Phone & Email'));
       await tester.pumpAndSettle();
 
       expect(find.text('Enter Verification Code'), findsOneWidget);
@@ -129,6 +129,7 @@ void main() {
       expect(find.text('Verify & Proceed'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, '123456');
+      await tester.enterText(find.byType(TextField).at(6), '654321');
       await tester.pumpAndSettle();
 
       // Tap Verify & Proceed
@@ -231,9 +232,10 @@ void main() {
         await tester.enterText(textFields.at(3), '9876543210');
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Send Verification OTP'));
+        await tester.tap(find.text('Verify Phone & Email'));
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, '123456');
+        await tester.enterText(find.byType(TextField).at(6), '654321');
         await tester.tap(find.text('Verify & Proceed'));
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pumpAndSettle();
