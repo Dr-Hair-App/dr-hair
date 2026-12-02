@@ -714,14 +714,22 @@ class AuthRepositoryImpl implements AuthRepository {
     required String fallback,
   }) {
     final statusCode = error.response?.statusCode;
-    if (statusCode != null && statusCode >= 500) {
-      return AuthRepositoryException(fallback, statusCode: statusCode);
-    }
     final response = _mapValue(error.response?.data);
+    final nestedError = _mapValue(response?['error']);
+    final errorCode =
+        response?['code']?.toString() ?? nestedError?['code']?.toString();
+    if (statusCode != null && statusCode >= 500) {
+      return AuthRepositoryException(
+        fallback,
+        statusCode: statusCode,
+        errorCode: errorCode,
+      );
+    }
     final message = response?['message']?.toString();
     return AuthRepositoryException(
       message?.isNotEmpty == true ? message! : fallback,
       statusCode: statusCode,
+      errorCode: errorCode,
     );
   }
 

@@ -1,1 +1,31 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"dr-hair-fcad1","appId":"1:141443100024:android:6d6627a7f61968daa62c8d","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"dr-hair-fcad1","appId":"1:141443100024:ios:5be0ca112c68bf78a62c8d","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"dr-hair-fcad1","configurations":{"android":"1:141443100024:android:6d6627a7f61968daa62c8d","ios":"1:141443100024:ios:5be0ca112c68bf78a62c8d","web":"1:141443100024:web:13df31f79b9356dea62c8d"}}}}}}
+{
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "dr-hair-fcad1",
+                    "appId": "1:141443100024:android:6d6627a7f61968daa62c8d",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "ios": {
+                "default": {
+                    "projectId": "dr-hair-fcad1",
+                    "appId": "1:141443100024:ios:5be0ca112c68bf78a62c8d",
+                    "uploadDebugSymbols": false,
+                    "fileOutput": "ios/Runner/GoogleService-Info.plist"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "dr-hair-fcad1",
+                    "configurations": {
+                        "android": "1:141443100024:android:6d6627a7f61968daa62c8d",
+                        "ios": "1:141443100024:ios:5be0ca112c68bf78a62c8d",
+                        "web": "1:141443100024:web:13df31f79b9356dea62c8d"
+                    }
+                }
+            }
+        }
+    }
+}

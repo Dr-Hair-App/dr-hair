@@ -41,8 +41,13 @@ class AuthVerification {
 class AuthRepositoryException implements Exception {
   final String message;
   final int? statusCode;
+  final String? errorCode;
 
-  const AuthRepositoryException(this.message, {this.statusCode});
+  const AuthRepositoryException(
+    this.message, {
+    this.statusCode,
+    this.errorCode,
+  });
 
   @override
   String toString() => message;

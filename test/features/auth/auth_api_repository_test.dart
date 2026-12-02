@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:dr_hair/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:dr_hair/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:dr_hair/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -61,5 +62,50 @@ void main() {
 
       await repository.requestOtp('9876543210');
     });
+
+    test(
+      'preserves social login API status and error code for diagnostics',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'https://backend.test'));
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) => handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response<Map<String, dynamic>>(
+                  requestOptions: options,
+                  statusCode: 400,
+                  data: const {
+                    'status': 'error',
+                    'message': 'Google sign-in token is invalid or expired.',
+                    'error': {'code': 'INVALID_GOOGLE_ID_TOKEN'},
+                  },
+                ),
+                type: DioExceptionType.badResponse,
+              ),
+            ),
+          ),
+        );
+        final repository = AuthRepositoryImpl(
+          remote: AuthRemoteDataSource(dio: dio),
+        );
+
+        await expectLater(
+          repository.socialLogin(
+            provider: 'google',
+            idToken: 'placeholder-token',
+          ),
+          throwsA(
+            isA<AuthRepositoryException>()
+                .having((error) => error.statusCode, 'statusCode', 400)
+                .having(
+                  (error) => error.errorCode,
+                  'errorCode',
+                  'INVALID_GOOGLE_ID_TOKEN',
+                ),
+          ),
+        );
+      },
+    );
   });
 }

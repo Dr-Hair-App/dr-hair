@@ -337,6 +337,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<bool> loginWithGoogle() async {
+    _logGoogleSignIn('started');
     emit(state.copyWith(status: AuthStatus.loading, clearError: true));
     try {
       await _ensureGoogleSignInInitialized();
@@ -373,6 +374,7 @@ class AuthCubit extends Cubit<AuthState> {
           }
         } on PlatformException catch (error) {
           if (error.code == 'CANCELED') {
+            _logGoogleSignIn('account selection canceled');
             emit(state.copyWith(status: AuthStatus.unauthenticated));
             return false;
           }
@@ -381,6 +383,7 @@ class AuthCubit extends Cubit<AuthState> {
           if (error.code != 'UI_UNAVAILABLE') {
             rethrow;
           }
+          _logGoogleSignIn('credential picker unavailable; using fallback');
         }
       }
 
@@ -389,6 +392,7 @@ class AuthCubit extends Cubit<AuthState> {
           account = await GoogleSignIn.instance.authenticate(scopeHint: scopes);
         } on GoogleSignInException catch (error) {
           if (error.code == GoogleSignInExceptionCode.canceled) {
+            _logGoogleSignIn('account selection canceled');
             emit(state.copyWith(status: AuthStatus.unauthenticated));
             return false;
           }
@@ -404,6 +408,7 @@ class AuthCubit extends Cubit<AuthState> {
           'Google did not return an ID token. Check the Android app signing fingerprints in Firebase.',
         );
       }
+      _logGoogleSignIn('Google returned an ID token');
 
       int? googleAge;
       String? googleGender;
@@ -481,6 +486,7 @@ class AuthCubit extends Cubit<AuthState> {
           'Authentication is not configured.',
         );
       }
+      _logGoogleSignIn('sending ID token to auth API');
       final result = await repo.socialLogin(
         provider: 'google',
         idToken: idToken,
@@ -488,6 +494,9 @@ class AuthCubit extends Cubit<AuthState> {
         name: displayName,
         age: googleAge,
         gender: googleGender,
+      );
+      _logGoogleSignIn(
+        'auth API responded: phone_verification=${result.requiresPhoneVerification}, registered=${result.isRegistered}, session=${result.token.isNotEmpty}',
       );
 
       final success = _handleAuthVerificationResult(
@@ -512,6 +521,7 @@ class AuthCubit extends Cubit<AuthState> {
 
       return success;
     } catch (error) {
+      _logGoogleSignIn(_safeGoogleSignInError(error));
       emit(
         state.copyWith(
           status: AuthStatus.failure,
@@ -523,6 +533,26 @@ class AuthCubit extends Cubit<AuthState> {
       );
       return false;
     }
+  }
+
+  void _logGoogleSignIn(String message) {
+    if (kDebugMode) debugPrint('[GoogleSignIn] $message');
+  }
+
+  String _safeGoogleSignInError(Object error) {
+    if (error is AuthRepositoryException) {
+      return 'failed: api_status=${error.statusCode ?? 'unknown'}, api_code=${error.errorCode ?? 'unknown'}';
+    }
+    if (error is PlatformException) {
+      return 'failed: platform_code=${error.code}';
+    }
+    if (error is GoogleSignInException) {
+      return 'failed: google_code=${error.code}';
+    }
+    if (error is DioException) {
+      return 'failed: network_type=${error.type.name}, api_status=${error.response?.statusCode ?? 'unknown'}';
+    }
+    return 'failed: type=${error.runtimeType}';
   }
 
   Future<bool> loginWithApple() async {
