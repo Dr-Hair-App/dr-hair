@@ -139,7 +139,7 @@ class _HomeViewState extends State<HomeView> {
   }
 
   void _syncOptionalHomeRequests(AppConfigState? config, {bool force = false}) {
-    if (!_homeContentLoaded) _loadHomeContent();
+    if (!_homeContentLoaded) _loadHomeContent(forceRefresh: true);
     // The root config cubit serves cached flags immediately, then revalidates.
     // Wait for that first load when no cached flags exist so disabled sections
     // do not issue avoidable Worker requests during startup.
@@ -568,12 +568,91 @@ class _HomeViewState extends State<HomeView> {
   }
 
   // --- SECTION 1: HERO SECTION ---
+  Widget _buildHeroSkeleton(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final screenHeight = mediaQuery.size.height;
+    final screenWidth = mediaQuery.size.width;
+    final topPadding = mediaQuery.padding.top + kToolbarHeight;
+    final imageWidth = (screenWidth * 0.50).clamp(150.0, 280.0);
+    final minBannerHeight = topPadding + 155.0;
+    final maxBannerHeight = math.max(minBannerHeight, 380.0);
+    final bannerHeight = (screenHeight * 0.34).clamp(
+      minBannerHeight,
+      maxBannerHeight,
+    );
+
+    return Semantics(
+      label: 'Loading home banners',
+      child: AppSkeletonizer(
+        key: const ValueKey('home_banner_loading'),
+        enabled: true,
+        effect: _kHomeShimmerEffect,
+        containersColor: Colors.white,
+        child: Container(
+          height: bannerHeight,
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: AppColors.surfaceMuted,
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(36),
+              bottomRight: Radius.circular(36),
+            ),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -28,
+                bottom: 0,
+                width: imageWidth + 28,
+                height: 200,
+                child: AppSkeletonizer.bone(
+                  borderRadius: BorderRadius.circular(120),
+                  color: AppColors.border,
+                ),
+              ),
+              Positioned(
+                left: 20,
+                top: topPadding - 35,
+                bottom: 16,
+                width: screenWidth - imageWidth - 28,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AppSkeletonizer.bone(
+                      width: 106,
+                      height: 22,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    const SizedBox(height: 14),
+                    AppSkeletonizer.bone(width: 164, height: 24),
+                    const SizedBox(height: 8),
+                    AppSkeletonizer.bone(width: 130, height: 13),
+                    const SizedBox(height: 16),
+                    AppSkeletonizer.bone(
+                      width: 124,
+                      height: 38,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeroSection(BuildContext context) {
     final future = _bannersFuture;
     if (future == null) return _buildDefaultHeroSection(context);
     return FutureBuilder<List<ContentItem>>(
       future: future,
       builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _buildHeroSkeleton(context);
+        }
         final now = DateTime.now();
         final active = (snapshot.data ?? const <ContentItem>[])
             .where((item) {

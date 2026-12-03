@@ -280,6 +280,25 @@ class _BannerContentAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _PendingContentApi extends ContentApi {
+  final Future<List<ContentItem>> pendingContent;
+  bool forceRefreshReceived = false;
+
+  _PendingContentApi(this.pendingContent) : super(dio: Dio());
+
+  @override
+  Future<List<ContentItem>> getPublishedContent({
+    String? type,
+    List<String>? types,
+    String? placement,
+    int? limit,
+    bool forceRefresh = false,
+  }) {
+    forceRefreshReceived = forceRefresh;
+    return pendingContent;
+  }
+}
+
 class _CountingReviewDataSource extends _FakeReviewRemoteDataSource {
   int calls = 0;
 
@@ -394,6 +413,40 @@ void main() {
     expect(find.text('Voices of Success'), findsNothing);
     expect(find.text('Real Patient Stories'), findsNothing);
   });
+
+  testWidgets(
+    'HomeView shows a banner skeleton until the managed content API responds',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final pendingContent = Completer<List<ContentItem>>();
+      final contentApi = _PendingContentApi(pendingContent.future);
+      await tester.pumpWidget(buildHomeView(contentApi: contentApi));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('home_banner_loading')), findsOneWidget);
+      expect(contentApi.forceRefreshReceived, isTrue);
+      expect(
+        find.byWidgetPredicate((widget) => widget is Skeletonizer),
+        findsWidgets,
+      );
+      expect(
+        find.text('Your hair care journey starts right here'),
+        findsNothing,
+      );
+
+      pendingContent.complete(const <ContentItem>[]);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('home_banner_loading')), findsNothing);
+      expect(find.textContaining('hair care journey'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'managed home banner renders rich title and opens its product route',

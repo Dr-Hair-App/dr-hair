@@ -30,30 +30,31 @@ void main() {
       expect(prepared.optimized, isFalse);
       expect(prepared.originalBytes, sourceBytes.length);
       expect(prepared.uploadBytes, sourceBytes.length);
-      expect(prepared.optimizationStatus, 'original_preserved');
+      expect(prepared.optimizationStatus, 'backend_processing_pending');
       expect(prepared.uploadPath, prepared.originalPath);
       expect(await File(prepared.uploadPath).readAsBytes(), sourceBytes);
     },
   );
 
-  test('uses a smaller optimized JPEG for picked image bytes', () async {
+  test('sends original picked image bytes for backend processing', () async {
     final source = Uint8List.fromList([1, 2, 3, 4]);
+    var compressorCalled = false;
     final prepared = await SmartImageUploadService(
       compressBytes: (bytes, maxDimension, quality) async {
-        expect(maxDimension, SmartImageUploadService.defaultMaxDimension);
-        expect(quality, SmartImageUploadService.defaultQuality);
+        compressorCalled = true;
         return Uint8List.fromList([0xff, 0xd8]);
       },
     ).prepareBytes(source, filename: 'avatar.png');
-    expect(prepared.filename, 'avatar.jpg');
-    expect(prepared.optimized, isTrue);
-    expect(prepared.optimizationStatus, 'client_jpeg');
+    expect(compressorCalled, isFalse);
+    expect(prepared.filename, 'avatar.png');
+    expect(prepared.optimized, isFalse);
+    expect(prepared.optimizationStatus, 'backend_processing_pending');
     expect(prepared.originalBytes, source.length);
-    expect(prepared.uploadBytes, 2);
-    expect(prepared.bytes, [0xff, 0xd8]);
+    expect(prepared.uploadBytes, source.length);
+    expect(prepared.bytes, source);
   });
 
-  test('preserves source bytes if compression is larger', () async {
+  test('does not run client compression that could alter the source', () async {
     final source = Uint8List.fromList([1, 2, 3, 4]);
     final prepared = await SmartImageUploadService(
       compressBytes: (_, _, _) async => Uint8List.fromList([1, 2, 3, 4, 5]),
@@ -61,7 +62,7 @@ void main() {
 
     expect(prepared.optimized, isFalse);
     expect(prepared.filename, 'avatar.png');
-    expect(prepared.optimizationStatus, 'original_preserved');
+    expect(prepared.optimizationStatus, 'backend_processing_pending');
     expect(prepared.bytes, source);
   });
 
