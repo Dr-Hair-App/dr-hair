@@ -57,7 +57,8 @@ class AppDropdownFormField<T> extends StatelessWidget {
       isDense: isDense,
       icon: icon,
       dropdownColor: dropdownColor ?? Colors.white,
-      style: style ??
+      style:
+          style ??
           const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -69,8 +70,8 @@ class AppDropdownFormField<T> extends StatelessWidget {
         prefixIcon: prefixIcon,
         filled: filled ?? (fillColor != null),
         fillColor: fillColor ?? Colors.white,
-        contentPadding: contentPadding ??
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            contentPadding ?? const EdgeInsets.symmetric(horizontal: 16),
         hintStyle: const TextStyle(
           fontSize: 14,
           color: AppColors.secondaryDark,

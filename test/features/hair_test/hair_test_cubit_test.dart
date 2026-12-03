@@ -595,8 +595,8 @@ void main() {
             final frontUpload = form.files
                 .firstWhere((entry) => entry.key == 'photo_front')
                 .value;
-            expect(frontUpload.filename, contains('.upload.jpg'));
-            expect(frontUpload.length, lessThan(source.lengthSync()));
+            expect(frontUpload.filename, contains('.original.jpg'));
+            expect(frontUpload.length, source.lengthSync());
             options.onSendProgress?.call(25, 100);
             handler.resolve(
               Response(
@@ -1077,45 +1077,48 @@ void main() {
       cubit.close();
     });
 
-    test('pickPhoto immediately checks the compressed image with AI', () async {
-      final checkedPath = Completer<String>();
-      HairImageDetector.analyzerOverride =
-          (path, {label = 'Scalp', referencePhotoPath}) async {
-            if (!checkedPath.isCompleted) checkedPath.complete(path);
-            return HairPhotoAnalysis(
-              label: label,
-              photoPath: path,
-              status: HairDetectionStatus.hairDetected,
-              confidence: 0.95,
-              message: 'Scalp photo verified.',
-              details: '',
-            );
-          };
-      addTearDown(() => HairImageDetector.analyzerOverride = null);
+    test(
+      'pickPhoto immediately checks the preserved original image with AI',
+      () async {
+        final checkedPath = Completer<String>();
+        HairImageDetector.analyzerOverride =
+            (path, {label = 'Scalp', referencePhotoPath}) async {
+              if (!checkedPath.isCompleted) checkedPath.complete(path);
+              return HairPhotoAnalysis(
+                label: label,
+                photoPath: path,
+                status: HairDetectionStatus.hairDetected,
+                confidence: 0.95,
+                message: 'Scalp photo verified.',
+                details: '',
+              );
+            };
+        addTearDown(() => HairImageDetector.analyzerOverride = null);
 
-      final picker = _FakeImagePicker(
-        fileToReturn: XFile('/tmp/scalp_crown.jpg'),
-      );
-      final cubit = HairTestCubit(
-        imagePicker: picker,
-        imageUploadService: _testImageUploadService(compress: true),
-      );
+        final picker = _FakeImagePicker(
+          fileToReturn: XFile('/tmp/scalp_crown.jpg'),
+        );
+        final cubit = HairTestCubit(
+          imagePicker: picker,
+          imageUploadService: _testImageUploadService(compress: true),
+        );
 
-      await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.camera);
+        await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.camera);
 
-      final analysis = cubit.state.getAnalysis('Crown / Top');
-      expect(analysis, isNotNull);
-      expect(analysis!.status, HairDetectionStatus.analyzing);
-      final scannedPath = await checkedPath.future;
-      expect(scannedPath, cubit.state.optimizedPhotos['Crown / Top']);
-      expect(scannedPath, contains('.upload.jpg'));
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        cubit.state.getAnalysis('Crown / Top')?.status,
-        HairDetectionStatus.hairDetected,
-      );
-      await cubit.close();
-    });
+        final analysis = cubit.state.getAnalysis('Crown / Top');
+        expect(analysis, isNotNull);
+        expect(analysis!.status, HairDetectionStatus.analyzing);
+        final scannedPath = await checkedPath.future;
+        expect(scannedPath, cubit.state.optimizedPhotos['Crown / Top']);
+        expect(scannedPath, contains('.original.jpg'));
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          cubit.state.getAnalysis('Crown / Top')?.status,
+          HairDetectionStatus.hairDetected,
+        );
+        await cubit.close();
+      },
+    );
 
     test('allows the next photo while another AI check is running', () async {
       final started = <String>[];

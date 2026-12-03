@@ -35,98 +35,100 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AppConfigCubit, AppConfigState>(
-      builder: (context, state) {
-        final policy = state.versionCheck;
-        final required = policy.updateRequired || policy.maintenanceMode;
-        final showRecommended =
-            policy.updateAvailable &&
-            !required &&
-            _dismissedVersion != policy.latestVersion;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            widget.child,
-            if (required)
-              Positioned.fill(
-                child: Material(
-                  color: const Color(0xFFF6F8FB),
-                  child: SafeArea(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                policy.maintenanceMode
-                                    ? Icons.build_circle_outlined
-                                    : Icons.system_update_alt_rounded,
-                                size: 42,
-                                color: const Color(0xFF17365D),
-                              ),
-                              const SizedBox(height: 20),
+    return Stack(
+      alignment: Alignment.topLeft,
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        BlocBuilder<AppConfigCubit, AppConfigState>(
+          builder: (context, state) {
+            final policy = state.versionCheck;
+            final required = policy.updateRequired || policy.maintenanceMode;
+            final showRecommended =
+                policy.updateAvailable &&
+                !required &&
+                _dismissedVersion != policy.latestVersion;
+            if (!required && !showRecommended) {
+              return const SizedBox.shrink();
+            }
+            if (required) {
+              return Material(
+                color: const Color(0xFFF6F8FB),
+                child: SafeArea(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              policy.maintenanceMode
+                                  ? Icons.build_circle_outlined
+                                  : Icons.system_update_alt_rounded,
+                              size: 42,
+                              color: const Color(0xFF17365D),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              policy.maintenanceMode
+                                  ? 'We’ll be back shortly'
+                                  : 'Update required',
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              policy.maintenanceMode
+                                  ? (policy.maintenanceMessage ??
+                                        'The app is temporarily unavailable while we make improvements.')
+                                  : (policy.updateMessage ??
+                                        'Install the latest version to continue.'),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            if (!policy.maintenanceMode &&
+                                policy.latestVersion != null) ...[
+                              const SizedBox(height: 8),
                               Text(
-                                policy.maintenanceMode
-                                    ? 'We’ll be back shortly'
-                                    : 'Update required',
-                                style: Theme.of(context).textTheme.headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                                textAlign: TextAlign.center,
+                                'Version ${policy.latestVersion}',
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      color: const Color(0xFF56708D),
+                                    ),
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                policy.maintenanceMode
-                                    ? (policy.maintenanceMessage ??
-                                          'The app is temporarily unavailable while we make improvements.')
-                                    : (policy.updateMessage ??
-                                          'Install the latest version to continue.'),
-                                style: Theme.of(context).textTheme.bodyMedium,
-                                textAlign: TextAlign.center,
-                              ),
-                              if (!policy.maintenanceMode &&
-                                  policy.latestVersion != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Version ${policy.latestVersion}',
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(
-                                        color: const Color(0xFF56708D),
-                                      ),
-                                ),
-                              ],
-                              if (!policy.maintenanceMode) ...[
-                                const SizedBox(height: 24),
-                                AppButton(
-                                  height: 46,
-                                  text: 'Update app',
-                                  icon: const Icon(
-                                    Icons.open_in_new_rounded,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                  variant: AppButtonVariant.filled,
-                                  onPressed: () =>
-                                      _openStore(policy.downloadUrl),
-                                ),
-                              ],
                             ],
-                          ),
+                            if (!policy.maintenanceMode) ...[
+                              const SizedBox(height: 24),
+                              AppButton(
+                                height: 46,
+                                text: 'Update app',
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
+                                variant: AppButtonVariant.filled,
+                                onPressed: () =>
+                                    _openStore(policy.downloadUrl),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              )
-            else if (showRecommended)
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: SafeArea(
-                  top: false,
+              );
+            }
+            return Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                   child: Material(
                     color: const Color(0xFF17365D),
                     elevation: 8,
@@ -174,9 +176,10 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
                   ),
                 ),
               ),
-          ],
-        );
-      },
+            );
+          },
+        ),
+      ],
     );
   }
 }

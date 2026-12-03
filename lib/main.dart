@@ -4,6 +4,7 @@ import 'package:dr_hair/core/routes/app_destination.dart';
 import 'package:dr_hair/core/routes/route_names.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,10 +32,7 @@ import 'features/shop/presentation/viewmodels/cart_cubit.dart';
 import 'features/shop/presentation/viewmodels/notifications_cubit.dart';
 import 'firebase_options.dart';
 
-const _buildAppEnvironment = String.fromEnvironment(
-  'APP_ENV',
-  defaultValue: 'production',
-);
+const _buildAppEnvironment = String.fromEnvironment('APP_ENV');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +40,10 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSizeBytes = 60 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 80;
   try {
-    final envFile = _buildAppEnvironment.trim().toLowerCase() == 'testing'
+    final resolvedEnv = _buildAppEnvironment.trim().isNotEmpty
+        ? _buildAppEnvironment.trim().toLowerCase()
+        : (kReleaseMode ? 'production' : 'testing');
+    final envFile = resolvedEnv == 'testing'
         ? 'assets/env.testing'
         : '.env';
     await dotenv.load(fileName: envFile);

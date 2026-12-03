@@ -495,7 +495,7 @@ class ProfileView extends StatelessWidget {
 
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
@@ -504,7 +504,7 @@ class ProfileView extends StatelessWidget {
         child: Row(
           children: [
             avatarWidget,
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,10 +565,10 @@ class ProfileView extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () => context.push(RouteNames.settings),
-                  icon: const Icon(LucideIcons.settings, size: 20),
+                GestureDetector(
+                  //   tooltip: 'Settings',
+                  onTap: () => context.push(RouteNames.settings),
+                  child: const Icon(LucideIcons.settings, size: 20),
                 ),
                 IconButton(
                   tooltip: 'Edit profile',

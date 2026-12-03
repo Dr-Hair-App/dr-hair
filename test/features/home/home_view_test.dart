@@ -444,7 +444,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('home_banner_loading')), findsNothing);
-      expect(find.textContaining('hair care journey'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is RichText &&
+              widget.text
+                  .toPlainText()
+                  .replaceAll(RegExp(r'\s+'), ' ')
+                  .contains('Your hair care journey'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
@@ -634,6 +644,13 @@ void main() {
             ),
           ),
         ),
+      );
+      await tester.pump();
+
+      // The product section is lazily built below the initial viewport.
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -900),
       );
       await tester.pump();
 

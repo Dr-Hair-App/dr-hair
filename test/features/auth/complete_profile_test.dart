@@ -104,7 +104,9 @@ void main() {
 
         // Header and form fields
         expect(find.text('Complete your profile'), findsOneWidget);
-        expect(find.text('Tell us a little about yourself'), findsOneWidget);
+        // The full-screen route keeps the form compact; the explanatory copy
+        // is reserved for the appointment bottom-sheet variant.
+        expect(find.text('Tell us a little about yourself'), findsNothing);
 
         // Verification card and signout button should NOT exist
         expect(find.text('Your sign-in is verified'), findsNothing);

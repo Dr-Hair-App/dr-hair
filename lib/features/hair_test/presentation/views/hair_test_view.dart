@@ -143,6 +143,7 @@ class _HairTestContent extends StatelessWidget {
             }
           },
           child: Scaffold(
+            extendBody: true,
             backgroundColor: AppColors.background,
             appBar: AppBar(
               backgroundColor: AppColors.background,
@@ -210,7 +211,7 @@ class _HairTestContent extends StatelessWidget {
             ),
             body: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16).copyWith(bottom: 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -328,6 +329,7 @@ class _HairTestContent extends StatelessWidget {
                 ),
               ),
             ),
+
             bottomNavigationBar: SafeArea(
               child: _buildNavigationButtons(
                 context: context,

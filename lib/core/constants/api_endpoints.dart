@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Centralized API Endpoints registry for the Dr. Hair application.
@@ -36,7 +37,9 @@ class ApiEndpoints {
     if (envUrl != null && envUrl.trim().isNotEmpty) {
       return envUrl.trim().replaceAll(RegExp(r'/+$'), '');
     }
-    return 'https://api.drhairindia.com';
+    return kReleaseMode
+        ? 'https://api.drhairindia.com'
+        : 'https://dr-hair-backend-testing.drhair-app.workers.dev';
   }
 
   static const int connectTimeout = 30000;

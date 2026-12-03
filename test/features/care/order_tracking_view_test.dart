@@ -62,7 +62,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('My Orders'), findsOneWidget);
+      // The expanded SliverAppBar title and its collapsed title coexist while
+      // the route is open; either can satisfy the visible route heading.
+      expect(find.text('My Orders'), findsWidgets);
     },
   );
 }
