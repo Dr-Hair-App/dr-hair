@@ -66,6 +66,42 @@ void main() {
     await cubit.close();
   });
 
+  testWidgets('photo slot shows upload stage and percentage', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final cubit = HairTestCubit(cache: AppLocalCache.inMemory());
+    cubit.emit(
+      cubit.state.copyWith(
+        currentStep: 9,
+        photos: const {'Front Hairline': '/tmp/uploading-scalp.jpg'},
+        optimizedPhotos: const {'Front Hairline': '/tmp/uploading-scalp.jpg'},
+        photoUploads: const {
+          'Front Hairline': HairPhotoUploadStatus(
+            stage: HairPhotoUploadStage.uploading,
+            progress: 0.4,
+          ),
+          'Crown / Top': HairPhotoUploadStatus(
+            stage: HairPhotoUploadStage.uploading,
+            progress: 0.75,
+          ),
+        },
+      ),
+    );
+
+    await tester.pumpWidget(MaterialApp(home: HairTestView(cubit: cubit)));
+    await tester.pump();
+
+    expect(find.text('40%'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
   testWidgets(
     'restores allergy, medication, and condition text on the safety step',
     (tester) async {

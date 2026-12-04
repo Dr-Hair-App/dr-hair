@@ -455,7 +455,6 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                 variant: AppButtonVariant.filled,
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                borderRadius: BorderRadius.circular(16),
                 onPressed: _isProcessing ? null : _handlePayment,
               ),
             ],

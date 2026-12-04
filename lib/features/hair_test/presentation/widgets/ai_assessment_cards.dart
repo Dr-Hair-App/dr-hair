@@ -262,10 +262,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(12),
@@ -273,7 +270,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.sparkles, color: Colors.white, size: 14),
+                    Icon(LucideIcons.sparkles, color: Colors.white, size: 12),
                     SizedBox(width: 5),
                     Text(
                       'Dr. Hair Assistant',
@@ -340,7 +337,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                     ai.stageClassification,
                     widget.language,
                   ),
-                  textAlign: TextAlign.right,
+                  textAlign: TextAlign.justify,
                   style: const TextStyle(
                     fontSize: 12,
                     height: 1.2,
@@ -375,7 +372,7 @@ class _AiAssessmentCardsState extends State<AiAssessmentCards> {
                       widget.language,
                     ),
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primaryDark,
                     ),

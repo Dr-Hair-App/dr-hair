@@ -1229,7 +1229,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                         child: AppButton(
                           height: 44,
                           textStyle: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
                           text: AssessmentTranslations.t(
@@ -1261,7 +1261,7 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                   _currentLanguage,
                                 ),
                           textStyle: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
                           variant: AppButtonVariant.outlined,

@@ -17,6 +17,7 @@ class HairPhotoAnalysis {
   final double confidence;
   final String message;
   final String details;
+  final String? assetUrl;
 
   const HairPhotoAnalysis({
     required this.label,
@@ -25,6 +26,7 @@ class HairPhotoAnalysis {
     required this.confidence,
     required this.message,
     required this.details,
+    this.assetUrl,
   });
 
   bool get isHair => status == HairDetectionStatus.hairDetected;
@@ -42,6 +44,7 @@ class HairPhotoAnalysis {
     'confidence': confidence,
     'message': message,
     'details': details,
+    if (assetUrl != null) 'assetUrl': assetUrl,
   };
 
   factory HairPhotoAnalysis.fromJson(Map<String, dynamic> json) {
@@ -65,6 +68,7 @@ class HairPhotoAnalysis {
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
       message: json['message'] as String? ?? '',
       details: json['details'] as String? ?? '',
+      assetUrl: json['assetUrl'] as String?,
     );
   }
 }

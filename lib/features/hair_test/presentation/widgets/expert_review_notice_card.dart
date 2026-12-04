@@ -569,6 +569,7 @@ class _ExpertReviewNoticeCardState extends State<ExpertReviewNoticeCard>
       builder: (context, value, _) => ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: LinearProgressIndicator(
+          borderRadius: BorderRadius.circular(4),
           value: value,
           minHeight: 4,
           backgroundColor: palette.tint,
@@ -751,7 +752,7 @@ class _TimelineStep extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: color,
-            fontSize: 12,
+            fontSize: 10,
             height: 1.15,
             fontWeight: isDone || isActive ? FontWeight.w700 : FontWeight.w500,
           ),

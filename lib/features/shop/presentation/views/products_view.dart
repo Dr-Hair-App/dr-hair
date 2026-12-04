@@ -83,7 +83,7 @@ class _ProductsContentState extends State<_ProductsContent> {
 
   double _productGridMainAxisExtent(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final baseExtent = screenWidth < 360 ? 274.0 : 270.0;
+    final baseExtent = screenWidth < 360 ? 274.0 : 240.0;
     final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
     final scaledExtent = baseExtent + ((textScale - 1).clamp(0.0, 1.0) * 110);
     return scaledExtent.clamp(baseExtent, 380.0).toDouble();
@@ -93,7 +93,7 @@ class _ProductsContentState extends State<_ProductsContent> {
     final width = MediaQuery.sizeOf(context).width;
     if (width >= 1000) return 4;
     if (width >= 640) return 3;
-    return width < 380 ? 1 : 2;
+    return width < 280 ? 1 : 2;
   }
 
   void _handleAddToCart(ProductItem product) {
@@ -419,7 +419,7 @@ class _ProductsContentState extends State<_ProductsContent> {
                                           10,
                                           8,
                                           10,
-                                          32,
+                                          38,
                                         ),
                                         sliver: SliverGrid(
                                           gridDelegate:
@@ -1161,7 +1161,7 @@ class _ProductGridCard extends StatelessWidget {
                             child: Text(
                               '$discountPercent% OFF',
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),

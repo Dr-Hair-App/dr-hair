@@ -4,13 +4,17 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_endpoints.dart';
+import '../../../core/media/data/smart_image_upload_service.dart';
 import '../../../core/network/dio_client.dart';
 
 class PatientProgressApi {
   final Dio _dio;
+  final SmartImageUploadService _imageUploadService;
 
-  PatientProgressApi({Dio? dio})
-    : _dio = dio ?? DioClient(baseUrl: ApiEndpoints.backendBaseUrl).dio;
+  PatientProgressApi({Dio? dio, SmartImageUploadService? imageUploadService})
+    : _dio = dio ?? DioClient(baseUrl: ApiEndpoints.backendBaseUrl).dio,
+      _imageUploadService =
+          imageUploadService ?? const SmartImageUploadService();
 
   Future<void> createCheckIn({
     required String token,
@@ -36,22 +40,40 @@ class PatientProgressApi {
         }),
       ),
     );
-    for (final entry in photoPaths.entries) {
-      formData.files.add(
-        MapEntry(
-          'photo_${entry.key}',
-          await MultipartFile.fromFile(
-            entry.value,
-            filename: File(entry.value).uri.pathSegments.last,
-          ),
-        ),
-      );
-    }
-    await _dio.post<Map<String, dynamic>>(
-      ApiEndpoints.patientProgressCheckins,
-      data: formData,
-      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    final entries = photoPaths.entries.toList(growable: false);
+    final prepared = await _imageUploadService.prepareMany(
+      entries.map((entry) => entry.value),
+      parallelism: SmartImageUploadService.defaultParallelism,
     );
+    try {
+      for (var index = 0; index < entries.length; index++) {
+        final image = prepared[index];
+        formData.files.add(
+          MapEntry(
+            'photo_${entries[index].key}',
+            await MultipartFile.fromFile(
+              image.uploadPath,
+              filename: File(image.uploadPath).uri.pathSegments.last,
+            ),
+          ),
+        );
+      }
+      await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.patientProgressCheckins,
+        data: formData,
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+    } finally {
+      for (var index = 0; index < prepared.length; index++) {
+        final image = prepared[index];
+        if (image.originalPath != entries[index].value) {
+          await _imageUploadService.deletePrepared(
+            image.originalPath,
+            image.uploadPath,
+          );
+        }
+      }
+    }
   }
 
   Future<List<Map<String, dynamic>>> listCheckIns({

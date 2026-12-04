@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dr_hair/core/storage/app_local_cache.dart';
 import 'package:dio/dio.dart';
 import 'package:dr_hair/features/hair_test/presentation/viewmodels/hair_test_cubit.dart';
+import 'package:dr_hair/features/hair_test/domain/models/hair_photo_analysis.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dr_hair/features/treatment/data/patient_clinical_api.dart';
 
@@ -205,6 +206,17 @@ void main() {
       cubit.state.copyWith(
         photos: {'Front Hairline': photo.path},
         optimizedPhotos: {'Front Hairline': photo.path},
+        photoAnalysis: {
+          'Front Hairline': HairPhotoAnalysis(
+            label: 'Front Hairline',
+            photoPath: photo.path,
+            status: HairDetectionStatus.hairDetected,
+            confidence: 0.95,
+            message: 'Verified and stored.',
+            details: '',
+            assetUrl: '/api/v1/media/assets/synthetic-front',
+          ),
+        },
       ),
     );
     await cubit.submitTest(

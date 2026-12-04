@@ -1,10 +1,25 @@
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:dr_hair/core/constants/api_endpoints.dart';
 import 'package:dr_hair/features/hair_test/data/hair_image_detector.dart';
 import 'package:dr_hair/features/hair_test/domain/models/hair_photo_analysis.dart';
+import 'package:dr_hair/core/media/data/smart_image_upload_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+Uint8List _jpgFixture() {
+  final image = img.Image(width: 2, height: 2);
+  image.setPixelRgb(0, 0, 80, 140, 200);
+  return Uint8List.fromList(img.encodeJpg(image));
+}
+
+Uint8List _webpFixture() {
+  final image = img.Image(width: 2, height: 2);
+  image.setPixelRgb(0, 0, 80, 140, 200);
+  return Uint8List.fromList(img.encodeWebP(image, lossless: true));
+}
 
 void main() {
   test(
@@ -12,7 +27,7 @@ void main() {
     () async {
       final directory = await Directory.systemTemp.createTemp('hair-photo-');
       final image = File('${directory.path}/scalp.jpg');
-      await image.writeAsBytes([0xFF, 0xD8, 0xFF, 0xD9]);
+      await image.writeAsBytes(_jpgFixture());
       final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
       dio.interceptors.add(
         InterceptorsWrapper(
@@ -23,6 +38,10 @@ void main() {
               'Bearer synthetic-session-token',
             );
             expect(options.data, isA<FormData>());
+            expect(
+              (options.data as FormData).files.single.value.filename,
+              endsWith('.webp'),
+            );
             handler.resolve(
               Response(
                 requestOptions: options,
@@ -49,6 +68,9 @@ void main() {
           label: 'Crown / Top',
           sessionToken: 'synthetic-session-token',
           dioClient: dio,
+          imageUploadService: SmartImageUploadService(
+            supportDirectoryProvider: () async => directory,
+          ),
         );
 
         expect(result.status, HairDetectionStatus.hairDetected);
@@ -60,12 +82,110 @@ void main() {
     },
   );
 
+  test('sends one frontend WebP for verify-before-store', () async {
+    final directory = await Directory.systemTemp.createTemp('hair-store-');
+    final image = File('${directory.path}/scalp.webp');
+    await image.writeAsBytes(_webpFixture());
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          expect(options.path, ApiEndpoints.hairTestVerifyAndStorePhoto);
+          expect(options.headers['Authorization'], 'Bearer patient-token');
+          final form = options.data as FormData;
+          expect(form.fields.map((field) => field.key), contains('label'));
+          expect(form.files.map((file) => file.key), ['image']);
+          expect(
+            form.files.map((file) => file.value.filename),
+            everyElement(endsWith('.webp')),
+          );
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'data': {
+                  'status': 'hairDetected',
+                  'confidence': 0.96,
+                  'message': 'Photo verified and stored.',
+                  'asset_url': '/api/v1/media/assets/asset-123',
+                },
+              },
+            ),
+          );
+        },
+      ),
+    );
+    try {
+      final result = await HairImageDetector.analyze(
+        image.path,
+        originalUploadPath: image.path,
+        label: 'Front Hairline',
+        sessionToken: 'patient-token',
+        dioClient: dio,
+        imageUploadService: SmartImageUploadService(
+          supportDirectoryProvider: () async => directory,
+        ),
+      );
+      expect(result.status, HairDetectionStatus.hairDetected);
+      expect(result.assetUrl, '/api/v1/media/assets/asset-123');
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('reports multipart upload progress to the caller', () async {
+    final directory = await Directory.systemTemp.createTemp('hair-progress-');
+    final image = File('${directory.path}/scalp.webp');
+    await image.writeAsBytes(_webpFixture());
+    final progress = <double>[];
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.onSendProgress?.call(50, 100);
+          options.onSendProgress?.call(100, 100);
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'data': {
+                  'status': 'hairDetected',
+                  'confidence': 0.95,
+                  'message': 'Scalp confirmed.',
+                  'asset_url': '/api/v1/media/assets/progress',
+                },
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    try {
+      await HairImageDetector.analyze(
+        image.path,
+        originalUploadPath: image.path,
+        dioClient: dio,
+        imageUploadService: SmartImageUploadService(
+          supportDirectoryProvider: () async => directory,
+        ),
+        onUploadProgress: (value) => progress.add(value),
+      );
+
+      expect(progress, [0.5, 1.0]);
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('treats legacy identity verdict as unavailable', () async {
     final directory = await Directory.systemTemp.createTemp('hair-mismatch-');
     final targetImage = File('${directory.path}/target.jpg');
-    await targetImage.writeAsBytes([0xFF, 0xD8, 0xFF, 0xD9]);
+    await targetImage.writeAsBytes(_jpgFixture());
     final referenceImage = File('${directory.path}/reference.jpg');
-    await referenceImage.writeAsBytes([0xFF, 0xD8, 0xFF, 0xD9]);
+    await referenceImage.writeAsBytes(_jpgFixture());
 
     final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
     dio.interceptors.add(
@@ -105,6 +225,9 @@ void main() {
         referencePhotoPath: referenceImage.path,
         sessionToken: 'synthetic-session-token',
         dioClient: dio,
+        imageUploadService: SmartImageUploadService(
+          supportDirectoryProvider: () async => directory,
+        ),
       );
 
       expect(result.status, HairDetectionStatus.verificationUnavailable);
@@ -124,7 +247,7 @@ void main() {
         'hair-photo-error-',
       );
       final image = File('${directory.path}/scalp.jpg');
-      await image.writeAsBytes([0xFF, 0xD8, 0xFF, 0xD9]);
+      await image.writeAsBytes(_jpgFixture());
       final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
       dio.interceptors.add(
         InterceptorsWrapper(
@@ -148,6 +271,9 @@ void main() {
           label: 'Front Hairline',
           sessionToken: 'synthetic-session-token',
           dioClient: dio,
+          imageUploadService: SmartImageUploadService(
+            supportDirectoryProvider: () async => directory,
+          ),
         );
         expect(result.status, HairDetectionStatus.verificationUnavailable);
         expect(result.isHair, isFalse);
@@ -158,4 +284,45 @@ void main() {
       }
     },
   );
+
+  test('converts direct detector uploads to WebP before sending', () async {
+    final directory = await Directory.systemTemp.createTemp('hair-webp-');
+    final image = File('${directory.path}/scalp.jpg');
+    await image.writeAsBytes(_jpgFixture());
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.drhair.local'));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final form = options.data as FormData;
+          expect(form.files.single.value.filename, endsWith('.webp'));
+          expect(form.files.single.key, 'image');
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'data': {
+                  'status': 'hairDetected',
+                  'confidence': 0.9,
+                  'message': 'ok',
+                },
+              },
+            ),
+          );
+        },
+      ),
+    );
+    try {
+      final result = await HairImageDetector.analyze(
+        image.path,
+        dioClient: dio,
+        imageUploadService: SmartImageUploadService(
+          supportDirectoryProvider: () async => directory,
+        ),
+      );
+      expect(result.status, HairDetectionStatus.hairDetected);
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
 }

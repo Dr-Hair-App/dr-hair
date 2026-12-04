@@ -597,7 +597,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
             }
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
               // Doctor & Clinic Header Card
               // Doctor & Clinic Header Card
@@ -909,7 +909,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                                             ? 'Reserve your slot now; pay consultation fee ₹$fee at clinic reception.'
                                             : 'Consultation fee of ₹$fee payable online for instant confirmation.')),
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 10,
                               height: 1.35,
                               color: isFirstFree
                                   ? const Color(0xFF166534)
@@ -1674,7 +1674,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                     backgroundColor: AppColors.primary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(30),
                     ),
                     elevation: 0,
                   ),

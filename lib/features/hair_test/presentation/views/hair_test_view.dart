@@ -273,14 +273,14 @@ class _HairTestContent extends StatelessWidget {
                                       const AlwaysStoppedAnimation<Color>(
                                         AppColors.primary,
                                       ),
-                                  minHeight: 8,
+                                  minHeight: 5,
                                 ),
                               ],
                             );
                           },
                         ),
 
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 10),
 
                         // Step Questions
                         Expanded(
@@ -615,9 +615,9 @@ class _HairTestContent extends StatelessWidget {
                 'en',
               ),
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 color: AppColors.secondaryDark,
-                height: 1.35,
+                height: 1.3,
               ),
             ),
             const SizedBox(height: 10),
@@ -627,9 +627,9 @@ class _HairTestContent extends StatelessWidget {
                 'en',
               ),
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 color: AppColors.secondaryDark,
-                height: 1.4,
+                height: 1.3,
               ),
             ),
             if (state.hasPersonMismatchPhoto) ...[
@@ -926,6 +926,8 @@ class _HairTestContent extends StatelessWidget {
         (legacyLabel == null ? null : state.optimizedPhotos[legacyLabel]) ??
         photoPath;
     final hasPhoto = photoPath != null && photoPath.isNotEmpty;
+    final uploadStatus = state.photoUploads[label];
+    final isActivePhoto = uploadStatus != null;
     final analysis =
         state.getAnalysis(label) ??
         (legacyLabel == null ? null : state.getAnalysis(legacyLabel));
@@ -1013,60 +1015,68 @@ class _HairTestContent extends StatelessWidget {
                       ),
                     ],
                   ),
-                if (hasPhoto) ...[
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: _photoOverlayPill(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(icon, size: 11, color: Colors.white),
-                          const SizedBox(width: 4),
-                          Text(
-                            AssessmentFormStrings.text(label, 'en'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.white,
+                if (hasPhoto || isActivePhoto) ...[
+                  if (isActivePhoto && hasPhoto)
+                    const Positioned.fill(
+                      child: ColoredBox(color: Color(0x33000000)),
+                    ),
+                  if (hasPhoto)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: _photoOverlayPill(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(icon, size: 11, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              AssessmentFormStrings.text(label, 'en'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                   Positioned(
                     top: 8,
                     bottom: 8,
                     left: 8,
                     right: 8,
                     child: Center(
-                      child: _buildDetectionBadge(context, label, analysis),
+                      child: isActivePhoto
+                          ? _buildPhotoProgressBadge(uploadStatus)
+                          : _buildDetectionBadge(context, label, analysis),
                     ),
                   ),
-                  Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: _photoOverlayPill(
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            LucideIcons.camera,
-                            size: 11,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            AssessmentFormStrings.text('Change', 'en'),
-                            style: const TextStyle(
-                              fontSize: 12,
+                  if (hasPhoto)
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: _photoOverlayPill(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.camera,
+                              size: 11,
                               color: Colors.white,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              AssessmentFormStrings.text('Change', 'en'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ],
             ),
@@ -1084,6 +1094,109 @@ class _HairTestContent extends StatelessWidget {
     ),
     child: child,
   );
+
+  Widget _buildPhotoProgressBadge(HairPhotoUploadStatus status) {
+    final stage = status.stage;
+    final progress = status.progress;
+    final (title, detail) = switch (stage) {
+      HairPhotoUploadStage.selecting => (
+        'Opening photo picker',
+        'Choose one clear scalp photo',
+      ),
+      HairPhotoUploadStage.queued => (
+        'Waiting for an upload slot',
+        'This photo will start automatically',
+      ),
+      HairPhotoUploadStage.preparing => (
+        'Preparing photo',
+        'Resizing and converting to WebP',
+      ),
+      HairPhotoUploadStage.uploading => (
+        'Uploading photo',
+        'Secure upload in progress',
+      ),
+      HairPhotoUploadStage.checking => ('AI checking scalp', 'Upload complete'),
+    };
+    final percent = progress == null ? null : (progress * 100).round();
+
+    return Semantics(
+      liveRegion: true,
+      label: percent == null ? title : '$title, $percent percent',
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 190),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.76),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (percent != null &&
+                    stage == HairPhotoUploadStage.uploading) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    '$percent%',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (stage == HairPhotoUploadStage.uploading && percent != null) ...[
+              const SizedBox(height: 7),
+              SizedBox(
+                width: 132,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  backgroundColor: Colors.white30,
+                  color: Colors.white,
+                  semanticsLabel: 'Photo upload progress',
+                  semanticsValue: '$percent%',
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 3),
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 10),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildDetectionBadge(
     BuildContext context,

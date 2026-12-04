@@ -885,7 +885,6 @@ class _AppointmentDatePickerBottomSheetState
                       horizontal: 22,
                       vertical: 12,
                     ),
-                    borderRadius: BorderRadius.circular(12),
                   ),
                 ],
               ),

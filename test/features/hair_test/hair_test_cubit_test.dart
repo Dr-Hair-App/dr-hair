@@ -13,9 +13,13 @@ import 'package:dr_hair/features/hair_test/presentation/viewmodels/hair_test_sta
 import 'package:dr_hair/features/treatment/data/patient_clinical_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image/image.dart' as img;
 
 class _FakeImagePicker extends Fake implements ImagePicker {
   final XFile? fileToReturn;
+  double? requestedMaxWidth;
+  double? requestedMaxHeight;
+  int? requestedImageQuality;
 
   _FakeImagePicker({this.fileToReturn});
 
@@ -28,6 +32,9 @@ class _FakeImagePicker extends Fake implements ImagePicker {
     CameraDevice preferredCameraDevice = CameraDevice.rear,
     bool requestFullMetadata = true,
   }) async {
+    requestedMaxWidth = maxWidth;
+    requestedMaxHeight = maxHeight;
+    requestedImageQuality = imageQuality;
     if (fileToReturn != null) {
       final source = File(fileToReturn!.path);
       await source.parent.create(recursive: true);
@@ -48,10 +55,8 @@ SmartImageUploadService _testImageUploadService({bool compress = false}) =>
         await directory.create(recursive: true);
         return directory;
       },
-      compressFile: compress
-          ? (path, maxDimension, quality) async =>
-                Uint8List.fromList([0xff, 0xd8, 0xff])
-          : null,
+      compressFile: (path, maxDimension, quality) async =>
+          Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2))),
     );
 
 void main() {
@@ -545,7 +550,19 @@ void main() {
       await cubit.close();
     });
 
-    test('submits answers and all five views in one multipart request', () async {
+    test('submits answers and saved photo URLs without image files', () async {
+      HairImageDetector.analyzerOverride =
+          (path, {label = 'Scalp', referencePhotoPath}) async =>
+              HairPhotoAnalysis(
+                label: label,
+                photoPath: path,
+                status: HairDetectionStatus.hairDetected,
+                confidence: 0.95,
+                message: 'Verified and stored.',
+                details: '',
+                assetUrl: '/api/v1/media/assets/${Uri.encodeComponent(label)}',
+              );
+      addTearDown(() => HairImageDetector.analyzerOverride = null);
       final temp = await Directory.systemTemp.createTemp('hair_submit_test_');
       final source = File('${temp.path}/scalp.jpg');
       final bytes = List<int>.filled(2 * 1024 * 1024, 0x7f);
@@ -580,23 +597,22 @@ void main() {
               form.fields.any((entry) => entry.key == 'full_name'),
               isTrue,
             );
-            final fileFields = form.files.map((entry) => entry.key).toSet();
+            expect(form.files, isEmpty);
+            final urlFields = Map.fromEntries(
+              form.fields
+                  .where((entry) => entry.key.endsWith('_url'))
+                  .map((entry) => MapEntry(entry.key, entry.value)),
+            );
             expect(
-              fileFields,
+              urlFields.keys,
               containsAll([
-                'photo_front',
-                'photo_back',
-                'photo_left',
-                'photo_right',
-                'photo_top',
+                'photo_front_url',
+                'photo_back_url',
+                'photo_left_url',
+                'photo_right_url',
+                'photo_top_url',
               ]),
             );
-            expect(fileFields, isNot(contains('photo_front_optimized')));
-            final frontUpload = form.files
-                .firstWhere((entry) => entry.key == 'photo_front')
-                .value;
-            expect(frontUpload.filename, contains('.original.jpg'));
-            expect(frontUpload.length, source.lengthSync());
             options.onSendProgress?.call(25, 100);
             handler.resolve(
               Response(
@@ -662,12 +678,18 @@ void main() {
 
       for (final label in HairTestState.requiredPhotoLabels) {
         await cubit.pickPhoto(label: label, source: ImageSource.gallery);
+        while (cubit.state.getAnalysis(label)?.isAnalyzing == true) {
+          await Future<void>.delayed(Duration.zero);
+        }
       }
       // Replacing an earlier angle makes it the latest selected photo.
       await cubit.pickPhoto(
         label: 'Front Hairline',
         source: ImageSource.gallery,
       );
+      while (cubit.state.getAnalysis('Front Hairline')?.isAnalyzing == true) {
+        await Future<void>.delayed(Duration.zero);
+      }
       await cubit.submitTest(
         sessionToken: 'test-session-token',
         patientName: 'Test Patient',
@@ -927,6 +949,7 @@ void main() {
                 confidence: 0.95,
                 message: 'Verified.',
                 details: '',
+                assetUrl: '/api/v1/media/assets/retry',
               );
             };
         addTearDown(() => HairImageDetector.analyzerOverride = null);
@@ -964,6 +987,7 @@ void main() {
               confidence: 0.95,
               message: 'Scalp photo verified.',
               details: '',
+              assetUrl: '/api/v1/media/assets/${Uri.encodeComponent(label)}',
             );
           };
       addTearDown(() => HairImageDetector.analyzerOverride = null);
@@ -1016,6 +1040,9 @@ void main() {
         'Left Side / Temple',
       ]) {
         await cubit.pickPhoto(label: label, source: ImageSource.gallery);
+        while (cubit.state.getAnalysis(label)?.isAnalyzing == true) {
+          await Future<void>.delayed(Duration.zero);
+        }
       }
       await cubit.nextStep();
       expect(cubit.state.isSubmitted, false);
@@ -1023,6 +1050,9 @@ void main() {
 
       for (final label in ['Right Side / Temple', 'Back Scalp']) {
         await cubit.pickPhoto(label: label, source: ImageSource.gallery);
+        while (cubit.state.getAnalysis(label)?.isAnalyzing == true) {
+          await Future<void>.delayed(Duration.zero);
+        }
       }
       await cubit.nextStep();
       expect(cubit.state.isSubmitted, false);
@@ -1077,89 +1107,218 @@ void main() {
       cubit.close();
     });
 
-    test(
-      'pickPhoto immediately checks the preserved original image with AI',
-      () async {
-        final checkedPath = Completer<String>();
-        HairImageDetector.analyzerOverride =
-            (path, {label = 'Scalp', referencePhotoPath}) async {
-              if (!checkedPath.isCompleted) checkedPath.complete(path);
-              return HairPhotoAnalysis(
-                label: label,
-                photoPath: path,
-                status: HairDetectionStatus.hairDetected,
-                confidence: 0.95,
-                message: 'Scalp photo verified.',
-                details: '',
-              );
-            };
-        addTearDown(() => HairImageDetector.analyzerOverride = null);
-
-        final picker = _FakeImagePicker(
-          fileToReturn: XFile('/tmp/scalp_crown.jpg'),
-        );
-        final cubit = HairTestCubit(
-          imagePicker: picker,
-          imageUploadService: _testImageUploadService(compress: true),
-        );
-
-        await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.camera);
-
-        final analysis = cubit.state.getAnalysis('Crown / Top');
-        expect(analysis, isNotNull);
-        expect(analysis!.status, HairDetectionStatus.analyzing);
-        final scannedPath = await checkedPath.future;
-        expect(scannedPath, cubit.state.optimizedPhotos['Crown / Top']);
-        expect(scannedPath, contains('.original.jpg'));
-        await Future<void>.delayed(Duration.zero);
-        expect(
-          cubit.state.getAnalysis('Crown / Top')?.status,
-          HairDetectionStatus.hairDetected,
-        );
-        await cubit.close();
-      },
-    );
-
-    test('allows the next photo while another AI check is running', () async {
-      final started = <String>[];
-      final bothStarted = Completer<void>();
-      final release = Completer<void>();
-      HairImageDetector.analyzerOverride =
-          (path, {label = 'Scalp', referencePhotoPath}) async {
-            started.add(label);
-            if (started.length == 2) bothStarted.complete();
-            await release.future;
-            return HairPhotoAnalysis(
-              label: label,
-              photoPath: path,
-              status: HairDetectionStatus.hairDetected,
-              confidence: 1,
-              message: 'Checked',
-              details: '',
-            );
-          };
-      addTearDown(() => HairImageDetector.analyzerOverride = null);
+    test('uses a bounded high-quality native photo selection', () async {
+      final picker = _FakeImagePicker(
+        fileToReturn: XFile('/tmp/bounded_scalp.jpg'),
+      );
       final cubit = HairTestCubit(
-        cache: AppLocalCache.inMemory(),
-        imagePicker: _FakeImagePicker(
-          fileToReturn: XFile('/tmp/concurrent-scalp.jpg'),
-        ),
+        imagePicker: picker,
         imageUploadService: _testImageUploadService(compress: true),
       );
+
       await cubit.pickPhoto(
         label: 'Front Hairline',
         source: ImageSource.gallery,
       );
-      await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.gallery);
-      await bothStarted.future.timeout(const Duration(seconds: 3));
-      expect(started, containsAll(['Front Hairline', 'Crown / Top']));
-      expect(cubit.state.photos.length, 2);
-      expect(cubit.state.getAnalysis('Front Hairline')!.isAnalyzing, isTrue);
-      release.complete();
-      await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.getAnalysis('Crown / Top')!.isHair, isTrue);
+
+      expect(picker.requestedMaxWidth, 2048);
+      expect(picker.requestedMaxHeight, 2048);
+      expect(picker.requestedImageQuality, 100);
       await cubit.close();
     });
+
+    test(
+      'shows the selected photo while WebP preparation is still running',
+      () async {
+        final temp = await Directory.systemTemp.createTemp('hair-preparing-');
+        final preparationStarted = Completer<void>();
+        final finishPreparation = Completer<Uint8List?>();
+        final picker = _FakeImagePicker(
+          fileToReturn: XFile('${temp.path}/selected-scalp.jpg'),
+        );
+        final uploader = SmartImageUploadService(
+          supportDirectoryProvider: () async =>
+              Directory('${temp.path}/support'),
+          compressFile: (path, maxDimension, quality) {
+            if (!preparationStarted.isCompleted) preparationStarted.complete();
+            return finishPreparation.future;
+          },
+        );
+        final cubit = HairTestCubit(
+          cache: AppLocalCache.inMemory(),
+          imagePicker: picker,
+          imageUploadService: uploader,
+        );
+
+        final pickFuture = cubit.pickPhoto(
+          label: 'Front Hairline',
+          source: ImageSource.gallery,
+        );
+        await preparationStarted.future;
+
+        expect(cubit.state.hasPhoto('Front Hairline'), isTrue);
+        expect(
+          cubit.state.photoUploads['Front Hairline']?.stage,
+          HairPhotoUploadStage.preparing,
+        );
+        expect(cubit.state.isPickingImage, isFalse);
+
+        finishPreparation.complete(
+          Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2))),
+        );
+        await pickFuture;
+        await cubit.close();
+        await temp.delete(recursive: true);
+      },
+    );
+
+    test('pickPhoto checks the frontend-prepared WebP with AI', () async {
+      final checkedPath = Completer<String>();
+      HairImageDetector.analyzerOverride =
+          (path, {label = 'Scalp', referencePhotoPath}) async {
+            if (!checkedPath.isCompleted) checkedPath.complete(path);
+            return HairPhotoAnalysis(
+              label: label,
+              photoPath: path,
+              status: HairDetectionStatus.hairDetected,
+              confidence: 0.95,
+              message: 'Scalp photo verified.',
+              details: '',
+              assetUrl: '/api/v1/media/assets/crown',
+            );
+          };
+      addTearDown(() => HairImageDetector.analyzerOverride = null);
+
+      final picker = _FakeImagePicker(
+        fileToReturn: XFile('/tmp/scalp_crown.jpg'),
+      );
+      final cubit = HairTestCubit(
+        imagePicker: picker,
+        imageUploadService: _testImageUploadService(compress: true),
+      );
+
+      await cubit.pickPhoto(label: 'Crown / Top', source: ImageSource.camera);
+
+      final analysis = cubit.state.getAnalysis('Crown / Top');
+      expect(analysis, isNotNull);
+      expect(analysis!.status, HairDetectionStatus.hairDetected);
+      final scannedPath = await checkedPath.future;
+      expect(scannedPath, cubit.state.optimizedPhotos['Crown / Top']);
+      expect(scannedPath, endsWith('.webp'));
+      expect(
+        cubit.state.getAnalysis('Crown / Top')?.status,
+        HairDetectionStatus.hairDetected,
+      );
+      await cubit.close();
+    });
+
+    test(
+      'processes three photos concurrently and queues the next photo',
+      () async {
+        final labels = HairTestState.requiredPhotoLabels.take(4).toList();
+        final queuedLabel = labels[3];
+        final started = <String>[];
+        final startSignals = {
+          for (final label in labels)
+            label: Completer<void>(),
+        };
+        final releases = {
+          for (final label in labels)
+            label: Completer<void>(),
+        };
+        HairImageDetector.analyzerOverride =
+            (path, {label = 'Scalp', referencePhotoPath}) async {
+              started.add(label);
+              if (!startSignals[label]!.isCompleted) {
+                startSignals[label]!.complete();
+              }
+              await releases[label]!.future;
+              return HairPhotoAnalysis(
+                label: label,
+                photoPath: path,
+                status: HairDetectionStatus.hairDetected,
+                confidence: 1,
+                message: 'Checked',
+                details: '',
+                assetUrl: '/api/v1/media/assets/${Uri.encodeComponent(label)}',
+              );
+            };
+        addTearDown(() => HairImageDetector.analyzerOverride = null);
+        final cubit = HairTestCubit(
+          cache: AppLocalCache.inMemory(),
+          imagePicker: _FakeImagePicker(
+            fileToReturn: XFile('/tmp/concurrent-scalp.jpg'),
+          ),
+          imageUploadService: _testImageUploadService(compress: true),
+        );
+        final fourthQueued = Completer<void>();
+        final queueSubscription = cubit.stream.listen((state) {
+          if (state.photoUploads[queuedLabel]?.stage ==
+                  HairPhotoUploadStage.queued &&
+              !fourthQueued.isCompleted) {
+            fourthQueued.complete();
+          }
+        });
+
+        final first = cubit.pickPhoto(
+          label: 'Front Hairline',
+          source: ImageSource.gallery,
+        );
+        await startSignals['Front Hairline']!.future.timeout(
+          const Duration(seconds: 3),
+        );
+        final second = cubit.pickPhoto(
+          label: 'Crown / Top',
+          source: ImageSource.gallery,
+        );
+        await startSignals['Crown / Top']!.future.timeout(
+          const Duration(seconds: 3),
+        );
+        final third = cubit.pickPhoto(
+          label: 'Left Side / Temple',
+          source: ImageSource.gallery,
+        );
+        await startSignals['Left Side / Temple']!.future.timeout(
+          const Duration(seconds: 3),
+        );
+        final fourth = cubit.pickPhoto(
+          label: queuedLabel,
+          source: ImageSource.gallery,
+        );
+        await fourthQueued.future.timeout(const Duration(seconds: 3));
+
+        expect(started, [
+          'Front Hairline',
+          'Crown / Top',
+          'Left Side / Temple',
+        ]);
+        expect(
+          cubit.state.photoUploads[queuedLabel]?.stage,
+          HairPhotoUploadStage.queued,
+        );
+        expect(cubit.state.isAnalyzingPhoto, isTrue);
+
+        releases['Front Hairline']!.complete();
+        await startSignals[queuedLabel]!.future.timeout(
+          const Duration(seconds: 3),
+        );
+        expect(started, [
+          'Front Hairline',
+          'Crown / Top',
+          'Left Side / Temple',
+          queuedLabel,
+        ]);
+
+        releases['Crown / Top']!.complete();
+        releases['Left Side / Temple']!.complete();
+        releases[queuedLabel]!.complete();
+        await Future.wait([first, second, third, fourth]);
+        expect(cubit.state.photoUploads, isEmpty);
+        expect(cubit.state.getAnalysis(queuedLabel)?.isHair, isTrue);
+        await queueSubscription.cancel();
+        await cubit.close();
+      },
+    );
 
     test(
       'five required angle slots are enforced before photo submission',

@@ -1,15 +1,20 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/media/data/smart_image_upload_service.dart';
 import '../../../../core/network/dio_client.dart';
 
 class AuthRemoteDataSource {
   final Dio _dio;
+  final SmartImageUploadService _imageUploadService;
 
-  AuthRemoteDataSource({Dio? dio})
-    : _dio = dio ?? DioClient(baseUrl: ApiEndpoints.backendBaseUrl).dio;
+  AuthRemoteDataSource({Dio? dio, SmartImageUploadService? imageUploadService})
+    : _dio = dio ?? DioClient(baseUrl: ApiEndpoints.backendBaseUrl).dio,
+      _imageUploadService =
+          imageUploadService ?? const SmartImageUploadService();
 
   Future<Map<String, dynamic>> requestOtp(String login) async {
     final response = await _dio.post<Map<String, dynamic>>(
@@ -235,14 +240,18 @@ class AuthRemoteDataSource {
     final photoFilename = profilePhotoFilename;
     final Object requestBody;
     if (photoBytes != null && photoFilename?.trim().isNotEmpty == true) {
+      final preparedPhoto = await _imageUploadService.prepareBytes(
+        Uint8List.fromList(photoBytes),
+        filename: photoFilename!.trim(),
+      );
       final formData = FormData()
         ..fields.add(MapEntry('payload', jsonEncode(payload)))
         ..files.add(
           MapEntry(
             'profile',
             MultipartFile.fromBytes(
-              photoBytes,
-              filename: photoFilename!.trim(),
+              preparedPhoto.bytes,
+              filename: preparedPhoto.filename,
             ),
           ),
         );

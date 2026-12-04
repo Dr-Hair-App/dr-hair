@@ -1169,7 +1169,7 @@ class _HomeViewState extends State<HomeView> {
                       const SizedBox(height: 15),
                       // CTA Button
                       AppButton(
-                        height: 48,
+                        height: 35,
                         text: hasCompletedAssessment
                             ? 'Connect with us'
                             : hasAssessmentProgress
@@ -1191,7 +1191,7 @@ class _HomeViewState extends State<HomeView> {
                         borderRadius: BorderRadius.circular(25),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         textStyle: const TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.3,
                         ),
@@ -1711,7 +1711,7 @@ class _HomeViewState extends State<HomeView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(9),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF7ED),
                     borderRadius: BorderRadius.circular(12),
@@ -1731,7 +1731,7 @@ class _HomeViewState extends State<HomeView> {
                       const Text(
                         'Hair & Scalp Assessment',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
@@ -1742,7 +1742,7 @@ class _HomeViewState extends State<HomeView> {
                             ? 'In progress · Step ${currentStep + 1} of ${hairState.totalSteps} ($progressPercent%)'
                             : 'Pending assessment · Takes 2 minutes',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 10,
                           fontWeight: FontWeight.w500,
                           color: AppColors.secondaryDark,
                         ),
@@ -1753,7 +1753,7 @@ class _HomeViewState extends State<HomeView> {
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
+                    horizontal: 8,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
@@ -1764,7 +1764,7 @@ class _HomeViewState extends State<HomeView> {
                   child: const Text(
                     'PENDING',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 10,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFFB45309),
                       letterSpacing: 0.6,
@@ -1773,7 +1773,7 @@ class _HomeViewState extends State<HomeView> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // 4-Stage Visual Stepper
             Row(
@@ -1784,8 +1784,8 @@ class _HomeViewState extends State<HomeView> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 28,
-                        height: 28,
+                        width: 20,
+                        height: 20,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: stages[i].isDone
@@ -1812,7 +1812,7 @@ class _HomeViewState extends State<HomeView> {
                               : Text(
                                   stages[i].stepNum,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     color: i == activeIndex
                                         ? Colors.white
@@ -1861,7 +1861,7 @@ class _HomeViewState extends State<HomeView> {
 
             // Clinical Explanation Banner
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
@@ -1894,7 +1894,7 @@ class _HomeViewState extends State<HomeView> {
             // CTA Button to Resume / Start Assessment
             AppButton(
               width: double.infinity,
-              height: 48,
+              height: 45,
               text: hasProgress
                   ? 'Resume Assessment (Step ${currentStep + 1} of ${hairState.totalSteps})'
                   : 'Start Free Hair Assessment',
@@ -2309,8 +2309,13 @@ class _HomeViewState extends State<HomeView> {
               ),
               const SizedBox(width: 8),
               AppButton(
-                height: 48,
+                height: 45,
                 text: compact ? 'Book' : 'Book visit',
+                textStyle: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
                 trailingIcon: const Icon(
                   LucideIcons.arrowRight,
                   size: 15,
@@ -2318,7 +2323,7 @@ class _HomeViewState extends State<HomeView> {
                 ),
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(30),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 semanticLabel: 'Book an in-clinic appointment',
                 onPressed: () => context.push(RouteNames.clinicAppointment),

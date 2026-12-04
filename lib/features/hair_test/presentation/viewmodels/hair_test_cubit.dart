@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
@@ -27,7 +28,37 @@ const _unavailableAiAssessment = AiAssessmentModel(
   nextStepType: 'unavailable',
 );
 
+class _AsyncSemaphore {
+  _AsyncSemaphore(this.limit);
+
+  final int limit;
+  int _active = 0;
+  final Queue<Completer<void>> _waiters = Queue<Completer<void>>();
+
+  Future<T> withPermit<T>(Future<T> Function() task) async {
+    if (_active >= limit) {
+      final waiter = Completer<void>();
+      _waiters.add(waiter);
+      await waiter.future;
+    } else {
+      _active++;
+    }
+
+    try {
+      return await task();
+    } finally {
+      if (_waiters.isEmpty) {
+        _active--;
+      } else {
+        _waiters.removeFirst().complete();
+      }
+    }
+  }
+}
+
 class HairTestCubit extends Cubit<HairTestState> {
+  static const int maxConcurrentPhotoUploads = 3;
+
   final ImagePicker _imagePicker;
   final AppLocalCache _cache;
   final SmartImageUploadService _imageUploadService;
@@ -38,6 +69,9 @@ class HairTestCubit extends Cubit<HairTestState> {
   String? _sessionToken;
   final Set<String> _aiStatusPollingReferences = <String>{};
   final Map<String, int> _photoCheckGeneration = {};
+  final _AsyncSemaphore _photoProcessingSlots = _AsyncSemaphore(
+    maxConcurrentPhotoUploads,
+  );
   HairTestState? _retestDraft;
   HairTestState? _reportBeforeRetest;
   Future<void>? _pendingRecoveryCacheWrites;
@@ -842,10 +876,7 @@ class HairTestCubit extends Cubit<HairTestState> {
           ...localPhotos,
         });
         final reportBase = restored.isRetesting
-            ? HairTestState(
-                patientId: restored.patientId,
-                isRetesting: true,
-              )
+            ? HairTestState(patientId: restored.patientId, isRetesting: true)
             : restored;
         final reportState = reportBase.copyWith(
           isCompleted: true,
@@ -911,10 +942,7 @@ class HairTestCubit extends Cubit<HairTestState> {
       } else if (hasCompleted) {
         final hasObservedPattern = restored.primaryConcern != null;
         final reportBase = restored.isRetesting
-            ? HairTestState(
-                patientId: restored.patientId,
-                isRetesting: true,
-              )
+            ? HairTestState(patientId: restored.patientId, isRetesting: true)
             : restored;
         final reportState = reportBase.copyWith(
           isCompleted: true,
@@ -1101,9 +1129,6 @@ class HairTestCubit extends Cubit<HairTestState> {
           'Right Side / Temple': 'photo_right',
           'Back Scalp': 'photo_back',
         };
-        // Leave room for multipart boundaries and the questionnaire fields.
-        const maxAssessmentBodyBytes = 89 * 1024 * 1024;
-        var assessmentImageBytes = 0;
         final formFields = <String, dynamic>{
           'full_name': name,
           'submission_key': submissionKey,
@@ -1163,29 +1188,16 @@ class HairTestCubit extends Cubit<HairTestState> {
             continue;
           }
 
-          final uploadPath = state.optimizedPhotos[entry.key] ?? originalPath;
-          final uploadFile = File(uploadPath);
-          if (!await uploadFile.exists()) {
-            throw const FileSystemException(
-              'A prepared assessment photo is missing. Select it again.',
+          final analysis = state.photoAnalysis[entry.key];
+          final mediaUrl = analysis?.assetUrl;
+          if (analysis?.status != HairDetectionStatus.hairDetected ||
+              mediaUrl == null ||
+              mediaUrl.isEmpty) {
+            throw FileSystemException(
+              'Wait for ${entry.key} photo verification and secure upload, then retry.',
             );
           }
-          final uploadBytes = await uploadFile.length();
-          if (uploadBytes > SmartImageUploadService.maxFileBytes) {
-            throw const FileSystemException(
-              'This image exceeds the 25 MiB upload limit. Choose a smaller image.',
-            );
-          }
-          assessmentImageBytes += uploadBytes;
-          if (assessmentImageBytes > maxAssessmentBodyBytes) {
-            throw const FileSystemException(
-              'Assessment photos exceed the safe 89 MiB file budget. Remove a photo or choose smaller images.',
-            );
-          }
-          // The source remains available locally for previews and draft edits;
-          // send only the optimized derivative to keep the multipart request
-          // small and avoid uploading the same photo twice.
-          formFields[entry.value] = await _multipartImage(uploadPath);
+          formFields['${entry.value}_url'] = mediaUrl;
         }
         final client = _dio != null
             ? null
@@ -1200,10 +1212,7 @@ class HairTestCubit extends Cubit<HairTestState> {
             data: FormData.fromMap(formFields),
             options: Options(
               contentType: Headers.multipartFormDataContentType,
-              headers: {
-                'Authorization': 'Bearer $sessionToken',
-                'X-Media-Purpose': 'assessment',
-              },
+              headers: {'Authorization': 'Bearer $sessionToken'},
               connectTimeout: const Duration(seconds: 20),
               sendTimeout: const Duration(seconds: 120),
               receiveTimeout: const Duration(seconds: 120),
@@ -1649,71 +1658,230 @@ class HairTestCubit extends Cubit<HairTestState> {
     _saveDraft();
   }
 
+  Map<String, HairPhotoUploadStatus> _photoUploadsWith(
+    String label,
+    HairPhotoUploadStatus? status,
+  ) {
+    final updated = Map<String, HairPhotoUploadStatus>.from(state.photoUploads);
+    if (status == null) {
+      updated.remove(label);
+    } else {
+      updated[label] = status;
+    }
+    return updated;
+  }
+
+  void _setPhotoUploadStatus(String label, HairPhotoUploadStatus status) {
+    emit(state.copyWith(photoUploads: _photoUploadsWith(label, status)));
+  }
+
   Future<void> pickPhoto({
     required String label,
     required ImageSource source,
   }) async {
-    emit(state.copyWith(isPickingImage: true, errorMessage: null));
+    if (state.isPickingImage) {
+      emit(
+        state.copyWith(
+          errorMessage: 'Please finish choosing the current photo first.',
+        ),
+      );
+      return;
+    }
+    if (state.photoUploads.containsKey(label) ||
+        state.photoAnalysis[label]?.isAnalyzing == true) {
+      emit(
+        state.copyWith(
+          errorMessage: 'This scalp photo is already being checked.',
+        ),
+      );
+      return;
+    }
+
+    final previousPhotoPath = state.photos[label];
+    final previousOptimizedPath = state.optimizedPhotos[label];
+    final previousAnalysis = state.photoAnalysis[label];
+    final previousAssetUrl = previousAnalysis?.assetUrl;
+    emit(
+      state.copyWith(
+        isPickingImage: true,
+        photoUploads: _photoUploadsWith(
+          label,
+          const HairPhotoUploadStatus(stage: HairPhotoUploadStage.selecting),
+        ),
+        errorMessage: null,
+      ),
+    );
+    XFile? selectedFile;
+    var selectionGeneration = _photoCheckGeneration[label] ?? 0;
+    var currentPhotoPath = '';
     try {
-      final XFile? pickedFile = await _imagePicker.pickImage(source: source);
+      selectedFile = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        imageQuality: 100,
+      );
 
-      if (pickedFile != null) {
-        final preparationTrace = developer.TimelineTask()
-          ..start('assessment.photo.prepare');
-        late final PreparedUploadImage prepared;
-        try {
-          prepared = await _imageUploadService.prepare(
-            pickedFile.path,
-            maxDimension: 2048,
-            quality: 88,
-          );
-        } finally {
-          preparationTrace.finish();
-        }
-        final updatedPhotos = Map<String, String>.from(state.photos);
-        updatedPhotos.remove(label);
-        updatedPhotos[label] = prepared.originalPath;
-        final updatedOptimizedPhotos = Map<String, String>.from(
+      if (selectedFile != null) {
+        final pickedFile = selectedFile;
+        selectionGeneration = (_photoCheckGeneration[label] ?? 0) + 1;
+        _photoCheckGeneration[label] = selectionGeneration;
+        currentPhotoPath = pickedFile.path;
+        final selectedPhotos = Map<String, String>.from(state.photos)
+          ..remove(label)
+          ..[label] = pickedFile.path;
+        final selectedOptimizedPhotos = Map<String, String>.from(
           state.optimizedPhotos,
-        );
-        updatedOptimizedPhotos[label] = prepared.uploadPath;
-
-        final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
-          state.photoAnalysis,
-        );
-        updatedAnalysis[label] = HairPhotoAnalysis(
-          label: label,
-          photoPath: prepared.originalPath,
-          status: HairDetectionStatus.analyzing,
-          confidence: 0.0,
-          message: 'Checking whether this is a clear scalp photo…',
-          details: 'The optimized image is being checked now.',
-        );
-
+        )..remove(label);
+        final selectedAnalysis =
+            Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
+              ..[label] = HairPhotoAnalysis(
+                label: label,
+                photoPath: pickedFile.path,
+                status: HairDetectionStatus.analyzing,
+                confidence: 0,
+                message: 'Preparing your photo…',
+                details:
+                    'Your photo stays on this device while it is prepared.',
+              );
         emit(
           state.copyWith(
-            photos: updatedPhotos,
-            optimizedPhotos: updatedOptimizedPhotos,
-            photoAnalysis: updatedAnalysis,
+            photos: selectedPhotos,
+            optimizedPhotos: selectedOptimizedPhotos,
+            photoAnalysis: selectedAnalysis,
             isPickingImage: false,
+            photoUploads: _photoUploadsWith(
+              label,
+              const HairPhotoUploadStatus(stage: HairPhotoUploadStage.queued),
+            ),
+            errorMessage: null,
           ),
         );
-        _saveDraft();
-        unawaited(
-          _analyzeUploadedPhoto(
+        await _photoProcessingSlots.withPermit(() async {
+          if (isClosed ||
+              _photoCheckGeneration[label] != selectionGeneration ||
+              state.photos[label] != pickedFile.path) {
+            return;
+          }
+          _setPhotoUploadStatus(
+            label,
+            const HairPhotoUploadStatus(stage: HairPhotoUploadStage.preparing),
+          );
+          final preparationTrace = developer.TimelineTask()
+            ..start('assessment.photo.prepare');
+          late final PreparedUploadImage prepared;
+          try {
+            prepared = await _imageUploadService.prepare(
+              pickedFile.path,
+              maxDimension: 2048,
+              quality: 92,
+              preferNativeWebP: true,
+            );
+          } finally {
+            preparationTrace.finish();
+          }
+          if (isClosed ||
+              _photoCheckGeneration[label] != selectionGeneration ||
+              state.photos[label] != pickedFile.path) {
+            await _imageUploadService.deletePrepared(
+              prepared.originalPath,
+              prepared.uploadPath,
+            );
+            return;
+          }
+          if (previousAssetUrl != null) {
+            unawaited(_deleteRemotePhoto(previousAssetUrl));
+          }
+          currentPhotoPath = prepared.originalPath;
+          final updatedPhotos = Map<String, String>.from(state.photos)
+            ..remove(label)
+            ..[label] = prepared.originalPath;
+          final updatedOptimizedPhotos = Map<String, String>.from(
+            state.optimizedPhotos,
+          )..[label] = prepared.uploadPath;
+          final updatedAnalysis =
+              Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
+                ..[label] = HairPhotoAnalysis(
+                  label: label,
+                  photoPath: prepared.originalPath,
+                  status: HairDetectionStatus.analyzing,
+                  confidence: 0,
+                  message: 'Uploading photo for its scalp check…',
+                  details: 'The photo is stored only after AI confirms it shows a scalp.',
+                );
+          emit(
+            state.copyWith(
+              photos: updatedPhotos,
+              optimizedPhotos: updatedOptimizedPhotos,
+              photoAnalysis: updatedAnalysis,
+              photoUploads: _photoUploadsWith(
+                label,
+                const HairPhotoUploadStatus(
+                  stage: HairPhotoUploadStage.uploading,
+                ),
+              ),
+            ),
+          );
+          _saveDraft();
+          await _analyzeUploadedPhoto(
             label: label,
             originalPath: prepared.originalPath,
             uploadPath: prepared.uploadPath,
+          );
+        });
+      } else {
+        emit(
+          state.copyWith(
+            isPickingImage: false,
+            photoUploads: _photoUploadsWith(label, null),
           ),
         );
-      } else {
-        emit(state.copyWith(isPickingImage: false));
       }
     } catch (e) {
       final message = e is FileSystemException && e.message.isNotEmpty
           ? e.message
           : 'Could not prepare that image. Please choose it again.';
-      emit(state.copyWith(isPickingImage: false, errorMessage: message));
+      if (selectedFile != null) {
+        if (!isClosed &&
+            _photoCheckGeneration[label] == selectionGeneration &&
+            state.photos[label] == currentPhotoPath) {
+          final failedPhotos = Map<String, String>.from(state.photos)
+            ..remove(label);
+          final failedOptimizedPhotos = Map<String, String>.from(
+            state.optimizedPhotos,
+          )..remove(label);
+          final failedAnalysis = Map<String, HairPhotoAnalysis>.from(
+            state.photoAnalysis,
+          )..remove(label);
+          if (previousPhotoPath != null) {
+            failedPhotos[label] = previousPhotoPath;
+          }
+          if (previousOptimizedPath != null) {
+            failedOptimizedPhotos[label] = previousOptimizedPath;
+          }
+          if (previousAnalysis != null) {
+            failedAnalysis[label] = previousAnalysis;
+          }
+          emit(
+            state.copyWith(
+              photos: failedPhotos,
+              optimizedPhotos: failedOptimizedPhotos,
+              photoAnalysis: failedAnalysis,
+              isPickingImage: false,
+              photoUploads: _photoUploadsWith(label, null),
+              errorMessage: message,
+            ),
+          );
+        }
+      } else {
+        emit(
+          state.copyWith(
+            isPickingImage: false,
+            photoUploads: _photoUploadsWith(label, null),
+            errorMessage: message,
+          ),
+        );
+      }
     }
   }
 
@@ -1722,100 +1890,170 @@ class HairTestCubit extends Cubit<HairTestState> {
     String path, [
     HairPhotoAnalysis? precomputedAnalysis,
   ]) async {
-    var storedPath = path;
-    if (!path.startsWith('http://') &&
-        !path.startsWith('https://') &&
-        !path.contains('/drhair_uploads/')) {
-      final source = File(path);
-      if (await source.exists()) {
-        final prepared = await _imageUploadService.prepare(
-          path,
-          maxDimension: 2048,
-          quality: 88,
-        );
-        storedPath = prepared.originalPath;
-        final updatedPhotos = Map<String, String>.from(state.photos);
-        updatedPhotos.remove(label);
-        updatedPhotos[label] = storedPath;
-        final updatedOptimizedPhotos = Map<String, String>.from(
-          state.optimizedPhotos,
-        )..[label] = prepared.uploadPath;
-        final initialAnalysis =
-            precomputedAnalysis ??
-            HairPhotoAnalysis(
-              label: label,
-              photoPath: storedPath,
-              status: HairDetectionStatus.analyzing,
-              confidence: 0,
-              message: 'Checking whether this is a clear scalp photo…',
-              details: 'The optimized image is being checked now.',
-            );
-        final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
-          state.photoAnalysis,
-        )..[label] = initialAnalysis;
-        emit(
-          state.copyWith(
-            photos: updatedPhotos,
-            optimizedPhotos: updatedOptimizedPhotos,
-            photoAnalysis: updatedAnalysis,
-            clearErrorMessage: true,
-          ),
-        );
-        _saveDraft();
-        if (precomputedAnalysis == null) {
-          unawaited(
-            _analyzeUploadedPhoto(
-              label: label,
-              originalPath: storedPath,
-              uploadPath: prepared.uploadPath,
-            ),
-          );
-        }
-        return;
-      }
+    if (state.isPickingImage ||
+        state.photoUploads.containsKey(label) ||
+        state.photoAnalysis[label]?.isAnalyzing == true) {
+      emit(
+        state.copyWith(
+          errorMessage: 'This scalp photo is already being checked.',
+        ),
+      );
+      return;
     }
+    if (precomputedAnalysis != null) {
+      final updatedPhotos = Map<String, String>.from(state.photos)
+        ..remove(label)
+        ..[label] = path;
+      final updatedOptimizedPhotos = Map<String, String>.from(
+        state.optimizedPhotos,
+      )..[label] = path;
+      final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
+        state.photoAnalysis,
+      )..[label] = precomputedAnalysis;
+      emit(
+        state.copyWith(
+          photos: updatedPhotos,
+          optimizedPhotos: updatedOptimizedPhotos,
+          photoAnalysis: updatedAnalysis,
+          clearErrorMessage: true,
+        ),
+      );
+      _saveDraft();
+      return;
+    }
+
+    final operationGeneration = (_photoCheckGeneration[label] ?? 0) + 1;
+    _photoCheckGeneration[label] = operationGeneration;
     final updatedPhotos = Map<String, String>.from(state.photos);
-    updatedPhotos.remove(label);
-    updatedPhotos[label] = storedPath;
+    updatedPhotos
+      ..remove(label)
+      ..[label] = path;
     final updatedOptimizedPhotos = Map<String, String>.from(
       state.optimizedPhotos,
-    );
-    updatedOptimizedPhotos[label] = storedPath;
-
-    final initialAnalysis =
-        precomputedAnalysis ??
-        HairPhotoAnalysis(
-          label: label,
-          photoPath: storedPath,
-          status: HairDetectionStatus.analyzing,
-          confidence: 0.0,
-          message: 'Analyzing scalp and hair features...',
-          details: 'Scanning...',
-        );
-
-    final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
-      state.photoAnalysis,
-    );
-    updatedAnalysis[label] = initialAnalysis;
+    )..[label] = path;
+    final updatedAnalysis =
+        Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
+          ..[label] = HairPhotoAnalysis(
+            label: label,
+            photoPath: path,
+            status: HairDetectionStatus.analyzing,
+            confidence: 0,
+            message: 'Preparing your photo…',
+            details: 'Your photo stays on this device while it is prepared.',
+          );
 
     emit(
       state.copyWith(
         photos: updatedPhotos,
         optimizedPhotos: updatedOptimizedPhotos,
         photoAnalysis: updatedAnalysis,
+        photoUploads: _photoUploadsWith(
+          label,
+          const HairPhotoUploadStatus(stage: HairPhotoUploadStage.queued),
+        ),
         clearErrorMessage: true,
       ),
     );
-    _saveDraft();
-
-    if (precomputedAnalysis != null) return;
-    unawaited(
-      _analyzeUploadedPhoto(
-        label: label,
-        originalPath: storedPath,
-        uploadPath: updatedOptimizedPhotos[label] ?? storedPath,
-      ),
-    );
+    try {
+      await _photoProcessingSlots.withPermit(() async {
+        if (isClosed ||
+            _photoCheckGeneration[label] != operationGeneration ||
+            state.photos[label] != path) {
+          return;
+        }
+        var storedPath = path;
+        var uploadPath = path;
+        final isLocalPath =
+            !path.startsWith('http://') &&
+            !path.startsWith('https://') &&
+            !path.contains('/drhair_uploads/');
+        final source = File(path);
+        if (isLocalPath && await source.exists()) {
+          _setPhotoUploadStatus(
+            label,
+            const HairPhotoUploadStatus(stage: HairPhotoUploadStage.preparing),
+          );
+          final prepared = await _imageUploadService.prepare(
+            path,
+            maxDimension: 2048,
+            quality: 92,
+            preferNativeWebP: true,
+          );
+          if (isClosed ||
+              _photoCheckGeneration[label] != operationGeneration ||
+              state.photos[label] != path) {
+            await _imageUploadService.deletePrepared(
+              prepared.originalPath,
+              prepared.uploadPath,
+            );
+            return;
+          }
+          storedPath = prepared.originalPath;
+          uploadPath = prepared.uploadPath;
+        }
+        final readyPhotos = Map<String, String>.from(state.photos)
+          ..remove(label)
+          ..[label] = storedPath;
+        final readyOptimizedPhotos = Map<String, String>.from(
+          state.optimizedPhotos,
+        )..[label] = uploadPath;
+        final readyAnalysis =
+            Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
+              ..[label] = HairPhotoAnalysis(
+                label: label,
+                photoPath: storedPath,
+                status: HairDetectionStatus.analyzing,
+                confidence: 0,
+                message: 'Uploading photo for its scalp check…',
+                details: 'The photo is stored only after AI confirms it shows a scalp.',
+              );
+        emit(
+          state.copyWith(
+            photos: readyPhotos,
+            optimizedPhotos: readyOptimizedPhotos,
+            photoAnalysis: readyAnalysis,
+            photoUploads: _photoUploadsWith(
+              label,
+              const HairPhotoUploadStatus(
+                stage: HairPhotoUploadStage.uploading,
+              ),
+            ),
+          ),
+        );
+        _saveDraft();
+        await _analyzeUploadedPhoto(
+          label: label,
+          originalPath: storedPath,
+          uploadPath: uploadPath,
+        );
+      });
+    } catch (error) {
+      if (isClosed ||
+          _photoCheckGeneration[label] != operationGeneration ||
+          !state.photoUploads.containsKey(label)) {
+        return;
+      }
+      final message = error is FileSystemException && error.message.isNotEmpty
+          ? error.message
+          : 'Could not prepare this photo. Please choose it again.';
+      final failedAnalysis =
+          Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
+            ..[label] = HairPhotoAnalysis(
+              label: label,
+              photoPath: state.photos[label] ?? path,
+              status: HairDetectionStatus.verificationUnavailable,
+              confidence: 0,
+              message: message,
+              details: 'The photo could not be prepared or verified.',
+            );
+      emit(
+        state.copyWith(
+          photoAnalysis: failedAnalysis,
+          photoUploads: _photoUploadsWith(label, null),
+          errorMessage: message,
+        ),
+      );
+    }
   }
 
   Future<void> _analyzeUploadedPhoto({
@@ -1851,7 +2089,12 @@ class HairTestCubit extends Cubit<HairTestState> {
           message: 'Sign in to check this photo with AI.',
           details: 'Your photo has not been sent for verification.',
         );
-        emit(state.copyWith(photoAnalysis: updated));
+        emit(
+          state.copyWith(
+            photoAnalysis: updated,
+            photoUploads: _photoUploadsWith(label, null),
+          ),
+        );
         _saveDraft();
       }
       return;
@@ -1863,8 +2106,28 @@ class HairTestCubit extends Cubit<HairTestState> {
       result = await HairImageDetector.analyze(
         uploadPath,
         label: label,
+        originalUploadPath: uploadPath,
         sessionToken: token,
         dioClient: _dio,
+        onUploadProgress: (progress) {
+          if (isClosed || !state.photoUploads.containsKey(label)) return;
+          final normalized = progress.clamp(0.0, 1.0);
+          final previous = state.photoUploads[label]?.progress;
+          if (previous != null &&
+              normalized < 1 &&
+              normalized - previous < 0.025) {
+            return;
+          }
+          _setPhotoUploadStatus(
+            label,
+            HairPhotoUploadStatus(
+              stage: normalized >= 1
+                  ? HairPhotoUploadStage.checking
+                  : HairPhotoUploadStage.uploading,
+              progress: normalized,
+            ),
+          );
+        },
       );
     } finally {
       verificationTrace.finish();
@@ -1875,22 +2138,41 @@ class HairTestCubit extends Cubit<HairTestState> {
         state.photos[label] != originalPath) {
       return;
     }
+    final storedResult =
+        result.status == HairDetectionStatus.hairDetected &&
+            (result.assetUrl == null || result.assetUrl!.isEmpty)
+        ? HairPhotoAnalysis(
+            label: label,
+            photoPath: originalPath,
+            status: HairDetectionStatus.verificationUnavailable,
+            confidence: 0,
+            message: 'The photo check passed, but secure storage did not finish. Please retry.',
+            details: 'No media URL was returned by the upload service.',
+          )
+        : result;
     final updated = Map<String, HairPhotoAnalysis>.from(state.photoAnalysis);
     updated[label] = HairPhotoAnalysis(
       label: label,
       photoPath: originalPath,
-      status: result.status,
-      confidence: result.confidence,
-      message: result.message,
-      details: result.details,
+      status: storedResult.status,
+      confidence: storedResult.confidence,
+      message: storedResult.message,
+      details: storedResult.details,
+      assetUrl: storedResult.assetUrl,
     );
-    emit(state.copyWith(photoAnalysis: updated));
+    emit(
+      state.copyWith(
+        photoAnalysis: updated,
+        photoUploads: _photoUploadsWith(label, null),
+      ),
+    );
     _saveDraft();
   }
 
   Future<void> retryPhotoAnalysis(String label) async {
     final originalPath = state.photos[label];
     if (originalPath == null || originalPath.isEmpty || isClosed) return;
+    if (state.isPickingImage || state.photoUploads.containsKey(label)) return;
     final uploadPath = state.optimizedPhotos[label] ?? originalPath;
     final current = Map<String, HairPhotoAnalysis>.from(state.photoAnalysis);
     current[label] = HairPhotoAnalysis(
@@ -1901,17 +2183,33 @@ class HairTestCubit extends Cubit<HairTestState> {
       message: 'Checking whether this is a clear scalp photo…',
       details: 'This retry checks the selected image with the clinic service.',
     );
-    emit(state.copyWith(photoAnalysis: current));
-
-    await _analyzeUploadedPhoto(
-      label: label,
-      originalPath: originalPath,
-      uploadPath: uploadPath,
+    emit(
+      state.copyWith(
+        photoAnalysis: current,
+        photoUploads: _photoUploadsWith(
+          label,
+          const HairPhotoUploadStatus(stage: HairPhotoUploadStage.queued),
+        ),
+      ),
     );
+    await _photoProcessingSlots.withPermit(() async {
+      if (isClosed || state.photos[label] != originalPath) return;
+      _setPhotoUploadStatus(
+        label,
+        const HairPhotoUploadStatus(stage: HairPhotoUploadStage.uploading),
+      );
+      await _analyzeUploadedPhoto(
+        label: label,
+        originalPath: originalPath,
+        uploadPath: uploadPath,
+      );
+    });
   }
 
   void removePhoto(String label) {
     _photoCheckGeneration[label] = (_photoCheckGeneration[label] ?? 0) + 1;
+    final assetUrl = state.photoAnalysis[label]?.assetUrl;
+    if (assetUrl != null) unawaited(_deleteRemotePhoto(assetUrl));
     final updatedPhotos = Map<String, String>.from(state.photos);
     final oldOriginal = updatedPhotos.remove(label);
     final updatedOptimizedPhotos = Map<String, String>.from(
@@ -1927,6 +2225,7 @@ class HairTestCubit extends Cubit<HairTestState> {
         photos: updatedPhotos,
         optimizedPhotos: updatedOptimizedPhotos,
         photoAnalysis: updatedAnalysis,
+        photoUploads: _photoUploadsWith(label, null),
         clearErrorMessage: true,
       ),
     );
@@ -1973,6 +2272,10 @@ class HairTestCubit extends Cubit<HairTestState> {
   }
 
   void _deleteCachedPhotoFiles(HairTestState snapshot) {
+    for (final analysis in snapshot.photoAnalysis.values) {
+      final assetUrl = analysis.assetUrl;
+      if (assetUrl != null) unawaited(_deleteRemotePhoto(assetUrl));
+    }
     for (final entry in snapshot.photos.entries) {
       final original = entry.value;
       if (original.startsWith('http://') || original.startsWith('https://')) {
@@ -1984,6 +2287,35 @@ class HairTestCubit extends Cubit<HairTestState> {
           snapshot.optimizedPhotos[entry.key],
         ),
       );
+    }
+  }
+
+  Future<void> _deleteRemotePhoto(String assetUrl) async {
+    try {
+      final uri = Uri.parse(assetUrl);
+      final segments = uri.pathSegments;
+      final markerIndex = segments.indexOf('assets');
+      if (markerIndex < 0 || markerIndex + 1 >= segments.length) return;
+      final publicId = segments.skip(markerIndex + 1).join('/');
+      if (publicId.isEmpty) return;
+      var token = _sessionToken?.trim();
+      if (token == null || token.isEmpty) {
+        token = (await SecureSessionStore().readToken())?.trim();
+      }
+      if (token == null || token.isEmpty) return;
+      final dioToUse =
+          _dio ??
+          DioClient(
+            baseUrl: ApiEndpoints.backendBaseUrl,
+            enableDebugLogging: false,
+          ).dio;
+      await dioToUse.delete<void>(
+        '/api/v1/media',
+        data: {'public_id': publicId, 'resource_type': 'image'},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+    } catch (_) {
+      // Deletion is best effort; the API still rejects cross-owner deletion.
     }
   }
 
@@ -2409,34 +2741,6 @@ class HairTestCubit extends Cubit<HairTestState> {
     saved['ai_assessment_status'] = status;
     saved['ai_assessment'] = aiModel.toJson();
     await _cache.put(_submissionResultKey, jsonEncode(saved));
-  }
-
-  Future<MultipartFile> _multipartImage(String path) async {
-    final file = File(path);
-    if (!await file.exists()) {
-      throw const FileSystemException('A cached assessment photo is missing.');
-    }
-    if (await file.length() > SmartImageUploadService.maxFileBytes) {
-      throw const FileSystemException('An assessment photo exceeds 25 MiB.');
-    }
-    final extension = path.split('.').last.toLowerCase();
-    final subtype = switch (extension) {
-      'jpg' || 'jpeg' => 'jpeg',
-      'png' => 'png',
-      'webp' => 'webp',
-      'gif' => 'gif',
-      'avif' => 'avif',
-      'heic' => 'heic',
-      'heif' => 'heif',
-      _ => throw const FileSystemException(
-        'Unsupported assessment photo format.',
-      ),
-    };
-    return MultipartFile.fromFile(
-      path,
-      filename: path.split('/').last,
-      contentType: DioMediaType.parse('image/$subtype'),
-    );
   }
 
   Future<bool> generatePersonalizedDietPlan() async {

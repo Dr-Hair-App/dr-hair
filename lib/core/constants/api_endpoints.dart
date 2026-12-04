@@ -137,6 +137,8 @@ class ApiEndpoints {
   // 10. Hair Test & Assessment Endpoints (/api/v1/hair-tests)
   // ---------------------------------------------------------------------------
   static const String hairTestDetectScalpImage = '/HairTest/detect_scalp_image';
+  static const String hairTestVerifyAndStorePhoto =
+      '/api/v1/hair-tests/photos/verify-and-store';
   static const String hairTestSubmitForm = '/api/v1/hair-tests/submit_form';
   static String hairTestDietPlan(String referenceNo) =>
       '/api/v1/hair-tests/${Uri.encodeComponent(referenceNo)}/diet_plan';

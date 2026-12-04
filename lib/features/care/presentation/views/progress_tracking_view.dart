@@ -733,10 +733,10 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                             variant: AppButtonVariant.filled,
                             backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
+
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
-                              vertical: 12,
+                              vertical: 10,
                             ),
                             onPressed: () =>
                                 AddPhotoCheckInBottomSheet.show(context),

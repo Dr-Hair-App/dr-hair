@@ -517,7 +517,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
     if (_recordError != null) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(20),
           child: _clinicalLoadMessage(
             _recordError!,
             isAuthPrompt: _recordError!.contains('Sign in'),
@@ -535,11 +535,9 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
     }
 
     if (plan == null) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: _buildEmptyPlanState(),
-        ),
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: _buildEmptyPlanState(),
       );
     }
 
@@ -1495,7 +1493,7 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
 
   Widget _buildEmptyPlanState() {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -1545,9 +1543,9 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                   variant: AppButtonVariant.outlined,
                   borderColor: const Color(0xFF25D366),
                   foregroundColor: const Color(0xFF0F5132),
-                  borderRadius: BorderRadius.circular(12),
+
                   textStyle: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF0F5132),
                   ),
@@ -1566,9 +1564,9 @@ class _TreatmentDetailsViewState extends State<TreatmentDetailsView>
                   variant: AppButtonVariant.filled,
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+
                   textStyle: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),

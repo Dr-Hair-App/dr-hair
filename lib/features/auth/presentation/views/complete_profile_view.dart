@@ -527,9 +527,9 @@ class _CompleteProfileSheetContentState
           text: 'Save & Continue',
           isLoading: isBusy,
           onPressed: isBusy ? null : _submit,
-          height: 50,
+          height: 45,
           width: double.infinity,
-          borderRadius: BorderRadius.circular(16),
+
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           textStyle: const TextStyle(

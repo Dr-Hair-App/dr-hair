@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/media/data/smart_image_upload_service.dart';
 import '../../../../core/network/dio_client.dart';
 import '../domain/models/hair_photo_analysis.dart';
 
@@ -22,8 +22,11 @@ class HairImageDetector {
     String path, {
     String label = 'Scalp',
     String? referencePhotoPath,
+    String? originalUploadPath,
     String? sessionToken,
     Dio? dioClient,
+    SmartImageUploadService? imageUploadService,
+    void Function(double progress)? onUploadProgress,
   }) async {
     if (analyzerOverride != null) {
       return analyzerOverride!(
@@ -33,7 +36,8 @@ class HairImageDetector {
       );
     }
 
-    final file = File(path);
+    final sourcePath = originalUploadPath ?? path;
+    final file = File(sourcePath);
     final fileSize = await file.exists() ? await file.length() : 0;
     if (fileSize == 0) {
       return HairPhotoAnalysis(
@@ -46,35 +50,12 @@ class HairImageDetector {
       );
     }
 
-    String uploadPath = path;
-    File? tempCompressedFile;
-    if (fileSize > 400 * 1024) {
-      try {
-        final targetPath =
-            '${Directory.systemTemp.path}/drhair_verify_${DateTime.now().microsecondsSinceEpoch}.jpg';
-        final compressed = await FlutterImageCompress.compressAndGetFile(
-          path,
-          targetPath,
-          minWidth: 1024,
-          minHeight: 1024,
-          quality: 75,
-          format: CompressFormat.jpeg,
-        );
-        if (compressed != null) {
-          final compressedFile = File(compressed.path);
-          if (await compressedFile.exists() &&
-              await compressedFile.length() > 0 &&
-              await compressedFile.length() < fileSize) {
-            tempCompressedFile = compressedFile;
-            uploadPath = compressedFile.path;
-          }
-        }
-      } catch (_) {
-        // Fallback to original file when platform image compression is unavailable.
-      }
-    }
-
+    final uploader = imageUploadService ?? const SmartImageUploadService();
+    PreparedUploadImage? preparedImage;
+    PreparedUploadImage? preparedReference;
     try {
+      preparedImage = await uploader.prepare(sourcePath);
+      final uploadPath = preparedImage.uploadPath;
       final dio =
           dioClient ??
           DioClient(
@@ -91,22 +72,24 @@ class HairImageDetector {
         'label': label,
         'image': await MultipartFile.fromFile(
           uploadPath,
-          filename: uploadPath.split('/').last,
+          filename: uploadPath.split(RegExp(r'[/\\]')).last,
         ),
       };
-
       if (referencePhotoPath != null && referencePhotoPath.isNotEmpty) {
         final refFile = File(referencePhotoPath);
         if (await refFile.exists() && await refFile.length() > 0) {
+          preparedReference = await uploader.prepare(referencePhotoPath);
           formMap['reference_image'] = await MultipartFile.fromFile(
-            referencePhotoPath,
-            filename: referencePhotoPath.split('/').last,
+            preparedReference.uploadPath,
+            filename: preparedReference.uploadPath.split(RegExp(r'[/\\]')).last,
           );
         }
       }
 
       final response = await dio.post<Map<String, dynamic>>(
-        ApiEndpoints.hairTestDetectScalpImage,
+        originalUploadPath == null
+            ? ApiEndpoints.hairTestDetectScalpImage
+            : ApiEndpoints.hairTestVerifyAndStorePhoto,
         data: FormData.fromMap(formMap),
         options: Options(
           headers: headers,
@@ -114,6 +97,11 @@ class HairImageDetector {
           sendTimeout: const Duration(seconds: 20),
           receiveTimeout: const Duration(seconds: 35),
         ),
+        onSendProgress: (sent, total) {
+          if (total > 0) {
+            onUploadProgress?.call((sent / total).clamp(0.0, 1.0));
+          }
+        },
       );
 
       final payload = response.data?['data'];
@@ -139,6 +127,7 @@ class HairImageDetector {
           confidence: confidence.clamp(0, 1),
           message: payload['message']?.toString() ?? _messageFor(status),
           details: payload['details']?.toString() ?? '',
+          assetUrl: payload['asset_url']?.toString(),
         );
       }
     } on DioException catch (error) {
@@ -150,12 +139,18 @@ class HairImageDetector {
         'The verification service returned an unexpected response. Please retry.',
       );
     } finally {
-      if (tempCompressedFile != null) {
-        try {
-          if (await tempCompressedFile.exists()) {
-            await tempCompressedFile.delete();
-          }
-        } catch (_) {}
+      if (preparedImage != null && preparedImage.originalPath != sourcePath) {
+        await uploader.deletePrepared(
+          preparedImage.originalPath,
+          preparedImage.uploadPath,
+        );
+      }
+      if (preparedReference != null &&
+          preparedReference.originalPath != referencePhotoPath) {
+        await uploader.deletePrepared(
+          preparedReference.originalPath,
+          preparedReference.uploadPath,
+        );
       }
     }
 

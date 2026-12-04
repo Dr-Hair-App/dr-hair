@@ -1,6 +1,15 @@
 import '../../domain/models/hair_photo_analysis.dart';
 import '../../domain/models/ai_assessment_model.dart';
 
+enum HairPhotoUploadStage { selecting, queued, preparing, uploading, checking }
+
+class HairPhotoUploadStatus {
+  const HairPhotoUploadStatus({required this.stage, this.progress});
+
+  final HairPhotoUploadStage stage;
+  final double? progress;
+}
+
 /// Holds the user's assessment answers and completion status.
 class HairTestState {
   final int currentStep;
@@ -34,6 +43,7 @@ class HairTestState {
   final String? referenceNo;
   final bool isRetesting;
   final bool isPickingImage;
+  final Map<String, HairPhotoUploadStatus> photoUploads;
   final String? errorMessage;
   final List<Map<String, dynamic>> clinicalReports;
   final String assessmentStatus;
@@ -79,6 +89,7 @@ class HairTestState {
     this.referenceNo,
     this.isRetesting = false,
     this.isPickingImage = false,
+    this.photoUploads = const {},
     this.errorMessage,
     this.clinicalReports = const [],
     this.assessmentStatus = 'submitted',
@@ -130,6 +141,7 @@ class HairTestState {
     bool clearReferenceNo = false,
     bool? isRetesting,
     bool? isPickingImage,
+    Map<String, HairPhotoUploadStatus>? photoUploads,
     String? errorMessage,
     bool clearErrorMessage = false,
     List<Map<String, dynamic>>? clinicalReports,
@@ -189,6 +201,7 @@ class HairTestState {
       referenceNo: clearReferenceNo ? null : referenceNo ?? this.referenceNo,
       isRetesting: isRetesting ?? this.isRetesting,
       isPickingImage: isPickingImage ?? this.isPickingImage,
+      photoUploads: photoUploads ?? this.photoUploads,
       errorMessage: clearErrorMessage
           ? null
           : errorMessage ?? this.errorMessage,
@@ -284,7 +297,10 @@ class HairTestState {
         backConfirmed;
   }
 
-  bool get isAnalyzingPhoto => photoAnalysis.values.any((a) => a.isAnalyzing);
+  bool get isAnalyzingPhoto =>
+      isPickingImage ||
+      photoUploads.isNotEmpty ||
+      photoAnalysis.values.any((a) => a.isAnalyzing);
   bool get hasNonHairPhoto =>
       photoAnalysis.values.any((a) => a.status == HairDetectionStatus.notHair);
   bool get hasPersonMismatchPhoto => photoAnalysis.values.any(
