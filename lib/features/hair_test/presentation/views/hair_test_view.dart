@@ -209,133 +209,142 @@ class _HairTestContent extends StatelessWidget {
                 const SizedBox(width: 16),
               ],
             ),
-            body: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16).copyWith(bottom: 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Progress Bar with Smooth Tween Animation
-                    TweenAnimationBuilder<double>(
-                      tween: Tween<double>(
-                        begin: 1.0 / state.totalSteps,
-                        end: (state.currentStep + 1) / state.totalSteps,
-                      ),
-                      duration: motionDuration,
-                      curve: Curves.easeOutCubic,
-                      builder: (context, progress, child) {
-                        final int percent = (progress * 100)
-                            .clamp(0, 100)
-                            .toInt();
+            body: Stack(
+              children: [
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16).copyWith(bottom: 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Progress Bar with Smooth Tween Animation
+                        TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            begin: 1.0 / state.totalSteps,
+                            end: (state.currentStep + 1) / state.totalSteps,
+                          ),
+                          duration: motionDuration,
+                          curve: Curves.easeOutCubic,
+                          builder: (context, progress, child) {
+                            final int percent = (progress * 100)
+                                .clamp(0, 100)
+                                .toInt();
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    'en' == 'hi'
-                                        ? 'भाग $section / 4 · ${AssessmentFormStrings.text(sectionName, 'en')}'
-                                        : 'Section $section of 4 · $sectionName',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        'en' == 'hi'
+                                            ? 'भाग $section / 4 · ${AssessmentFormStrings.text(sectionName, 'en')}'
+                                            : 'Section $section of 4 · $sectionName',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'en' == 'hi'
+                                          ? '$percent% पूरा'
+                                          : '$percent% Complete',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.secondaryDark,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'en' == 'hi'
-                                      ? '$percent% पूरा'
-                                      : '$percent% Complete',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.secondaryDark,
-                                  ),
+                                const SizedBox(height: 8),
+                                LinearProgressIndicator(
+                                  borderRadius: BorderRadius.circular(10),
+                                  value: progress.clamp(0.0, 1.0),
+                                  backgroundColor: AppColors.primary100,
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                        AppColors.primary,
+                                      ),
+                                  minHeight: 8,
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                            LinearProgressIndicator(
-                              borderRadius: BorderRadius.circular(10),
-                              value: progress.clamp(0.0, 1.0),
-                              backgroundColor: AppColors.primary100,
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                AppColors.primary,
-                              ),
-                              minHeight: 8,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Step Questions
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (state.submissionConflictReference != null) ...[
-                              Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AssessmentFormStrings.text(
-                                          'An earlier assessment was sent. Your edited answers and photos were not sent. Open the report to keep them as a new draft.',
-                                          'en',
-                                        ),
-                                      ),
-                                      TextButton(
-                                        onPressed: () => unawaited(
-                                          context
-                                              .read<HairTestCubit>()
-                                              .openConflictingSubmission(),
-                                        ),
-                                        child: Text(
-                                          AssessmentFormStrings.text(
-                                            'View sent assessment',
-                                            'en',
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                            ],
-                            _buildStepContent(context, state),
-                          ],
+                            );
+                          },
                         ),
-                      ),
+
+                        const SizedBox(height: 16),
+
+                        // Step Questions
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(bottom: 92),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (state.submissionConflictReference !=
+                                    null) ...[
+                                  Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            AssessmentFormStrings.text(
+                                              'An earlier assessment was sent. Your edited answers and photos were not sent. Open the report to keep them as a new draft.',
+                                              'en',
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => unawaited(
+                                              context
+                                                  .read<HairTestCubit>()
+                                                  .openConflictingSubmission(),
+                                            ),
+                                            child: Text(
+                                              AssessmentFormStrings.text(
+                                                'View sent assessment',
+                                                'en',
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                _buildStepContent(context, state),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // Navigation Buttons with Smooth Hide/Show Motion
+                      ],
                     ),
-
-                    // Navigation Buttons with Smooth Hide/Show Motion
-                  ],
+                  ),
                 ),
-              ),
-            ),
-
-            bottomNavigationBar: SafeArea(
-              child: _buildNavigationButtons(
-                context: context,
-                state: state,
-                motionDuration: motionDuration,
-              ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: _buildNavigationButtons(
+                    context: context,
+                    state: state,
+                    motionDuration: motionDuration,
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -350,104 +359,126 @@ class _HairTestContent extends StatelessWidget {
   }) {
     final bool showBack = state.currentStep > 0;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20).copyWith(bottom: 10),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final double totalWidth = constraints.maxWidth;
-          const double gap = 14.0;
-          final double targetBackWidth = (totalWidth - gap) / 2.2;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.0),
+            //  Colors.white.withValues(alpha: 0.09),
+            Colors.white,
+          ],
+          stops: const [0.0, 0.5],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 5, 20, 8),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final double totalWidth = constraints.maxWidth;
+              const double gap = 14.0;
+              final double targetBackWidth = (totalWidth - gap) / 2.2;
 
-          return TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0.0, end: showBack ? 1.0 : 0.0),
-            duration: motionDuration,
-            curve: Curves.easeOutCubic,
-            builder: (context, animValue, child) {
-              final double currentBackWidth = targetBackWidth * animValue;
-              final double currentGap = gap * animValue;
-              final double currentContinueWidth =
-                  totalWidth - currentBackWidth - currentGap;
-              final double backOpacity = animValue.clamp(0.0, 1.0);
-              final double slideOffset = -20.0 * (1.0 - animValue);
-              final isPhotoStep = state.currentStep == state.totalSteps - 1;
-              final canSubmit =
-                  !isPhotoStep ||
-                  (state.hasAllRequiredPhotos &&
-                      state.submissionConflictReference == null);
+              return TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.0, end: showBack ? 1.0 : 0.0),
+                duration: motionDuration,
+                curve: Curves.easeOutCubic,
+                builder: (context, animValue, child) {
+                  final double currentBackWidth = targetBackWidth * animValue;
+                  final double currentGap = gap * animValue;
+                  final double currentContinueWidth =
+                      totalWidth - currentBackWidth - currentGap;
+                  final double backOpacity = animValue.clamp(0.0, 1.0);
+                  final double slideOffset = -20.0 * (1.0 - animValue);
+                  final isPhotoStep = state.currentStep == state.totalSteps - 1;
+                  final canSubmit =
+                      !isPhotoStep ||
+                      (state.hasAllRequiredPhotos &&
+                          state.submissionConflictReference == null);
 
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (showBack || animValue > 0.001) ...[
-                    SizedBox(
-                      width: currentBackWidth,
-                      height: 50,
-                      child: ClipRect(
-                        child: Opacity(
-                          opacity: backOpacity,
-                          child: Transform.translate(
-                            offset: Offset(slideOffset, 0),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: SizedBox(
-                                width: targetBackWidth,
-                                height: 50,
-                                child: AppButton(
-                                  text: AssessmentFormStrings.text(
-                                    'Back',
-                                    'en',
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (showBack || animValue > 0.001) ...[
+                        SizedBox(
+                          width: currentBackWidth,
+                          height: 50,
+                          child: ClipRect(
+                            child: Opacity(
+                              opacity: backOpacity,
+                              child: Transform.translate(
+                                offset: Offset(slideOffset, 0),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SizedBox(
+                                    width: targetBackWidth,
+                                    height: 45,
+                                    child: AppButton(
+                                      backgroundColor: Colors.white,
+                                      text: AssessmentFormStrings.text(
+                                        'Back',
+                                        'en',
+                                      ),
+                                      variant: AppButtonVariant.outlined,
+                                      width: targetBackWidth,
+                                      height: 50,
+                                      onPressed: () {
+                                        context
+                                            .read<HairTestCubit>()
+                                            .prevStep();
+                                      },
+                                    ),
                                   ),
-                                  variant: AppButtonVariant.outlined,
-                                  width: targetBackWidth,
-                                  height: 50,
-                                  onPressed: () {
-                                    context.read<HairTestCubit>().prevStep();
-                                  },
                                 ),
                               ),
                             ),
                           ),
                         ),
+                        SizedBox(width: currentGap),
+                      ],
+                      SizedBox(
+                        width: currentContinueWidth,
+                        child: AppButton(
+                          height: 45,
+                          text: AssessmentFormStrings.text(
+                            state.isSubmitting
+                                ? 'Submitting…'
+                                : isPhotoStep
+                                ? 'Submit assessment'
+                                : 'Continue',
+                            'en',
+                          ),
+                          variant: AppButtonVariant.filled,
+                          width: currentContinueWidth,
+                          onPressed: (state.isSubmitting || !canSubmit)
+                              ? null
+                              : () async {
+                                  final auth = context
+                                      .read<AuthCubit?>()
+                                      ?.state;
+                                  if (!context.mounted) return;
+                                  unawaited(
+                                    context.read<HairTestCubit>().nextStep(
+                                      sessionToken: auth?.sessionToken,
+                                      patientName: auth?.user?.name,
+                                      patientAge: auth?.user?.age,
+                                      patientGender: auth?.user?.gender,
+                                    ),
+                                  );
+                                },
+                        ),
                       ),
-                    ),
-                    SizedBox(width: currentGap),
-                  ],
-                  SizedBox(
-                    width: currentContinueWidth,
-                    child: AppButton(
-                      height: 50,
-                      text: AssessmentFormStrings.text(
-                        state.isSubmitting
-                            ? 'Submitting…'
-                            : isPhotoStep
-                            ? 'Submit assessment'
-                            : 'Continue',
-                        'en',
-                      ),
-                      variant: AppButtonVariant.filled,
-                      width: currentContinueWidth,
-                      onPressed: (state.isSubmitting || !canSubmit)
-                          ? null
-                          : () async {
-                              final auth = context.read<AuthCubit?>()?.state;
-                              if (!context.mounted) return;
-                              unawaited(
-                                context.read<HairTestCubit>().nextStep(
-                                  sessionToken: auth?.sessionToken,
-                                  patientName: auth?.user?.name,
-                                  patientAge: auth?.user?.age,
-                                  patientGender: auth?.user?.gender,
-                                ),
-                              );
-                            },
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       ),
     );
   }

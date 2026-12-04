@@ -87,10 +87,10 @@ class _AppButtonState extends State<AppButton> {
     widget.onPressed?.call();
   }
 
-  static const double _defaultHeight = 52;
+  static const double _defaultHeight = 50;
   static const EdgeInsetsGeometry _defaultPadding = EdgeInsets.symmetric(
     horizontal: 16,
-    vertical: 8,
+    vertical: 4,
   );
   static const double _defaultFontSize = 14;
 
@@ -164,7 +164,7 @@ class _AppButtonState extends State<AppButton> {
     final Color fgColor = _resolveForegroundColor(context);
     final BorderSide borderSide = _resolveBorderSide(context);
     final BorderRadius effectiveRadius =
-        widget.borderRadius ?? BorderRadius.circular(12);
+        widget.borderRadius ?? BorderRadius.circular(30);
 
     final TextStyle effectiveTextStyle =
         (widget.textStyle ??

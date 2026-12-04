@@ -227,6 +227,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(fakePicker.lastSource, ImageSource.gallery);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
         // Avatar now displays Image.memory
         expect(find.byType(Image), findsWidgets);
 
