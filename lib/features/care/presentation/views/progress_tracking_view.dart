@@ -761,8 +761,8 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 4.5,
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
                                     color: AppColors.primary5,
@@ -842,8 +842,8 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                         // Shedding Level indicator
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4.5,
+                            horizontal: 8,
+                            vertical: 4,
                           ),
                           decoration: BoxDecoration(
                             color: ci.sheddingLevel == 'Low / Normal'
@@ -881,9 +881,9 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                           Text(
                             ci.notes,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12,
                               color: AppColors.secondaryDark,
-                              height: 1.4,
+                              height: 1.3,
                             ),
                           ),
                         ],
@@ -910,7 +910,7 @@ class _ProgressTrackingViewState extends State<ProgressTrackingView> {
                                   child: Text(
                                     ci.doctorNote!,
                                     style: const TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 11,
                                       color: AppColors.primaryDark,
                                       fontWeight: FontWeight.w500,
                                     ),
