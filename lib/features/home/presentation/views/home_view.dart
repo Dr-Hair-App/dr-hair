@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -39,6 +40,11 @@ import '../viewmodels/home_summary_cubit.dart';
 import '../viewmodels/home_summary_state.dart';
 import '../../../treatment/presentation/widgets/clinical_report_card.dart';
 import '../widgets/medicine_card.dart';
+
+String resolveHomeContentPlatform({required bool isWeb, required TargetPlatform targetPlatform}) {
+  if (isWeb) return 'web';
+  return targetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+}
 
 class HomeView extends StatefulWidget {
   final VoidCallback onStartHairTest;
@@ -120,12 +126,19 @@ class _HomeViewState extends State<HomeView> {
       _homeContentLoaded = true;
       return;
     }
-    final content = _contentApi.getPublishedContent(
-      types: const ['tip', 'faq', 'banner'],
-      placement: 'home',
-      limit: 100,
-      forceRefresh: forceRefresh,
-    );
+    final platform = resolveHomeContentPlatform(isWeb: kIsWeb, targetPlatform: defaultTargetPlatform);
+    final Future<List<ContentItem>> content = _contentApi
+        .getPublishedHomeContent(platform: platform)
+        .then<List<ContentItem>>((items) async {
+          if (items != null) return items;
+          return _contentApi.getPublishedContent(
+            types: const ['tip', 'faq', 'banner'],
+            platform: platform,
+            placement: 'home',
+            limit: 100,
+            forceRefresh: forceRefresh,
+          );
+        });
     _tipsFuture = content.then(
       (items) => items.where((item) => item.type == 'tip').toList(),
     );
@@ -133,7 +146,9 @@ class _HomeViewState extends State<HomeView> {
       (items) => items.where((item) => item.type == 'faq').toList(),
     );
     _bannersFuture = content.then(
-      (items) => items.where((item) => item.type == 'banner').toList(),
+      (items) => items.any((item) => item.id == '__empty_home_layout__')
+          ? const [ContentItem(id: '__empty_home_layout__', type: '__empty_home_layout__', title: '')]
+          : items.where((item) => item.type == 'banner').toList(),
     );
     _homeContentLoaded = true;
   }
@@ -662,11 +677,20 @@ class _HomeViewState extends State<HomeView> {
               final end = DateTime.tryParse(
                 item.metadata['endsAt']?.toString() ?? '',
               );
+              final endExclusive = end == null
+                  ? null
+                  : RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(
+                      item.metadata['endsAt']?.toString() ?? '',
+                    )
+                  ? end.add(const Duration(days: 1))
+                  : end;
               return (start == null || !now.isBefore(start)) &&
-                  (end == null ||
-                      !now.isAfter(end.add(const Duration(days: 1))));
+                  (endExclusive == null || now.isBefore(endExclusive));
             })
             .toList(growable: false);
+        if (active.any((item) => item.id == '__empty_home_layout__')) {
+          return const SizedBox.shrink();
+        }
         final hero = active
             .where((item) => item.metadata['bannerPlacement'] != 'Home card')
             .firstOrNull;

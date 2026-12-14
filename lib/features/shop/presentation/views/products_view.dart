@@ -890,7 +890,7 @@ class _ProductGridSkeletonCard extends StatelessWidget {
           Stack(
             children: [
               Container(
-                height: isNarrow ? 92 : 104,
+                height: isNarrow ? 80 : 104,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
@@ -1090,12 +1090,12 @@ class _ProductGridCard extends StatelessWidget {
                           imageUrl: product.images.isNotEmpty
                               ? product.images.first
                               : '',
-                          height: isNarrow ? 92 : 104,
+                          height: isNarrow ? 80 : 104,
                           width: double.infinity,
                           borderRadius: 14,
                           fit: BoxFit.cover,
                           errorWidget: Container(
-                            height: 104,
+                            height: isNarrow ? 80 : 104,
                             width: double.infinity,
                             decoration: BoxDecoration(
                               color: AppColors.primary5,

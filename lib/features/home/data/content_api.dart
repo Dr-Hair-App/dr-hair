@@ -82,7 +82,7 @@ class ContentApi {
   final bool _usePersistentCache;
   final ApiResponseCache _persistentCache;
 
-  static const Duration _cacheTtl = Duration(minutes: 20);
+  static const Duration _cacheTtl = Duration(seconds: 60);
   static final Map<String, _ContentCacheEntry> _cache = {};
 
   ContentApi({Dio? dio})
@@ -95,11 +95,50 @@ class ContentApi {
     ApiResponseCache().clear(namespace: 'home_content');
   }
 
+  /// Returns the versioned shared homepage payload. `null` means this surface
+  /// has not been published yet, so an older app can keep using the legacy
+  /// content feed during rollout. A published empty layout returns an empty list.
+  Future<List<ContentItem>?> getPublishedHomeContent({
+    required String platform,
+    String surface = 'mobile_home',
+    String locale = 'en-IN',
+  }) async {
+    final response = await _dio.get(
+      '${ApiEndpoints.content}/home',
+      queryParameters: {'platform': platform, 'surface': surface, 'locale': locale},
+      options: Options(headers: const {'Cache-Control': 'no-cache'}),
+    );
+    final envelope = response.data;
+    final payload = envelope is Map && envelope['data'] is Map
+        ? Map<String, dynamic>.from(envelope['data'] as Map)
+        : const <String, dynamic>{};
+    final revision = int.tryParse(payload['revision']?.toString() ?? '') ?? 0;
+    if (revision <= 0) return null;
+    final sections = payload['sections'] is List ? payload['sections'] as List : const [];
+    final items = <ContentItem>[];
+    for (final value in sections) {
+      if (value is! Map) continue;
+      final section = Map<String, dynamic>.from(value);
+      final sectionType = section['type']?.toString() ?? '';
+      final sectionItems = section['items'] is List ? section['items'] as List : const [];
+      for (final entry in sectionItems) {
+        if (entry is! Map) continue;
+        final item = Map<String, dynamic>.from(entry);
+        item.putIfAbsent('type', () => sectionType);
+        items.add(ContentItem.fromJson(item));
+      }
+    }
+    return items.isEmpty
+        ? const [ContentItem(id: '__empty_home_layout__', type: '__empty_home_layout__', title: '')]
+        : items;
+  }
+
   Future<List<ContentItem>> getPublishedContent({
     String? type,
     List<String>? types,
     String? placement,
     int? limit,
+    String? platform,
     bool forceRefresh = false,
   }) async {
     final normalizedTypes = types == null
@@ -107,7 +146,7 @@ class ContentApi {
         : (types.map((value) => value.trim().toLowerCase()).toList()..sort())
               .join(',');
     final key =
-        '${type?.trim().toLowerCase() ?? normalizedTypes}|${placement?.trim().toLowerCase() ?? 'all'}|${limit ?? 'default'}';
+        '${type?.trim().toLowerCase() ?? normalizedTypes}|${placement?.trim().toLowerCase() ?? 'all'}|${limit ?? 'default'}|${platform ?? 'all'}';
     if (!forceRefresh) {
       final cached = _cache[key];
       if (cached != null && !cached.isExpired) {
@@ -143,6 +182,7 @@ class ContentApi {
           types: types,
           placement: placement,
           limit: limit,
+          platform: platform,
         );
         _cache[key] = _ContentCacheEntry(items, _cacheTtl);
         if (_usePersistentCache) {
@@ -163,6 +203,7 @@ class ContentApi {
     List<String>? types,
     String? placement,
     int? limit,
+    String? platform,
   }) async {
     final queryParams = <String, dynamic>{};
     if (type != null) queryParams['type'] = type;
@@ -171,6 +212,7 @@ class ContentApi {
     }
     if (placement != null) queryParams['placement'] = placement;
     if (limit != null) queryParams['limit'] = limit;
+    if (platform != null) queryParams['platform'] = platform;
 
     try {
       final response = await _dio.get(

@@ -77,6 +77,89 @@ class _ReviewsViewState extends State<ReviewsView> {
     }
   }
 
+  static const List<ReviewModel> _verifiedGoogleReviews = [
+    ReviewModel(
+      id: 'g-1',
+      name: 'Kartik Sanel',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Regrowth',
+      comment:
+          'Choosing Dr. Jai Bansal was the best decision I made for my hair transplant. Fantastic results.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-2',
+      name: 'Manoj Kumar',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Regrowth',
+      comment:
+          'Thrilled with my hair transplant results from Dr. Jai Bansal. Highly recommend.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-3',
+      name: 'Aniket Kumar',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Regrowth',
+      comment:
+          'Dr. Jai Bansal in Jaipur is a true professional. My hair transplant was a breeze, and the results are fantastic.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-4',
+      name: 'Tushar Sharma',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Regrowth',
+      comment:
+          'Dr. Jai Bansal and his team did an amazing job on my hair transplant. Natural-looking, dense growth that boosted my confidence sky-high.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-5',
+      name: 'Preeti Sharma',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Hair Fall',
+      comment:
+          'I am very happy with my hair treatment. All staff is very polite and helpful. I recommend this clinic, especially thanks to Dr. Jai Bansal.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-6',
+      name: 'Parsant Soni',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Regrowth',
+      comment:
+          'Great experience with GFC hair treatment. Completed 3 sessions so far and the process was smooth and professional with supportive staff.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-7',
+      name: 'Sushila Sharma',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Hair Fall',
+      comment:
+          'Dr. Jai Bansal is a nice person. He treated me well and I am fully satisfied with the service.',
+      verified: true,
+    ),
+    ReviewModel(
+      id: 'g-8',
+      name: 'Naveen Gupta',
+      rating: 5,
+      treatment: 'Google Maps · Jaipur Clinic',
+      category: 'Hair Fall',
+      comment:
+          'Best cosmetology clinic in Rajasthan. Supportive staff and Dr. Jai Bansal is very experienced, gives great care and the best advice.',
+      verified: true,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final List<ReviewModel> filteredReviews = _selectedFilterIndex == 0
@@ -279,11 +362,11 @@ class _ReviewsViewState extends State<ReviewsView> {
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               physics: const BouncingScrollPhysics(),
-                              itemCount: filteredReviews.length,
+                              itemCount: _verifiedGoogleReviews.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(width: 12),
                               itemBuilder: (context, index) {
-                                final r = filteredReviews[index];
+                                final r = _verifiedGoogleReviews[index];
                                 return _GoogleReviewMiniCard(review: r);
                               },
                             ),

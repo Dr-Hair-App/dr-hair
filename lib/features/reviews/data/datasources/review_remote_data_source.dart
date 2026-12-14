@@ -80,9 +80,13 @@ class ReviewRemoteDataSource {
         final response = await _dio.get<Map<String, dynamic>>(
           ApiEndpoints.reviewsGet,
           queryParameters: {
-            if (category != null && category != 'All') 'category': category,
+            'review_type': cleanProductId.isNotEmpty ? 'product' : 'doctor',
+            if (cleanProductId.isEmpty &&
+                category != null &&
+                category != 'All')
+              'category': category,
             if (cleanProductId.isNotEmpty) 'product_id': cleanProductId,
-            'page': ?page,
+            'page': page ?? 'home',
           },
           options: Options(extra: const {'silent': true}),
         );

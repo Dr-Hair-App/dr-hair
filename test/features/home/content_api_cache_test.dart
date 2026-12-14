@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _CountingAdapter implements HttpClientAdapter {
   int requestCount = 0;
+  String? lastPlatform;
+  String? lastSurface;
+  String responseJson = '{"status":"success","data":[{"id":"tip-1","type":"tip","title":"Daily Scalp Care","placement":"home"}]}';
 
   @override
   Future<ResponseBody> fetch(
@@ -14,8 +17,10 @@ class _CountingAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requestCount++;
+    lastPlatform = options.queryParameters['platform']?.toString();
+    lastSurface = options.queryParameters['surface']?.toString();
     return ResponseBody.fromString(
-      '{"status":"success","data":[{"id":"tip-1","type":"tip","title":"Daily Scalp Care","placement":"home"}]}',
+      responseJson,
       200,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -50,6 +55,18 @@ void main() {
   });
 
   group('ContentApi TTL Caching', () {
+    test('sends platform and keeps platform variants in separate cache entries', () async {
+      final adapter = _CountingAdapter();
+      final dio = Dio()..httpClientAdapter = adapter;
+      final api = ContentApi(dio: dio);
+
+      await api.getPublishedContent(type: 'banner', placement: 'home', platform: 'ios');
+      expect(adapter.lastPlatform, 'ios');
+      await api.getPublishedContent(type: 'banner', placement: 'home', platform: 'android');
+      expect(adapter.lastPlatform, 'android');
+      expect(adapter.requestCount, 2);
+    });
+
     test('getPublishedContent caches tips and faqs in memory and skips repeated network requests', () async {
       final adapter = _CountingAdapter();
       final dio = Dio()..httpClientAdapter = adapter;
@@ -80,6 +97,23 @@ void main() {
       );
       expect(tips3.length, 1);
       expect(adapter.requestCount, 2);
+    });
+
+    test('reads published shared home layout and preserves valid empty layouts', () async {
+      final adapter = _CountingAdapter()
+        ..responseJson = '{"status":"success","data":{"schema_version":1,"revision":4,"sections":[{"id":"hero","type":"banner","items":[{"id":"banner-1","title":"Shared","metadata":{"bannerPlacement":"Home hero"}}]}]}}';
+      final api = ContentApi(dio: Dio()..httpClientAdapter = adapter);
+      final items = await api.getPublishedHomeContent(platform: 'ios');
+      expect(adapter.lastPlatform, 'ios');
+      expect(adapter.lastSurface, 'mobile_home');
+      expect(items?.single.id, 'banner-1');
+      expect(items?.single.type, 'banner');
+
+      ContentApi.clearCache();
+      adapter.responseJson = '{"status":"success","data":{"schema_version":1,"revision":5,"sections":[]}}';
+      final emptyApi = ContentApi(dio: Dio()..httpClientAdapter = adapter);
+      final empty = await emptyApi.getPublishedHomeContent(platform: 'android');
+      expect(empty?.single.id, '__empty_home_layout__');
     });
   });
 }

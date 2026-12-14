@@ -1,0 +1,42 @@
+name: Flutter home content sync
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  home-content-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos lib/features/home/data/content_api.dart lib/features/home/presentation/views/home_view.dart
+      - run: flutter test test/features/home/content_api_cache_test.dart test/features/home/home_view_test.dart
+
+  platform-builds:
+    runs-on: macos-latest
+    needs: home-content-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - run: flutter build ios --debug --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-content-sync-platform-builds
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/ios/iphoneos/Runner.app

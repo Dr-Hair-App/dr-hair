@@ -1727,14 +1727,23 @@ class HairTestCubit extends Cubit<HairTestState> {
         selectionGeneration = (_photoCheckGeneration[label] ?? 0) + 1;
         _photoCheckGeneration[label] = selectionGeneration;
         currentPhotoPath = pickedFile.path;
+        final legacyLabel = switch (label) {
+          'Left Side / Temple' => 'Side Profile / Temples',
+          'Back Scalp' => 'Back / Vertex',
+          _ => null,
+        };
         final selectedPhotos = Map<String, String>.from(state.photos)
           ..remove(label)
+          ..remove(legacyLabel)
           ..[label] = pickedFile.path;
         final selectedOptimizedPhotos = Map<String, String>.from(
           state.optimizedPhotos,
-        )..remove(label);
+        )
+          ..remove(label)
+          ..remove(legacyLabel);
         final selectedAnalysis =
             Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
+              ..remove(legacyLabel)
               ..[label] = HairPhotoAnalysis(
                 label: label,
                 photoPath: pickedFile.path,
@@ -2208,29 +2217,56 @@ class HairTestCubit extends Cubit<HairTestState> {
 
   void removePhoto(String label) {
     _photoCheckGeneration[label] = (_photoCheckGeneration[label] ?? 0) + 1;
-    final assetUrl = state.photoAnalysis[label]?.assetUrl;
+    final legacyLabel = switch (label) {
+      'Left Side / Temple' => 'Side Profile / Temples',
+      'Back Scalp' => 'Back / Vertex',
+      _ => null,
+    };
+    if (legacyLabel != null) {
+      _photoCheckGeneration[legacyLabel] =
+          (_photoCheckGeneration[legacyLabel] ?? 0) + 1;
+    }
+    final assetUrl =
+        state.photoAnalysis[label]?.assetUrl ??
+        (legacyLabel == null ? null : state.photoAnalysis[legacyLabel]?.assetUrl);
     if (assetUrl != null) unawaited(_deleteRemotePhoto(assetUrl));
     final updatedPhotos = Map<String, String>.from(state.photos);
     final oldOriginal = updatedPhotos.remove(label);
+    final oldLegacyOriginal =
+        legacyLabel == null ? null : updatedPhotos.remove(legacyLabel);
     final updatedOptimizedPhotos = Map<String, String>.from(
       state.optimizedPhotos,
     );
     final oldOptimized = updatedOptimizedPhotos.remove(label);
+    final oldLegacyOptimized =
+        legacyLabel == null ? null : updatedOptimizedPhotos.remove(legacyLabel);
     final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
       state.photoAnalysis,
     );
     updatedAnalysis.remove(label);
+    if (legacyLabel != null) updatedAnalysis.remove(legacyLabel);
+    final updatedUploads = _photoUploadsWith(label, null);
+    if (legacyLabel != null) updatedUploads.remove(legacyLabel);
     emit(
       state.copyWith(
         photos: updatedPhotos,
         optimizedPhotos: updatedOptimizedPhotos,
         photoAnalysis: updatedAnalysis,
-        photoUploads: _photoUploadsWith(label, null),
+        photoUploads: updatedUploads,
+        isPickingImage: false,
         clearErrorMessage: true,
       ),
     );
     if (oldOriginal != null) {
       unawaited(_imageUploadService.deletePrepared(oldOriginal, oldOptimized));
+    }
+    if (oldLegacyOriginal != null) {
+      unawaited(
+        _imageUploadService.deletePrepared(
+          oldLegacyOriginal,
+          oldLegacyOptimized,
+        ),
+      );
     }
     _saveDraft();
   }

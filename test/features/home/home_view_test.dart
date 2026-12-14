@@ -267,6 +267,19 @@ class _BannerContentAdapter implements HttpClientAdapter {
               },
             },
           },
+          {
+            'id': 'expired-banner',
+            'type': 'banner',
+            'title': 'Expired campaign must stay hidden',
+            'imageUrl': '',
+            'actionUrl': '/shop',
+            'placement': 'home',
+            'status': 'published',
+            'metadata': {
+              'bannerPlacement': 'Home card',
+              'endsAt': '2000-01-01',
+            },
+          },
         ],
       }),
       200,
@@ -287,11 +300,21 @@ class _PendingContentApi extends ContentApi {
   _PendingContentApi(this.pendingContent) : super(dio: Dio());
 
   @override
+  Future<List<ContentItem>?> getPublishedHomeContent({
+    required String platform,
+    String surface = 'mobile_home',
+    String locale = 'en-IN',
+  }) async {
+    return null;
+  }
+
+  @override
   Future<List<ContentItem>> getPublishedContent({
     String? type,
     List<String>? types,
     String? placement,
     int? limit,
+    String? platform,
     bool forceRefresh = false,
   }) {
     forceRefreshReceived = forceRefresh;
@@ -344,6 +367,12 @@ Future<void> _scrollHomeUntil(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  test('home content target resolves consistently for web, Android and iOS', () {
+    expect(resolveHomeContentPlatform(isWeb: true, targetPlatform: TargetPlatform.iOS), 'web');
+    expect(resolveHomeContentPlatform(isWeb: false, targetPlatform: TargetPlatform.android), 'android');
+    expect(resolveHomeContentPlatform(isWeb: false, targetPlatform: TargetPlatform.iOS), 'ios');
+  });
+
   Widget buildHomeView({
     VoidCallback? onStartHairTest,
     ReviewRemoteDataSource? reviewDataSource,
@@ -510,6 +539,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Care starts today'), findsOneWidget);
+      expect(find.text('Expired campaign must stay hidden'), findsNothing);
       final title = tester.widget<Text>(find.text('Care starts today'));
       final titleSpan = title.textSpan! as TextSpan;
       final accent = titleSpan.children!.whereType<TextSpan>().singleWhere(

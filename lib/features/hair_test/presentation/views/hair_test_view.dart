@@ -1016,9 +1016,23 @@ class _HairTestContent extends StatelessWidget {
                     ],
                   ),
                 if (hasPhoto || isActivePhoto) ...[
-                  if (isActivePhoto && hasPhoto)
-                    const Positioned.fill(
-                      child: ColoredBox(color: Color(0x33000000)),
+                  if (hasPhoto &&
+                      (isActivePhoto ||
+                          analysis == null ||
+                          analysis.isAnalyzing ||
+                          (!analysis.isHair &&
+                              analysis.status !=
+                                  HairDetectionStatus.awaitingAssessment)))
+                    Positioned.fill(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        color:
+                            (isActivePhoto ||
+                                analysis == null ||
+                                analysis.isAnalyzing)
+                            ? const Color(0x660F172A)
+                            : const Color(0x4D0F172A),
+                      ),
                     ),
                   if (hasPhoto)
                     Positioned(
@@ -1041,17 +1055,38 @@ class _HairTestContent extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Positioned(
-                    top: 8,
-                    bottom: 8,
-                    left: 8,
-                    right: 8,
-                    child: Center(
-                      child: isActivePhoto
-                          ? _buildPhotoProgressBadge(uploadStatus)
-                          : _buildDetectionBadge(context, label, analysis),
+                  if (isActivePhoto ||
+                      (hasPhoto && (analysis == null || analysis.isAnalyzing)))
+                    Positioned(
+                      top: 8,
+                      bottom: 8,
+                      left: 8,
+                      right: 8,
+                      child: Center(
+                        child: _buildPhotoProgressBadge(
+                          uploadStatus ??
+                              const HairPhotoUploadStatus(
+                                stage: HairPhotoUploadStage.checking,
+                              ),
+                        ),
+                      ),
+                    )
+                  else if (hasPhoto && analysis?.isHair == true)
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: _buildConfirmedCheckBadge(),
+                    )
+                  else if (hasPhoto)
+                    Positioned(
+                      top: 8,
+                      bottom: 8,
+                      left: 8,
+                      right: 8,
+                      child: Center(
+                        child: _buildDetectionBadge(context, label, analysis),
+                      ),
                     ),
-                  ),
                   if (hasPhoto)
                     Positioned(
                       right: 8,
@@ -1095,103 +1130,181 @@ class _HairTestContent extends StatelessWidget {
     child: child,
   );
 
+  Widget _buildConfirmedCheckBadge() {
+    return Semantics(
+      container: true,
+      label: AssessmentFormStrings.text('Scalp confirmed', 'en'),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0.65, end: 1.0),
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutBack,
+        builder: (context, scale, child) {
+          return Transform.scale(scale: scale, child: child);
+        },
+        child: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            color: const Color(0xFF16A34A),
+            shape: BoxShape.circle,
+            //  border: Border.all(color: Colors.white, width: 1.75),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: const Icon(LucideIcons.check, size: 15, color: Colors.white),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPhotoProgressBadge(HairPhotoUploadStatus status) {
     final stage = status.stage;
     final progress = status.progress;
-    final (title, detail) = switch (stage) {
+    final (title, detail, stageIcon) = switch (stage) {
       HairPhotoUploadStage.selecting => (
-        'Opening photo picker',
-        'Choose one clear scalp photo',
+        'Opening picker',
+        'Choose a scalp photo',
+        LucideIcons.image,
       ),
       HairPhotoUploadStage.queued => (
-        'Waiting for an upload slot',
-        'This photo will start automatically',
+        'In queue',
+        'Starting automatically',
+        LucideIcons.clock,
       ),
       HairPhotoUploadStage.preparing => (
-        'Preparing photo',
-        'Resizing and converting to WebP',
+        'Compressing',
+        'Optimizing to WebP…',
+        LucideIcons.image,
       ),
       HairPhotoUploadStage.uploading => (
-        'Uploading photo',
-        'Secure upload in progress',
+        'Uploading',
+        'Securing scalp photo…',
+        LucideIcons.uploadCloud,
       ),
-      HairPhotoUploadStage.checking => ('AI checking scalp', 'Upload complete'),
+      HairPhotoUploadStage.checking => (
+        'AI verifying',
+        'Checking scalp clarity…',
+        LucideIcons.sparkles,
+      ),
     };
     final percent = progress == null ? null : (progress * 100).round();
+    final isDeterminate =
+        stage == HairPhotoUploadStage.uploading && progress != null;
 
     return Semantics(
       liveRegion: true,
       label: percent == null ? title : '$title, $percent percent',
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 190),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        constraints: const BoxConstraints(maxWidth: 168),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.76),
-          borderRadius: BorderRadius.circular(14),
+          color: const Color(0xD90F172A),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox.square(
-                  dimension: 12,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.8,
-                    color: Colors.white,
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  const SizedBox.expand(
+                    child: CircularProgressIndicator(
+                      value: 1.0,
+                      strokeWidth: 4,
+                      color: Colors.white24,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
+                  if (isDeterminate)
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: 0,
+                        end: progress.clamp(0.0, 1.0),
+                      ),
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, animatedValue, _) {
+                        return SizedBox.expand(
+                          child: CircularProgressIndicator(
+                            value: animatedValue,
+                            strokeWidth: 4,
+                            strokeCap: StrokeCap.round,
+                            color: const Color(0xFF2DD4BF),
+                            semanticsLabel: 'Photo upload progress',
+                            semanticsValue: '$percent%',
+                          ),
+                        );
+                      },
+                    )
+                  else
+                    const SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 4,
+                        strokeCap: StrokeCap.round,
+                        color: Color(0xFF2DD4BF),
+                      ),
+                    ),
+                  if (isDeterminate && percent != null)
+                    Text(
+                      '$percent%',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    )
+                  else
+                    Icon(stageIcon, size: 15, color: Colors.white),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Column(
+                key: ValueKey(stage),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: 0.1,
                     ),
                   ),
-                ),
-                if (percent != null &&
-                    stage == HairPhotoUploadStage.uploading) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(height: 2),
                   Text(
-                    '$percent%',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 10),
                   ),
                 ],
-              ],
+              ),
             ),
-            if (stage == HairPhotoUploadStage.uploading && percent != null) ...[
-              const SizedBox(height: 7),
-              SizedBox(
-                width: 132,
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 4,
-                  borderRadius: BorderRadius.circular(4),
-                  backgroundColor: Colors.white30,
-                  color: Colors.white,
-                  semanticsLabel: 'Photo upload progress',
-                  semanticsValue: '$percent%',
-                ),
-              ),
-            ] else ...[
-              const SizedBox(height: 3),
-              Text(
-                detail,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 10),
-              ),
-            ],
           ],
         ),
       ),
@@ -1269,9 +1382,9 @@ class _HairTestContent extends StatelessWidget {
           onTap: () => context.read<HairTestCubit>().retryPhotoAnalysis(label),
           borderRadius: BorderRadius.circular(20),
           child: _statusPill(
-            const Icon(LucideIcons.refreshCw, size: 11, color: Colors.white),
+            const Icon(LucideIcons.refreshCw, size: 10, color: Colors.white),
             AssessmentFormStrings.text('Retry AI check', language),
-            const Color(0xFF4B5563),
+            const Color.fromARGB(255, 217, 97, 23),
           ),
         ),
       );
@@ -1284,7 +1397,7 @@ class _HairTestContent extends StatelessWidget {
   }
 
   Widget _statusPill(Widget icon, String label, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: color,
       borderRadius: BorderRadius.circular(20),
@@ -1300,7 +1413,7 @@ class _HairTestContent extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 10,
               fontWeight: FontWeight.w600,
               color: Colors.white,
             ),

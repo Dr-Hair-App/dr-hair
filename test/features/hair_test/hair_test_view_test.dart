@@ -1,4 +1,5 @@
 import 'package:dr_hair/core/storage/app_local_cache.dart';
+import 'package:dr_hair/features/hair_test/data/hair_image_detector.dart';
 import 'package:dr_hair/features/hair_test/domain/models/hair_photo_analysis.dart';
 import 'package:dr_hair/features/hair_test/presentation/viewmodels/hair_test_cubit.dart';
 import 'package:dr_hair/features/hair_test/presentation/viewmodels/hair_test_state.dart';
@@ -423,9 +424,9 @@ void main() {
         findsOneWidget,
       );
 
-      // Front Hairline (Hair detected - minimal verified badge)
+      // Front Hairline (Hair detected - bottom-left green check badge only)
       expect(find.byIcon(LucideIcons.check), findsWidgets);
-      expect(find.text('Scalp confirmed'), findsOneWidget);
+      expect(find.bySemanticsLabel('Scalp confirmed'), findsOneWidget);
 
       // Crown / Top (Non-hair image - minimal not scalp badge)
       expect(find.text('Try another photo'), findsOneWidget);
@@ -524,6 +525,49 @@ void main() {
       expect(AppLocalCache.instance.getBool('has_skipped_hair_test'), isTrue);
 
       cubit.close();
+    },
+  );
+
+  test(
+    'Re-uploading the same photo after removePhoto runs AI verification again',
+    () async {
+      var analyzeCalls = 0;
+      HairImageDetector.analyzerOverride = (
+        path, {
+        label = 'Scalp',
+        referencePhotoPath,
+      }) async {
+        analyzeCalls++;
+        return HairPhotoAnalysis(
+          label: label,
+          photoPath: path,
+          status: HairDetectionStatus.hairDetected,
+          confidence: 0.94,
+          message: 'Scalp confirmed',
+          details: 'Clear scalp photo',
+          assetUrl: '/api/v1/media/assets/test-$analyzeCalls',
+        );
+      };
+
+      final cubit = HairTestCubit(
+        cache: AppLocalCache.inMemory(),
+      );
+      try {
+        await cubit.setPhoto('Front Hairline', '/tmp/same_scalp_photo.jpg');
+        expect(analyzeCalls, 1);
+        expect(cubit.state.photoAnalysis['Front Hairline']?.isHair, isTrue);
+
+        cubit.removePhoto('Front Hairline');
+        expect(cubit.state.photos['Front Hairline'], isNull);
+        expect(cubit.state.photoAnalysis['Front Hairline'], isNull);
+
+        await cubit.setPhoto('Front Hairline', '/tmp/same_scalp_photo.jpg');
+        expect(analyzeCalls, 2);
+        expect(cubit.state.photoAnalysis['Front Hairline']?.isHair, isTrue);
+      } finally {
+        HairImageDetector.analyzerOverride = null;
+        await cubit.close();
+      }
     },
   );
 }

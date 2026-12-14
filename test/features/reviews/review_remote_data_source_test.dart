@@ -121,7 +121,7 @@ void main() {
       forceRefresh: true,
     );
 
-    expect(capturedRequest?.queryParameters['category'], 'product');
+    expect(capturedRequest?.queryParameters['review_type'], 'product');
     expect(capturedRequest?.queryParameters['product_id'], 'product-123');
     expect(reviews.single.productId, 'product-123');
   });
