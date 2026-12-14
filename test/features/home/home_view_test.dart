@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import '../../helpers/product_test_fixtures.dart';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -293,6 +295,85 @@ class _BannerContentAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _SharedHomeLayoutAdapter implements HttpClientAdapter {
+  String? lastPlatform;
+  String? lastSurface;
+  int requestCount = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requestCount++;
+    lastPlatform = options.queryParameters['platform']?.toString();
+    lastSurface = options.queryParameters['surface']?.toString();
+    return ResponseBody.fromString(
+      jsonEncode({
+        'status': 'success',
+        'data': {
+          'schema_version': 1,
+          'revision': 12,
+          'platform': lastPlatform,
+          'surface': lastSurface,
+          'locale': 'en-IN',
+          'sections': [
+            {
+              'id': 'home-banners',
+              'type': 'banner',
+              'order': 0,
+              'items': [
+                {
+                  'id': 'shared-hero-1',
+                  'title': 'Shared first banner',
+                  'subtitle': 'Published from Admin',
+                  'actionUrl': '/products/prd-hero-01',
+                  'status': 'published',
+                  'metadata': {
+                    'bannerPlacement': 'Home hero',
+                    'ctaText': 'Open product',
+                    'heightPercent': 34,
+                  },
+                },
+                {
+                  'id': 'shared-hero-2',
+                  'title': 'Shared second banner',
+                  'actionUrl': '/hair-test',
+                  'status': 'published',
+                  'metadata': {
+                    'bannerPlacement': 'Home hero',
+                    'ctaText': 'Start assessment',
+                    'heightPercent': 34,
+                  },
+                },
+                {
+                  'id': 'shared-home-card',
+                  'title': 'Shared home card',
+                  'actionUrl': '/products/prd-hero-01',
+                  'status': 'published',
+                  'metadata': {
+                    'bannerPlacement': 'Home card',
+                    'ctaText': 'View care',
+                    'heightPercent': 26,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _PendingContentApi extends ContentApi {
   final Future<List<ContentItem>> pendingContent;
   bool forceRefreshReceived = false;
@@ -367,11 +448,32 @@ Future<void> _scrollHomeUntil(WidgetTester tester, Finder target) async {
 }
 
 void main() {
-  test('home content target resolves consistently for web, Android and iOS', () {
-    expect(resolveHomeContentPlatform(isWeb: true, targetPlatform: TargetPlatform.iOS), 'web');
-    expect(resolveHomeContentPlatform(isWeb: false, targetPlatform: TargetPlatform.android), 'android');
-    expect(resolveHomeContentPlatform(isWeb: false, targetPlatform: TargetPlatform.iOS), 'ios');
-  });
+  test(
+    'home content target resolves consistently for web, Android and iOS',
+    () {
+      expect(
+        resolveHomeContentPlatform(
+          isWeb: true,
+          targetPlatform: TargetPlatform.iOS,
+        ),
+        'web',
+      );
+      expect(
+        resolveHomeContentPlatform(
+          isWeb: false,
+          targetPlatform: TargetPlatform.android,
+        ),
+        'android',
+      );
+      expect(
+        resolveHomeContentPlatform(
+          isWeb: false,
+          targetPlatform: TargetPlatform.iOS,
+        ),
+        'ios',
+      );
+    },
+  );
 
   Widget buildHomeView({
     VoidCallback? onStartHairTest,
@@ -553,6 +655,97 @@ void main() {
       expect(find.text('Product destination: prd-hero-01'), findsOneWidget);
     },
   );
+
+  for (final targetPlatform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets(
+      'shared Admin layout renders all hero banners and home cards on ${targetPlatform.name}',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        debugDefaultTargetPlatformOverride = targetPlatform;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          debugDefaultTargetPlatformOverride = null;
+          ContentApi.clearCache();
+        });
+        ContentApi.clearCache();
+
+        final adapter = _SharedHomeLayoutAdapter();
+        final contentApi = ContentApi(dio: Dio()..httpClientAdapter = adapter);
+        final router = GoRouter(
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => MultiBlocProvider(
+                providers: [
+                  BlocProvider<CareCubit>(create: (_) => CareCubit()),
+                  BlocProvider<HairTestCubit>(create: (_) => HairTestCubit()),
+                ],
+                child: Scaffold(
+                  body: HomeView(
+                    onStartHairTest: () {},
+                    contentApi: contentApi,
+                    productRepository: _FakeHomeProductRepository(),
+                    videoRepository: _EmptyHomeVideoRepository(),
+                    reviewDataSource: _FakeReviewRemoteDataSource(),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/products/:productId',
+              builder: (context, state) => Scaffold(
+                body: Text(
+                  'Product destination: ${state.pathParameters['productId']}',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/hair-test',
+              builder: (context, state) =>
+                  const Scaffold(body: Text('Assessment destination')),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+        );
+        await tester.pumpAndSettle();
+
+        expect(adapter.requestCount, 1);
+        expect(
+          adapter.lastPlatform,
+          targetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+        );
+        expect(adapter.lastSurface, 'mobile_home');
+        expect(find.text('Shared first banner'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('shared_home_hero_carousel')),
+          findsOneWidget,
+        );
+        expect(find.text('1 / 2'), findsOneWidget);
+
+        await tester.drag(
+          find.byKey(const ValueKey('shared_home_hero_carousel')),
+          const Offset(-320, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Shared second banner'), findsOneWidget);
+        expect(find.text('2 / 2'), findsOneWidget);
+
+        await tester.drag(
+          find.byType(CustomScrollView).first,
+          const Offset(0, -520),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Shared home card'), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets(
     'HomeView prioritizes products and care access before optional information',

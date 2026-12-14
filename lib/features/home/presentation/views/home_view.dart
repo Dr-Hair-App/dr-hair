@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -41,7 +42,10 @@ import '../viewmodels/home_summary_state.dart';
 import '../../../treatment/presentation/widgets/clinical_report_card.dart';
 import '../widgets/medicine_card.dart';
 
-String resolveHomeContentPlatform({required bool isWeb, required TargetPlatform targetPlatform}) {
+String resolveHomeContentPlatform({
+  required bool isWeb,
+  required TargetPlatform targetPlatform,
+}) {
   if (isWeb) return 'web';
   return targetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
 }
@@ -75,6 +79,7 @@ class _HomeViewState extends State<HomeView> {
   Future<List<ContentItem>>? _tipsFuture;
   Future<List<ContentItem>>? _faqsFuture;
   Future<List<ContentItem>>? _bannersFuture;
+  int _heroPageIndex = 0;
   late final ContentApi _contentApi;
   bool _homeContentLoaded = false;
   bool? _videosEnabled;
@@ -126,7 +131,10 @@ class _HomeViewState extends State<HomeView> {
       _homeContentLoaded = true;
       return;
     }
-    final platform = resolveHomeContentPlatform(isWeb: kIsWeb, targetPlatform: defaultTargetPlatform);
+    final platform = resolveHomeContentPlatform(
+      isWeb: kIsWeb,
+      targetPlatform: defaultTargetPlatform,
+    );
     final Future<List<ContentItem>> content = _contentApi
         .getPublishedHomeContent(platform: platform)
         .then<List<ContentItem>>((items) async {
@@ -147,7 +155,13 @@ class _HomeViewState extends State<HomeView> {
     );
     _bannersFuture = content.then(
       (items) => items.any((item) => item.id == '__empty_home_layout__')
-          ? const [ContentItem(id: '__empty_home_layout__', type: '__empty_home_layout__', title: '')]
+          ? const [
+              ContentItem(
+                id: '__empty_home_layout__',
+                type: '__empty_home_layout__',
+                title: '',
+              ),
+            ]
           : items.where((item) => item.type == 'banner').toList(),
     );
     _homeContentLoaded = true;
@@ -679,9 +693,8 @@ class _HomeViewState extends State<HomeView> {
               );
               final endExclusive = end == null
                   ? null
-                  : RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(
-                      item.metadata['endsAt']?.toString() ?? '',
-                    )
+                  : RegExp(r'^\d{4}-\d{2}-\d{2}$')
+                        .hasMatch(item.metadata['endsAt']?.toString() ?? '')
                   ? end.add(const Duration(days: 1))
                   : end;
               return (start == null || !now.isBefore(start)) &&
@@ -691,18 +704,84 @@ class _HomeViewState extends State<HomeView> {
         if (active.any((item) => item.id == '__empty_home_layout__')) {
           return const SizedBox.shrink();
         }
-        final hero = active
+        final heroBanners = active
             .where((item) => item.metadata['bannerPlacement'] != 'Home card')
-            .firstOrNull;
+            .toList(growable: false);
         final cards = active
             .where((item) => item.metadata['bannerPlacement'] == 'Home card')
             .toList(growable: false);
+        final hero = heroBanners.firstOrNull;
+        final heroHeight = heroBanners
+            .map((item) {
+              final percent = item.metadata['heightPercent'] is num
+                  ? (item.metadata['heightPercent'] as num).toDouble()
+                  : 34.0;
+              return (MediaQuery.sizeOf(context).height * percent / 100).clamp(
+                140.0,
+                480.0,
+              );
+            })
+            .fold<double>(0, math.max);
+        final currentHeroPage = heroBanners.isEmpty
+            ? 0
+            : _heroPageIndex.clamp(0, heroBanners.length - 1);
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            hero == null
-                ? _buildDefaultHeroSection(context)
-                : _buildManagedBanner(context, hero, isHero: true),
+            if (hero == null)
+              _buildDefaultHeroSection(context)
+            else if (heroBanners.length == 1)
+              _buildManagedBanner(context, hero, isHero: true)
+            else ...[
+              SizedBox(
+                key: const ValueKey('shared_home_hero_carousel'),
+                height: heroHeight,
+                child: PageView.builder(
+                  itemCount: heroBanners.length,
+                  onPageChanged: (index) {
+                    if (mounted && index != _heroPageIndex) {
+                      setState(() => _heroPageIndex = index);
+                    }
+                  },
+                  itemBuilder: (context, index) => _buildManagedBanner(
+                    context,
+                    heroBanners[index],
+                    isHero: true,
+                  ),
+                ),
+              ),
+              Semantics(
+                liveRegion: true,
+                label: 'Banner ${currentHeroPage + 1} of ${heroBanners.length}',
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(heroBanners.length, (index) {
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: index == currentHeroPage ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: index == currentHeroPage
+                              ? AppColors.primary
+                              : AppColors.border,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+              Text(
+                '${currentHeroPage + 1} / ${heroBanners.length}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
             for (final card in cards)
               _buildManagedBanner(context, card, isHero: false),
           ],

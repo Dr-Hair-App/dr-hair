@@ -3,7 +3,7 @@ name: Flutter home content sync
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, AI_app]
   workflow_dispatch:
 
 permissions:
@@ -19,8 +19,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze --fatal-infos lib/features/home/data/content_api.dart lib/features/home/presentation/views/home_view.dart
-      - run: flutter test test/features/home/content_api_cache_test.dart test/features/home/home_view_test.dart
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
 
   platform-builds:
     runs-on: macos-latest
