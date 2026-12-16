@@ -148,10 +148,14 @@ class _HomeViewState extends State<HomeView> {
           );
         });
     _tipsFuture = content.then(
-      (items) => items.where((item) => item.type == 'tip').toList(),
+      (items) => items
+          .where((item) => item.type.trim().toLowerCase() == 'tip')
+          .toList(),
     );
     _faqsFuture = content.then(
-      (items) => items.where((item) => item.type == 'faq').toList(),
+      (items) => items
+          .where((item) => item.type.trim().toLowerCase() == 'faq')
+          .toList(),
     );
     _bannersFuture = content.then(
       (items) => items.any((item) => item.id == '__empty_home_layout__')
@@ -162,7 +166,9 @@ class _HomeViewState extends State<HomeView> {
                 title: '',
               ),
             ]
-          : items.where((item) => item.type == 'banner').toList(),
+          : items
+                .where((item) => item.type.trim().toLowerCase() == 'banner')
+                .toList(),
     );
     _homeContentLoaded = true;
   }
@@ -685,6 +691,8 @@ class _HomeViewState extends State<HomeView> {
         final now = DateTime.now();
         final active = (snapshot.data ?? const <ContentItem>[])
             .where((item) {
+              if (item.id == '__empty_home_layout__') return true;
+              if (item.type.trim().toLowerCase() != 'banner') return false;
               final start = DateTime.tryParse(
                 item.metadata['startsAt']?.toString() ?? '',
               );
@@ -1010,10 +1018,21 @@ class _HomeViewState extends State<HomeView> {
     final accentText = item.metadata['richTextTitle'] == true
         ? item.metadata['titleAccentText']?.toString().trim() ?? ''
         : '';
-    final alignment = switch (item.metadata['contentAlignment']) {
+    final rawAlignment = item.metadata['contentAlignment']?.toString().trim();
+    final alignment = switch (rawAlignment) {
       'center' => TextAlign.center,
       'right' => TextAlign.right,
       _ => TextAlign.left,
+    };
+    final centerAlignment = switch (rawAlignment) {
+      'center' => Alignment.center,
+      'right' => Alignment.centerRight,
+      _ => Alignment.centerLeft,
+    };
+    final topAlignment = switch (rawAlignment) {
+      'center' => Alignment.topCenter,
+      'right' => Alignment.topRight,
+      _ => Alignment.topLeft,
     };
     final destination = AppDestination.fromBannerRoute(item.actionUrl);
     final targetLocation = destination?.location;
@@ -1024,19 +1043,29 @@ class _HomeViewState extends State<HomeView> {
       switch (id) {
         case 'image':
           final url = item.imageUrl.trim();
-          return url.isEmpty
-              ? const SizedBox.shrink()
-              : CustomCachedImage(
-                  imageUrl: url,
-                  fit: layer['fit'] == 'cover' ? BoxFit.cover : BoxFit.contain,
-                  borderRadius: isHero ? 0 : 16,
-                  errorWidget: const SizedBox.expand(),
-                );
+          final fit = layer['fit'] == 'cover' ? BoxFit.cover : BoxFit.contain;
+          if (url.isEmpty) {
+            if (!isHero) return const SizedBox.shrink();
+            return Image.asset(
+              'assets/images/hair_bennar.png',
+              fit: fit,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            );
+          }
+          return CustomCachedImage(
+            imageUrl: url,
+            fit: fit,
+            borderRadius: isHero ? 0 : 16,
+            errorWidget: const SizedBox.expand(),
+          );
         case 'badge':
-          final badge = item.metadata['category']?.toString().trim() ?? '';
+          final rawBadge = item.metadata['badge']?.toString().trim() ?? '';
+          final badge = rawBadge.isNotEmpty
+              ? rawBadge
+              : (item.metadata['category']?.toString().trim() ?? '');
           if (badge.isEmpty) return const SizedBox.shrink();
           return Align(
-            alignment: Alignment.centerLeft,
+            alignment: centerAlignment,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -1076,7 +1105,7 @@ class _HomeViewState extends State<HomeView> {
                   ),
                 ];
           return Align(
-            alignment: Alignment.topLeft,
+            alignment: topAlignment,
             child: Text.rich(
               TextSpan(
                 style: TextStyle(
@@ -1096,15 +1125,18 @@ class _HomeViewState extends State<HomeView> {
         case 'subtitle':
           final text = item.subtitle.trim();
           if (text.isEmpty) return const SizedBox.shrink();
-          return Text(
-            text,
-            textAlign: alignment,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: subtitleColor,
-              fontSize: 12,
-              height: 1.3,
+          return Align(
+            alignment: topAlignment,
+            child: Text(
+              text,
+              textAlign: alignment,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: subtitleColor,
+                fontSize: 12,
+                height: 1.3,
+              ),
             ),
           );
         case 'cta':
@@ -1112,29 +1144,44 @@ class _HomeViewState extends State<HomeView> {
           if (label.isEmpty || targetLocation == null) {
             return const SizedBox.shrink();
           }
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => context.push(targetLocation),
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: ctaBgColor,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: ctaFgColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+          return Align(
+            alignment: centerAlignment,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => context.push(targetLocation),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ctaBgColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: ctaFgColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        LucideIcons.arrowRight,
+                        size: 12,
+                        color: ctaFgColor,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1164,11 +1211,36 @@ class _HomeViewState extends State<HomeView> {
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               final canvasHeight = constraints.maxHeight;
+              Widget buildPositionedLayer(String id) => Positioned(
+                left: width * layerNumber(id, 'x', 0) / 100,
+                top: canvasHeight * layerNumber(id, 'y', 0) / 100,
+                width: width * layerNumber(id, 'width', 100) / 100,
+                height: canvasHeight * layerNumber(id, 'height', 100) / 100,
+                child: renderLayer(id),
+              );
+              final layersBeforeScrim = isHero
+                  ? layerKeys
+                  : layerKeys
+                        .where((id) {
+                          final z = layerNumber(id, 'z', 0);
+                          return z < 1 || (z == 1 && id == 'image');
+                        })
+                        .toList(growable: false);
+              final layersAfterScrim = isHero
+                  ? const <String>[]
+                  : layerKeys
+                        .where((id) {
+                          final z = layerNumber(id, 'z', 0);
+                          return z > 1 || (z == 1 && id != 'image');
+                        })
+                        .toList(growable: false);
               return Stack(
                 clipBehavior: Clip.hardEdge,
                 children: [
+                  for (final id in layersBeforeScrim) buildPositionedLayer(id),
                   if (!isHero)
                     Positioned.fill(
+                      key: const ValueKey('home_card_scrim'),
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -1184,15 +1256,7 @@ class _HomeViewState extends State<HomeView> {
                         ),
                       ),
                     ),
-                  for (final id in layerKeys)
-                    Positioned(
-                      left: width * layerNumber(id, 'x', 0) / 100,
-                      top: canvasHeight * layerNumber(id, 'y', 0) / 100,
-                      width: width * layerNumber(id, 'width', 100) / 100,
-                      height:
-                          canvasHeight * layerNumber(id, 'height', 100) / 100,
-                      child: renderLayer(id),
-                    ),
+                  for (final id in layersAfterScrim) buildPositionedLayer(id),
                 ],
               );
             },

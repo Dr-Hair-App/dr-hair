@@ -23,6 +23,7 @@ import 'package:dr_hair/features/home/presentation/viewmodels/home_summary_state
 import 'package:dr_hair/features/home/presentation/views/home_view.dart';
 import 'package:dr_hair/features/home/data/content_api.dart';
 import 'package:dr_hair/core/theme/app_theme.dart';
+import 'package:dr_hair/core/widgets/custom_cached_image.dart';
 import 'package:dr_hair/features/shop/data/models/category_model.dart';
 import 'package:dr_hair/features/shop/data/models/product_model.dart';
 import 'package:dr_hair/features/shop/domain/repositories/product_repository.dart';
@@ -983,4 +984,382 @@ void main() {
       expect(find.textContaining('Received: 19 Nov 2026'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'SDUI Home hero falls back to hair_bennar.png, filters non-banner items, and renders linear gradient',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ContentApi.clearCache();
+      });
+      ContentApi.clearCache();
+
+      final adapter = _StaticJsonContentAdapter({
+        'status': 'success',
+        'data': {
+          'schema_version': 1,
+          'revision': 20,
+          'platform': 'android',
+          'surface': 'mobile_home',
+          'locale': 'en-IN',
+          'sections': [
+            {
+              'id': 'home-banners',
+              'type': 'banner',
+              'order': 0,
+              'items': [
+                {
+                  'id': 'mixed-faq-1',
+                  'type': 'faq',
+                  'title': 'Mixed FAQ must not render as hero',
+                  'status': 'published',
+                  'metadata': {'bannerPlacement': 'Home hero'},
+                },
+                {
+                  'id': 'sdui-hero-fallback',
+                  'type': 'banner',
+                  'title': 'Doctor led recovery',
+                  'subtitle': 'Tailored plan for your scalp',
+                  'imageUrl': '',
+                  'actionUrl': '/hair-test',
+                  'status': 'published',
+                  'metadata': {
+                    'bannerPlacement': 'Home hero',
+                    'badge': 'Doctor Led',
+                    'ctaText': 'Start Assessment',
+                    'heightPercent': 34,
+                    'backgroundType': 'linear',
+                    'backgroundColor': '#fef3c7',
+                    'backgroundColorEnd': '#fde68a',
+                    'gradientAngle': 90,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      });
+      final contentApi = ContentApi(dio: Dio()..httpClientAdapter = adapter);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<CareCubit>(create: (_) => CareCubit()),
+              BlocProvider<HairTestCubit>(create: (_) => HairTestCubit()),
+            ],
+            child: Scaffold(
+              body: HomeView(
+                onStartHairTest: () {},
+                contentApi: contentApi,
+                productRepository: _FakeHomeProductRepository(),
+                videoRepository: _EmptyHomeVideoRepository(),
+                reviewDataSource: _FakeReviewRemoteDataSource(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mixed FAQ must not render as hero'), findsNothing);
+      expect(find.text('Doctor Led'), findsOneWidget);
+      expect(find.text('Doctor led recovery'), findsOneWidget);
+      expect(find.text('Start Assessment'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home_card_scrim')), findsNothing);
+
+      final heroAssetImage = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/images/hair_bennar.png',
+      );
+      expect(heroAssetImage, findsOneWidget);
+
+      final gradientBox = tester.widgetList<DecoratedBox>(
+        find.byType(DecoratedBox),
+      ).where((box) {
+        final dec = box.decoration;
+        return dec is BoxDecoration &&
+            dec.gradient is LinearGradient &&
+            (dec.gradient as LinearGradient).colors.length == 2 &&
+            (dec.gradient as LinearGradient).colors.first ==
+                const Color(0xFFFEF3C7) &&
+            (dec.gradient as LinearGradient).colors.last ==
+                const Color(0xFFFDE68A);
+      });
+      expect(gradientBox, isNotEmpty);
+    },
+  );
+
+  testWidgets(
+    'SDUI Home card places dark scrim above image (z=1) and below text layers, and aligns center/right content with compact CTA pill',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ContentApi.clearCache();
+      });
+      ContentApi.clearCache();
+
+      final adapter = _StaticJsonContentAdapter({
+        'status': 'success',
+        'data': {
+          'schema_version': 1,
+          'revision': 21,
+          'platform': 'android',
+          'surface': 'mobile_home',
+          'locale': 'en-IN',
+          'sections': [
+            {
+              'id': 'home-banners',
+              'type': 'banner',
+              'order': 0,
+              'items': [
+                {
+                  'id': 'sdui-hero-center',
+                  'type': 'banner',
+                  'title': 'Centered hero headline',
+                  'subtitle': 'Centered hero subtitle',
+                  'imageUrl': '',
+                  'actionUrl': '/hair-test',
+                  'status': 'published',
+                  'metadata': {
+                    'bannerPlacement': 'Home hero',
+                    'badge': 'Center Badge',
+                    'ctaText': 'Center CTA',
+                    'contentAlignment': 'center',
+                    'heightPercent': 34,
+                    'layers': {
+                      'image': {
+                        'x': 38,
+                        'y': 30,
+                        'width': 78,
+                        'height': 70,
+                        'z': 0,
+                        'visible': false,
+                        'fit': 'contain',
+                      },
+                      'badge': {
+                        'x': 6,
+                        'y': 14,
+                        'width': 88,
+                        'height': 12,
+                        'z': 2,
+                        'visible': true,
+                      },
+                      'title': {
+                        'x': 6,
+                        'y': 30,
+                        'width': 88,
+                        'height': 22,
+                        'z': 3,
+                        'visible': true,
+                      },
+                      'subtitle': {
+                        'x': 6,
+                        'y': 54,
+                        'width': 88,
+                        'height': 14,
+                        'z': 4,
+                        'visible': true,
+                      },
+                      'cta': {
+                        'x': 6,
+                        'y': 72,
+                        'width': 88,
+                        'height': 16,
+                        'z': 5,
+                        'visible': true,
+                      },
+                    },
+                  },
+                },
+                {
+                  'id': 'sdui-card-right',
+                  'type': 'banner',
+                  'title': 'Right aligned card',
+                  'subtitle': 'Right aligned copy',
+                  'imageUrl': '/images/card.jpg',
+                  'actionUrl': '/products',
+                  'status': 'published',
+                  'metadata': {
+                    'bannerPlacement': 'Home card',
+                    'badge': 'Card Badge',
+                    'ctaText': 'Explore',
+                    'contentAlignment': 'right',
+                    'heightPercent': 26,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      });
+      final contentApi = ContentApi(dio: Dio()..httpClientAdapter = adapter);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<CareCubit>(create: (_) => CareCubit()),
+              BlocProvider<HairTestCubit>(create: (_) => HairTestCubit()),
+            ],
+            child: Scaffold(
+              body: HomeView(
+                onStartHairTest: () {},
+                contentApi: contentApi,
+                productRepository: _FakeHomeProductRepository(),
+                videoRepository: _EmptyHomeVideoRepository(),
+                reviewDataSource: _FakeReviewRemoteDataSource(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify center alignment on hero layers + compact CTA pill.
+      final heroBadgeAlign = tester.widget<Align>(
+        find.ancestor(
+          of: find.text('Center Badge'),
+          matching: find.byType(Align),
+        ).first,
+      );
+      expect(heroBadgeAlign.alignment, Alignment.center);
+
+      final heroTitleAlign = tester.widget<Align>(
+        find.ancestor(
+          of: find.text('Centered hero headline'),
+          matching: find.byType(Align),
+        ).first,
+      );
+      expect(heroTitleAlign.alignment, Alignment.topCenter);
+      expect(
+        tester.widget<Text>(find.text('Centered hero headline')).textAlign,
+        TextAlign.center,
+      );
+
+      final heroSubtitleAlign = tester.widget<Align>(
+        find.ancestor(
+          of: find.text('Centered hero subtitle'),
+          matching: find.byType(Align),
+        ).first,
+      );
+      expect(heroSubtitleAlign.alignment, Alignment.topCenter);
+      expect(
+        tester.widget<Text>(find.text('Centered hero subtitle')).textAlign,
+        TextAlign.center,
+      );
+
+      final heroCtaAlignFinder = find.ancestor(
+        of: find.text('Center CTA'),
+        matching: find.byType(Align),
+      ).first;
+      expect(
+        tester.widget<Align>(heroCtaAlignFinder).alignment,
+        Alignment.center,
+      );
+      final heroCtaPillFinder = find.ancestor(
+        of: find.text('Center CTA'),
+        matching: find.byType(Container),
+      ).first;
+      expect(
+        tester.getSize(heroCtaPillFinder).width,
+        lessThan(tester.getSize(heroCtaAlignFinder).width),
+      );
+
+      // Verify Home card scrim z-order and right alignment.
+      final scrimFinder = find.byKey(const ValueKey('home_card_scrim'));
+      expect(scrimFinder, findsOneWidget);
+      final cardStack = tester.widget<Stack>(
+        find.ancestor(of: scrimFinder, matching: find.byType(Stack)).first,
+      );
+      expect(cardStack.children.length, 6);
+      final imagePositioned = cardStack.children[0] as Positioned;
+      expect(imagePositioned.child, isA<CustomCachedImage>());
+      expect(cardStack.children[1].key, const ValueKey('home_card_scrim'));
+
+      final cardBadgeAlign = tester.widget<Align>(
+        find.ancestor(
+          of: find.text('Card Badge'),
+          matching: find.byType(Align),
+        ).first,
+      );
+      expect(cardBadgeAlign.alignment, Alignment.centerRight);
+
+      final cardTitleAlign = tester.widget<Align>(
+        find.ancestor(
+          of: find.text('Right aligned card'),
+          matching: find.byType(Align),
+        ).first,
+      );
+      expect(cardTitleAlign.alignment, Alignment.topRight);
+      expect(
+        tester.widget<Text>(find.text('Right aligned card')).textAlign,
+        TextAlign.right,
+      );
+
+      final cardSubtitleAlign = tester.widget<Align>(
+        find.ancestor(
+          of: find.text('Right aligned copy'),
+          matching: find.byType(Align),
+        ).first,
+      );
+      expect(cardSubtitleAlign.alignment, Alignment.topRight);
+      expect(
+        tester.widget<Text>(find.text('Right aligned copy')).textAlign,
+        TextAlign.right,
+      );
+
+      final cardCtaAlignFinder = find.ancestor(
+        of: find.text('Explore'),
+        matching: find.byType(Align),
+      ).first;
+      expect(
+        tester.widget<Align>(cardCtaAlignFinder).alignment,
+        Alignment.centerRight,
+      );
+      final cardCtaPillFinder = find.ancestor(
+        of: find.text('Explore'),
+        matching: find.byType(Container),
+      ).first;
+      expect(
+        tester.getSize(cardCtaPillFinder).width,
+        lessThan(tester.getSize(cardCtaAlignFinder).width),
+      );
+    },
+  );
+}
+
+class _StaticJsonContentAdapter implements HttpClientAdapter {
+  final Map<String, dynamic> payload;
+
+  _StaticJsonContentAdapter(this.payload);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode(payload),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
