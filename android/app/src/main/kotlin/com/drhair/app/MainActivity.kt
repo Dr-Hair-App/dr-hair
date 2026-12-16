@@ -6,11 +6,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import androidx.credentials.CredentialManager
 import androidx.credentials.CredentialManagerCallback
 import androidx.credentials.CustomCredential
@@ -28,11 +32,14 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import java.io.File
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     companion object {
         const val METHOD_CHANNEL = "com.drhair.app/notifications"
         const val GOOGLE_AUTH_CHANNEL = "com.drhair.app/google_auth"
+        const val UPDATE_CHANNEL = "com.drhair.app/android_update"
         const val CHANNEL_ID = "high_importance_channel"
     }
 
@@ -43,6 +50,29 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "androidSdk" -> result.success(Build.VERSION.SDK_INT)
+                "canInstall" -> result.success(Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())
+                "openInstallSettings" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    }
+                    result.success(null)
+                }
+                "install" -> {
+                    try {
+                        val path = call.argument<String>("path") ?: throw IllegalArgumentException("Missing APK path")
+                        val expectedSigner = call.argument<String>("signerSha256") ?: throw IllegalArgumentException("Missing signer")
+                        installVerifiedUpdate(path, expectedSigner)
+                        result.success(null)
+                    } catch (error: Exception) {
+                        result.error("UPDATE_INSTALL_FAILED", error.message ?: "Unable to install update", null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, METHOD_CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "showNotification") {
                 val title = call.argument<String>("title") ?: "Dr. Hair"
@@ -67,6 +97,30 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installVerifiedUpdate(path: String, expectedSigner: String) {
+        val file = File(path).canonicalFile
+        val updates = File(filesDir, "updates").canonicalFile
+        require(file.parentFile == updates && file.name.matches(Regex("drhair-[A-Za-z0-9_-]{1,128}\\.apk")) && file.isFile) { "Invalid update file" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            throw IllegalStateException("Allow app installations in Android settings first")
+        }
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val archive = packageManager.getPackageArchiveInfo(file.path, flags) ?: throw IllegalArgumentException("Invalid APK")
+        val installed = packageManager.getPackageInfo(packageName, flags)
+        require(archive.packageName == packageName) { "APK package does not match" }
+        val newVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archive.longVersionCode else archive.versionCode.toLong()
+        val currentVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.longVersionCode else installed.versionCode.toLong()
+        require(newVersion > currentVersion) { "APK version is not newer" }
+        val newSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archive.signingInfo?.apkContentsSigners else archive.signatures
+        val oldSignatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.signingInfo?.apkContentsSigners else installed.signatures
+        require(newSignatures?.size == 1 && oldSignatures?.size == 1) { "Unsupported APK signer" }
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(newSignatures!![0].toByteArray()).joinToString("") { "%02x".format(it) }
+        require(fingerprint.equals(expectedSigner, ignoreCase = true) && newSignatures[0] == oldSignatures!![0]) { "APK signing certificate does not match" }
+        val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
     private fun launchGoogleBottomSheet(serverClientId: String, result: MethodChannel.Result) {

@@ -21,6 +21,7 @@ import 'core/theme/app_theme.dart';
 import 'core/utils/app_bloc_observer.dart';
 import 'features/app_config/presentation/viewmodels/app_config_cubit.dart';
 import 'features/app_config/presentation/widgets/app_config_update_gate.dart';
+import 'features/app_config/presentation/widgets/direct_update_gate.dart';
 import 'features/auth/presentation/viewmodels/auth_cubit.dart';
 import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/appointments/presentation/clinic_appointment_cubit.dart';
@@ -43,9 +44,7 @@ Future<void> main() async {
     final resolvedEnv = _buildAppEnvironment.trim().isNotEmpty
         ? _buildAppEnvironment.trim().toLowerCase()
         : (kReleaseMode ? 'production' : 'testing');
-    final envFile = resolvedEnv == 'testing'
-        ? 'assets/env.testing'
-        : '.env';
+    final envFile = resolvedEnv == 'testing' ? 'assets/env.testing' : '.env';
     await dotenv.load(fileName: envFile);
   } catch (_) {
     // Falls back gracefully if .env is missing or packaged differently
@@ -228,10 +227,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       theme: AppTheme.lightTheme,
       routerConfig: AppRouter.router,
       builder: (context, child) {
+        final directApk =
+            const bool.fromEnvironment('DRHAIR_DIRECT_APK') &&
+            !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android;
         return GestureDetector(
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           behavior: HitTestBehavior.translucent,
-          child: AppConfigUpdateGate(child: child ?? const SizedBox.shrink()),
+          child: AppConfigUpdateGate(
+            storeUpdatesEnabled: !directApk,
+            child: directApk
+                ? DirectUpdateGate(child: child ?? const SizedBox.shrink())
+                : child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

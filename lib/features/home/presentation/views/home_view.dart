@@ -917,6 +917,59 @@ class _HomeViewState extends State<HomeView> {
       item.metadata['backgroundColor'],
       const Color(0xFFFFF7ED),
     );
+    final backgroundEnd = _bannerColor(
+      item.metadata['backgroundColorEnd'],
+      const Color(0xFFFDE68A),
+    );
+    final backgroundType = item.metadata['backgroundType']?.toString() ?? 'solid';
+    final gradientAngle =
+        (item.metadata['gradientAngle'] is num
+                ? (item.metadata['gradientAngle'] as num).toDouble()
+                : 135.0)
+            .clamp(0.0, 360.0);
+    final stopStart =
+        ((item.metadata['gradientStopStart'] is num
+                    ? (item.metadata['gradientStopStart'] as num).toDouble()
+                    : 0.0) /
+                100.0)
+            .clamp(0.0, 1.0);
+    final stopEnd =
+        ((item.metadata['gradientStopEnd'] is num
+                    ? (item.metadata['gradientStopEnd'] as num).toDouble()
+                    : 100.0) /
+                100.0)
+            .clamp(0.0, 1.0);
+    final centerX =
+        ((item.metadata['gradientCenterX'] is num
+                    ? (item.metadata['gradientCenterX'] as num).toDouble()
+                    : 50.0) /
+                50.0) -
+            1.0;
+    final centerY =
+        ((item.metadata['gradientCenterY'] is num
+                    ? (item.metadata['gradientCenterY'] as num).toDouble()
+                    : 50.0) /
+                50.0) -
+            1.0;
+    Gradient? bannerGradient;
+    if (backgroundType == 'linear') {
+      final rad = (gradientAngle - 90.0) * math.pi / 180.0;
+      final dx = math.cos(rad);
+      final dy = math.sin(rad);
+      bannerGradient = LinearGradient(
+        begin: Alignment(-dx, -dy),
+        end: Alignment(dx, dy),
+        stops: [stopStart, stopEnd < stopStart ? stopStart : stopEnd],
+        colors: [background, backgroundEnd],
+      );
+    } else if (backgroundType == 'radial') {
+      bannerGradient = RadialGradient(
+        center: Alignment(centerX.clamp(-1.0, 1.0), centerY.clamp(-1.0, 1.0)),
+        radius: 0.85,
+        stops: [stopStart, stopEnd < stopStart ? stopStart : stopEnd],
+        colors: [background, backgroundEnd],
+      );
+    }
     final titleColor = _bannerColor(
       item.metadata['titleColor'],
       isHero ? AppColors.primaryDark : Colors.white,
@@ -924,6 +977,26 @@ class _HomeViewState extends State<HomeView> {
     final accentColor = _bannerColor(
       item.metadata['titleAccentColor'],
       AppColors.primary,
+    );
+    final subtitleColor = _bannerColor(
+      item.metadata['subtitleColor'],
+      isHero ? AppColors.secondaryDark : Colors.white,
+    );
+    final badgeBgColor = _bannerColor(
+      item.metadata['badgeColor'],
+      Colors.white.withValues(alpha: .92),
+    );
+    final badgeFgColor = _bannerColor(
+      item.metadata['badgeTextColor'],
+      AppColors.primary,
+    );
+    final ctaBgColor = _bannerColor(
+      item.metadata['ctaColor'],
+      AppColors.primaryDark,
+    );
+    final ctaFgColor = _bannerColor(
+      item.metadata['ctaTextColor'],
+      Colors.white,
     );
     final heightPercent =
         (item.metadata['heightPercent'] is num
@@ -967,9 +1040,9 @@ class _HomeViewState extends State<HomeView> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .92),
+                color: badgeBgColor,
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: .2),
+                  color: badgeFgColor.withValues(alpha: .2),
                 ),
                 borderRadius: BorderRadius.circular(999),
               ),
@@ -977,8 +1050,8 @@ class _HomeViewState extends State<HomeView> {
                 badge,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: badgeFgColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1029,7 +1102,7 @@ class _HomeViewState extends State<HomeView> {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: isHero ? AppColors.secondaryDark : Colors.white,
+              color: subtitleColor,
               fontSize: 12,
               height: 1.3,
             ),
@@ -1051,15 +1124,15 @@ class _HomeViewState extends State<HomeView> {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryDark,
+                  color: ctaBgColor,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: ctaFgColor,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1083,7 +1156,10 @@ class _HomeViewState extends State<HomeView> {
               )
             : BorderRadius.circular(18),
         child: DecoratedBox(
-          decoration: BoxDecoration(color: background),
+          decoration: BoxDecoration(
+            color: bannerGradient == null ? background : null,
+            gradient: bannerGradient,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;

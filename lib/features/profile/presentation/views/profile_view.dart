@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:dr_hair/features/app_config/presentation/viewmodels/app_config_cubit.dart';
+import 'package:dr_hair/features/app_config/presentation/widgets/direct_update_gate.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -359,6 +361,21 @@ class ProfileView extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (const bool.fromEnvironment('DRHAIR_DIRECT_APK') &&
+                            !kIsWeb &&
+                            defaultTargetPlatform == TargetPlatform.android)
+                          TextButton(
+                            onPressed: () async {
+                              final message =
+                                  await DirectUpdateGate.checkFromProfile(
+                                    context,
+                                  );
+                              if (context.mounted) {
+                                AppToast.showInfo(context, message);
+                              }
+                            },
+                            child: const Text('Check for updates'),
+                          ),
                       ],
                     ),
                   ),

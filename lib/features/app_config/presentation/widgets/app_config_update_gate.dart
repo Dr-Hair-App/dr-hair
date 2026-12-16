@@ -9,8 +9,13 @@ import '../viewmodels/app_config_state.dart';
 
 class AppConfigUpdateGate extends StatefulWidget {
   final Widget child;
+  final bool storeUpdatesEnabled;
 
-  const AppConfigUpdateGate({super.key, required this.child});
+  const AppConfigUpdateGate({
+    super.key,
+    required this.child,
+    this.storeUpdatesEnabled = true,
+  });
 
   @override
   State<AppConfigUpdateGate> createState() => _AppConfigUpdateGateState();
@@ -43,8 +48,11 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
         BlocBuilder<AppConfigCubit, AppConfigState>(
           builder: (context, state) {
             final policy = state.versionCheck;
-            final required = policy.updateRequired || policy.maintenanceMode;
+            final required =
+                (widget.storeUpdatesEnabled && policy.updateRequired) ||
+                policy.maintenanceMode;
             final showRecommended =
+                widget.storeUpdatesEnabled &&
                 policy.updateAvailable &&
                 !required &&
                 _dismissedVersion != policy.latestVersion;
@@ -95,9 +103,7 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
                               Text(
                                 'Version ${policy.latestVersion}',
                                 style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      color: const Color(0xFF56708D),
-                                    ),
+                                    ?.copyWith(color: const Color(0xFF56708D)),
                               ),
                             ],
                             if (!policy.maintenanceMode) ...[
@@ -111,8 +117,7 @@ class _AppConfigUpdateGateState extends State<AppConfigUpdateGate> {
                                   color: Colors.white,
                                 ),
                                 variant: AppButtonVariant.filled,
-                                onPressed: () =>
-                                    _openStore(policy.downloadUrl),
+                                onPressed: () => _openStore(policy.downloadUrl),
                               ),
                             ],
                           ],

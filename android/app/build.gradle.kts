@@ -21,6 +21,9 @@ android {
     namespace = "com.drhair.app"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
+    if (providers.gradleProperty("directApk").orNull == "true") {
+        sourceSets.getByName("release").manifest.srcFile("src/direct/AndroidManifest.xml")
+    }
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

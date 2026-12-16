@@ -1,0 +1,122 @@
+name: Build direct Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      minimum_installed_build:
+        description: Highest installed version code this APK must upgrade
+        required: true
+        type: string
+      build_name:
+        description: Release version name, for example 1.0.2
+        required: true
+        type: string
+      build_number:
+        description: Android version code
+        required: true
+        type: string
+      minimum_supported_build:
+        description: Builds below this number require the update
+        required: true
+        default: '0'
+        type: string
+      release_notes:
+        description: Release notes shown to patients
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: android-direct-release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          cache: true
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-37' 'build-tools;37.0.0'
+      - name: Validate release inputs and signing configuration
+        env:
+          RELEASE_BASELINE: ${{ inputs.minimum_installed_build }}
+          RELEASE_NAME: ${{ inputs.build_name }}
+          RELEASE_NUMBER: ${{ inputs.build_number }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_DIRECT_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_DIRECT_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_DIRECT_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_DIRECT_KEY_ALIAS }}
+          RELEASE_SIGNER_SHA256: ${{ vars.ANDROID_DIRECT_SIGNER_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib, re
+          env = os.environ
+          for key in ('RELEASE_KEYSTORE_BASE64', 'RELEASE_STORE_PASSWORD', 'RELEASE_KEY_PASSWORD', 'RELEASE_KEY_ALIAS'):
+              if not env.get(key) or any(c in env[key] for c in '\r\n'):
+                  raise SystemExit(f'{key} must be configured as a single line')
+          if not re.fullmatch(r'\d+\.\d+\.\d+', env['RELEASE_NAME']):
+              raise SystemExit('Release version name must have the format 1.2.3')
+          if not all(re.fullmatch(r'\d+', env[key]) for key in ('RELEASE_NUMBER', 'RELEASE_BASELINE')):
+              raise SystemExit('Release build and baseline must be integers')
+          if not 0 < int(env['RELEASE_NUMBER']) <= 2100000000 or int(env['RELEASE_NUMBER']) <= int(env['RELEASE_BASELINE']):
+              raise SystemExit('Release build must exceed the installed baseline and fit Android version limits')
+          if not re.fullmatch(r'(?:[a-fA-F0-9]{2}:?){32}', env.get('RELEASE_SIGNER_SHA256', '')):
+              raise SystemExit('Configure ANDROID_DIRECT_SIGNER_SHA256 with the approved signing certificate fingerprint')
+          key = pathlib.Path('android/direct-release.jks')
+          key.write_bytes(base64.b64decode(env['RELEASE_KEYSTORE_BASE64'], validate=True))
+          # Java properties escape characters that otherwise change the value.
+          def prop(value):
+              return value.replace('\\', '\\\\').replace(':', '\\:').replace('=', '\\=').replace(' ', '\\ ')
+          pathlib.Path('android/key.properties').write_text('\n'.join([
+              f'storeFile={prop(str(key.resolve()))}',
+              f'storePassword={prop(env["RELEASE_STORE_PASSWORD"])}',
+              f'keyPassword={prop(env["RELEASE_KEY_PASSWORD"])}',
+              f'keyAlias={prop(env["RELEASE_KEY_ALIAS"])}',
+          ]) + '\n')
+          PY
+      - run: flutter pub get
+      - name: Build universal signed APK
+        env:
+          RELEASE_NAME: ${{ inputs.build_name }}
+          RELEASE_NUMBER: ${{ inputs.build_number }}
+          ORG_GRADLE_PROJECT_directApk: 'true'
+        run: flutter build apk --release --dart-define=DRHAIR_DIRECT_APK=true --build-name "$RELEASE_NAME" --build-number "$RELEASE_NUMBER"
+      - name: Verify package and signing certificate
+        env:
+          RELEASE_BASELINE: ${{ inputs.minimum_installed_build }}
+          RELEASE_SIGNER_SHA256: ${{ vars.ANDROID_DIRECT_SIGNER_SHA256 }}
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          python3 scripts/verify_release_apk.py build/app/outputs/flutter-apk/app-release.apk \
+            --aapt "$BUILD_TOOLS/aapt" --apksigner "$BUILD_TOOLS/apksigner" \
+            --signer "$RELEASE_SIGNER_SHA256" --minimum-build "$RELEASE_BASELINE" > release-metadata.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-direct-android-apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            release-metadata.json
+          if-no-files-found: error
+      - name: Stage verified release for admin review
+        env:
+          RELEASE_R2_BUCKET: ${{ vars.ANDROID_RELEASE_R2_BUCKET }}
+          RELEASE_R2_ENDPOINT: ${{ vars.ANDROID_RELEASE_R2_ENDPOINT }}
+          RELEASE_API_ORIGIN: ${{ vars.ANDROID_RELEASE_API_ORIGIN }}
+          RELEASE_R2_ACCESS_KEY_ID: ${{ secrets.ANDROID_RELEASE_R2_ACCESS_KEY_ID }}
+          RELEASE_R2_SECRET_ACCESS_KEY: ${{ secrets.ANDROID_RELEASE_R2_SECRET_ACCESS_KEY }}
+          RELEASE_INGEST_TOKEN: ${{ secrets.ANDROID_RELEASE_INGEST_TOKEN }}
+          RELEASE_MINIMUM_SUPPORTED_BUILD: ${{ inputs.minimum_supported_build }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          python3 -m pip install 'boto3==1.40.76'
+          python3 scripts/stage_release.py
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties android/direct-release.jks
