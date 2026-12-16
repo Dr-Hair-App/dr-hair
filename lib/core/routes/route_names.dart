@@ -10,6 +10,8 @@ class RouteNames {
   static const String profile = '/profile';
   static const String settings = '/settings';
   static const String updateProfile = '/update-profile';
+  static const String rewardsWallet = '/wallet';
+  static const String referralRewards = '/referrals';
   static const String treatmentDetails = '/treatment-details';
   static const String cart = '/cart';
   static const String notifications = '/notifications';

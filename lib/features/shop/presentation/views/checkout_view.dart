@@ -10,6 +10,7 @@ import '../../../../core/constants/app_urls.dart';
 import '../../../../core/payment/cashfree_payment_service.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/storage/secure_session_store.dart';
+import '../../../rewards/data/rewards_api.dart';
 import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../../care/domain/models/care_models.dart';
 import '../../data/datasources/commerce_remote_data_source.dart';
@@ -27,7 +28,9 @@ import '../viewmodels/cart_cubit.dart';
 class CheckoutView extends StatefulWidget {
   final List<DeliveryAddress>? initialAddresses;
 
-  const CheckoutView({super.key, this.initialAddresses});
+  final String? couponCode;
+
+  const CheckoutView({super.key, this.initialAddresses, this.couponCode});
 
   @override
   State<CheckoutView> createState() => _CheckoutViewState();
@@ -37,6 +40,8 @@ class _CheckoutViewState extends State<CheckoutView> {
   List<DeliveryAddress> _addresses = const [];
   DeliveryAddress? _selectedAddress;
   bool _isSubmitting = false;
+  bool _useWallet = false;
+  WalletSnapshot? _wallet;
   String _selectedPaymentGateway = 'cod';
   Map<String, dynamic>? _pendingPaymentOrder;
   String? _pendingPaymentToken;
@@ -58,6 +63,7 @@ class _CheckoutViewState extends State<CheckoutView> {
   void initState() {
     super.initState();
     _restorePendingCheckout();
+    _loadWallet();
     if (widget.initialAddresses != null &&
         widget.initialAddresses!.isNotEmpty) {
       _addresses = widget.initialAddresses!;
@@ -68,6 +74,15 @@ class _CheckoutViewState extends State<CheckoutView> {
       _refreshShippingQuote();
     } else {
       _loadAddresses();
+    }
+  }
+
+  Future<void> _loadWallet() async {
+    try {
+      final wallet = await RewardsApi().wallet();
+      if (mounted) setState(() => _wallet = wallet);
+    } catch (_) {
+      // The separate wallet screen reports availability and provides retry.
     }
   }
 
@@ -519,8 +534,9 @@ class _CheckoutViewState extends State<CheckoutView> {
         if (accepted != true) return;
       }
 
+      final useWallet = _useWallet && _selectedPaymentGateway == 'cashfree';
       final fingerprint =
-          '${address.id}|${checkoutItems.map((item) => '${item['productId']}:${item['plan']}:${item['quantity']}').join('|')}';
+          '${address.id}|$_selectedPaymentGateway|$useWallet|${widget.couponCode}|${checkoutItems.map((item) => '${item['productId']}:${item['plan']}:${item['quantity']}').join('|')}';
       if (_checkoutAttemptKey == null ||
           _checkoutAttemptFingerprint != fingerprint) {
         _checkoutAttemptFingerprint = fingerprint;
@@ -536,6 +552,8 @@ class _CheckoutViewState extends State<CheckoutView> {
         shippingAddress: address,
         items: checkoutItems,
         paymentGateway: _selectedPaymentGateway,
+        couponCode: widget.couponCode,
+        useWallet: useWallet,
         shippingQuoteId: quote['quote_id']?.toString(),
       );
 
@@ -974,10 +992,30 @@ class _CheckoutViewState extends State<CheckoutView> {
                         ),
                       ),
                     ),
+                  if ((pendingPricing?['discount'] as num? ?? 0) > 0)
+                    _SummaryRow(
+                      'Coupon discount',
+                      '−₹${pendingPricing!['discount']}',
+                    ),
+                  if ((pendingPricing?['invitee_discount'] as num? ?? 0) > 0)
+                    _SummaryRow(
+                      'Referral discount',
+                      '−₹${pendingPricing!['invitee_discount']}',
+                    ),
+                  if ((pendingPricing?['wallet_paise'] as num? ?? 0) > 0)
+                    _SummaryRow(
+                      'Wallet applied',
+                      '−${walletAmount((pendingPricing!['wallet_paise'] as num).toInt())}',
+                    ),
                   const _SummaryRow('Doctor Review Fee', 'WAIVED'),
                   const Divider(color: AppColors.border, height: 10),
                   _SummaryRow(
-                    'Total Payable',
+                    pendingPricing == null &&
+                            (_useWallet ||
+                                widget.couponCode != null ||
+                                _selectedPaymentGateway == 'cashfree')
+                        ? 'Before wallet and discounts'
+                        : 'Total Payable',
                     '₹${_pendingPaymentOrder != null ? (pendingTotal ?? 0) : buttonAmount}',
                     isTotal: true,
                   ),
@@ -987,12 +1025,30 @@ class _CheckoutViewState extends State<CheckoutView> {
 
             const SizedBox(height: 14),
 
+            if (_wallet?.enabled == true &&
+                _wallet!.balance > 0 &&
+                _selectedPaymentGateway == 'cashfree' &&
+                _pendingPaymentOrder == null)
+              SwitchListTile(
+                value: _useWallet,
+                onChanged: _isSubmitting
+                    ? null
+                    : (value) => setState(() => _useWallet = value),
+                title: const Text('Use wallet balance'),
+                subtitle: Text(
+                  '${walletAmount(_wallet!.balance)} available · Cashfree collects the remainder (at least ₹1)',
+                ),
+              ),
+
             // Place Order Button
             AppButton(
               height: 48,
               isLoading: _isSubmitting,
-              text:
-                  '${_pendingPaymentOrder != null ? 'Check Payment Status' : (_selectedPaymentGateway == 'cashfree' ? 'Pay Securely' : 'Place Order')} • ₹$buttonAmount',
+              text: _pendingPaymentOrder != null
+                  ? 'Check Payment Status'
+                  : (_selectedPaymentGateway == 'cashfree'
+                        ? 'Pay Securely'
+                        : 'Place Order'),
               trailingIcon: const Icon(
                 LucideIcons.arrowRight,
                 size: 20,

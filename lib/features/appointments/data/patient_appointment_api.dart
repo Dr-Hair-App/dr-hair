@@ -86,6 +86,32 @@ class PatientAppointmentApi {
     required DateTime startsAt,
     required String reason,
     String paymentMethod = 'Pay at clinic',
+  }) => _create(
+    token: token,
+    startsAt: startsAt,
+    reason: reason,
+    paymentMethod: paymentMethod,
+  );
+
+  Future<Map<String, dynamic>> createWithWallet({
+    required String token,
+    required DateTime startsAt,
+    required String reason,
+    required int amountPaise,
+  }) => _create(
+    token: token,
+    startsAt: startsAt,
+    reason: reason,
+    paymentMethod: 'Wallet',
+    walletAmountPaise: amountPaise,
+  );
+
+  Future<Map<String, dynamic>> _create({
+    required String token,
+    required DateTime startsAt,
+    required String reason,
+    required String paymentMethod,
+    int? walletAmountPaise,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.patientAppointments,
@@ -93,6 +119,7 @@ class PatientAppointmentApi {
         'starts_at': startsAt.toUtc().toIso8601String(),
         'reason': reason,
         'payment_method': paymentMethod,
+        'wallet_amount_paise': ?walletAmountPaise,
       },
       options: _authorized(token),
     );

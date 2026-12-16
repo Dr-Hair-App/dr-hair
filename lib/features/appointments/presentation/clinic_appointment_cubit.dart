@@ -165,12 +165,19 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
     }
     try {
       if (replacingId == null) {
-        final res = await api.create(
-          token: activeToken,
-          startsAt: startsAt,
-          reason: reason.trim(),
-          paymentMethod: paymentMethod,
-        );
+        final res = paymentMethod == 'Wallet'
+            ? await api.createWithWallet(
+                token: activeToken,
+                startsAt: startsAt,
+                reason: reason.trim(),
+                amountPaise: (consultationFee ?? 0) * 100,
+              )
+            : await api.create(
+                token: activeToken,
+                startsAt: startsAt,
+                reason: reason.trim(),
+                paymentMethod: paymentMethod,
+              );
         final createdApt = ClinicAppointment.fromJson(res);
         if (createdApt != null) {
           emit([createdApt, ...state.where((i) => i.id != createdApt.id)]);

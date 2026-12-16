@@ -75,6 +75,7 @@ dependencies:
   flutter_cashfree_pg_sdk: ^2.4.0
   geolocator: ^14.0.1
   geocoding: ^5.0.1
+  lottie: ^3.8.2
 
 dev_dependencies:
   flutter_test:
@@ -108,6 +109,7 @@ flutter:
     - assets/images/
     - assets/images/hair_assessment/
     - assets/icons/
+    - assets/animations/
     - assets/fonts/noto/
     - assets/env.testing
 

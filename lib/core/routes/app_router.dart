@@ -1,3 +1,10 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../features/rewards/data/rewards_api.dart';
+import '../../features/rewards/presentation/rewards_cubit.dart';
+import '../../features/rewards/presentation/rewards_view.dart';
+import '../../features/rewards/presentation/wallet_view.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -180,6 +187,26 @@ class AppRouter {
         },
       ),
       GoRoute(
+        path: RouteNames.rewardsWallet,
+        builder: (context, state) => _authenticatedRoute(
+          state,
+          BlocProvider(
+            create: (_) => RewardsCubit(RewardsApi())..refresh(),
+            child: const WalletView(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.referralRewards,
+        builder: (context, state) => _authenticatedRoute(
+          state,
+          BlocProvider(
+            create: (_) => RewardsCubit(RewardsApi())..refresh(),
+            child: const RewardsView(),
+          ),
+        ),
+      ),
+      GoRoute(
         path: RouteNames.updateProfile,
         builder: (context, state) =>
             _authenticatedRoute(state, const UpdateProfileView()),
@@ -201,10 +228,18 @@ class AppRouter {
       ),
       GoRoute(
         path: RouteNames.cart,
-        builder: (context, state) => _authenticatedRoute(
-          state,
-          CartView(initialItems: state.extra as List<Map<String, dynamic>>?),
-        ),
+        builder: (context, state) {
+          final extra = state.extra;
+          return _authenticatedRoute(
+            state,
+            CartView(
+              initialItems: extra is List<Map<String, dynamic>> ? extra : null,
+              initialCouponCode: extra is ({String giftCode})
+                  ? extra.giftCode
+                  : null,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: RouteNames.notifications,
@@ -298,8 +333,17 @@ class AppRouter {
       ),
       GoRoute(
         path: RouteNames.checkout,
-        builder: (context, state) =>
-            _authenticatedRoute(state, const CheckoutView()),
+        builder: (context, state) {
+          final extra = state.extra;
+          return _authenticatedRoute(
+            state,
+            CheckoutView(
+              couponCode: extra is ({String? couponCode})
+                  ? extra.couponCode
+                  : null,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: RouteNames.products,

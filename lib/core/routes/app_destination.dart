@@ -158,6 +158,8 @@ class AppDestination {
     RouteNames.profile,
     RouteNames.settings,
     RouteNames.updateProfile,
+    RouteNames.rewardsWallet,
+    RouteNames.referralRewards,
     RouteNames.treatmentDetails,
     RouteNames.cart,
     RouteNames.notifications,

@@ -60,6 +60,29 @@ void main() {
       expect(find.text('₹1848'), findsWidgets);
     });
 
+    testWidgets('prefills a gift and waits for Apply before validation', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CartView(
+            initialItems: _cartItems(),
+            initialCouponCode: 'FIRSTDR',
+            remoteDataSource: _CouponApi(),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'FIRSTDR',
+      );
+      expect(find.text('FIRSTDR applied. ₹200 saved.'), findsNothing);
+      await tester.ensureVisible(find.text('Apply'));
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('FIRSTDR applied. ₹200 saved.'), findsOneWidget);
+    });
+
     testWidgets('renders the API-empty state with explore action', (
       tester,
     ) async {

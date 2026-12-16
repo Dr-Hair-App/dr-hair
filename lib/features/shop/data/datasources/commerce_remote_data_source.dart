@@ -67,6 +67,7 @@ class CommerceRemoteDataSource {
     required List<Map<String, dynamic>> items,
     String paymentGateway = 'cod',
     String? couponCode,
+    bool useWallet = false,
     String? shippingQuoteId,
   }) async {
     final headers = await _buildHeaders(token: token);
@@ -75,6 +76,7 @@ class CommerceRemoteDataSource {
     final body = <String, dynamic>{
       'items': items,
       'payment_gateway': paymentGateway,
+      if (useWallet) 'use_wallet': true,
     };
     if (addressId != null && addressId.isNotEmpty) {
       body['address_id'] = addressId;

@@ -15,8 +15,14 @@ import '../viewmodels/cart_cubit.dart';
 class CartView extends StatefulWidget {
   final List<Map<String, dynamic>>? initialItems;
   final CartRemoteDataSource? remoteDataSource;
+  final String? initialCouponCode;
 
-  const CartView({super.key, this.initialItems, this.remoteDataSource});
+  const CartView({
+    super.key,
+    this.initialItems,
+    this.remoteDataSource,
+    this.initialCouponCode,
+  });
 
   @override
   State<CartView> createState() => _CartViewState();
@@ -50,6 +56,7 @@ class _CartViewState extends State<CartView> {
   @override
   void initState() {
     super.initState();
+    _couponController.text = widget.initialCouponCode ?? '';
     _localItems = widget.initialItems != null
         ? List<Map<String, dynamic>>.from(
             widget.initialItems!.map((item) => Map<String, dynamic>.from(item)),
@@ -925,7 +932,12 @@ class _CartViewState extends State<CartView> {
                   borderRadius: BorderRadius.circular(22),
                   onPressed: () {
                     HapticFeedback.lightImpact();
-                    context.push(RouteNames.checkout);
+                    context.push(
+                      RouteNames.checkout,
+                      extra: (
+                        couponCode: _couponApplied ? _appliedCouponCode : null,
+                      ),
+                    );
                   },
                 ),
               ),

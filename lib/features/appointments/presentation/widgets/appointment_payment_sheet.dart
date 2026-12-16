@@ -9,6 +9,7 @@ import '../../../../core/payment/cashfree_payment_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../data/patient_appointment_api.dart';
+import '../../../rewards/data/rewards_api.dart';
 
 class AppointmentPaymentResult {
   final int amount;
@@ -99,7 +100,17 @@ class AppointmentPaymentSheet extends StatefulWidget {
 class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
   late String _selectedMethod;
   bool _isProcessing = false;
+  WalletSnapshot? _wallet;
   String? _errorMessage;
+
+  Future<void> _loadWallet() async {
+    try {
+      final wallet = await RewardsApi().wallet();
+      if (mounted) setState(() => _wallet = wallet);
+    } catch (_) {
+      // Cashfree and clinic payment options remain available.
+    }
+  }
 
   Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
@@ -109,6 +120,9 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
   void initState() {
     super.initState();
     tz_data.initializeTimeZones();
+    if (widget.fee > 0 && widget.patientToken?.isNotEmpty == true) {
+      _loadWallet();
+    }
     final canOnline = widget.onlinePayEnabled && widget.fee > 0;
     final canClinic = widget.payAtClinicEnabled;
     if (widget.fee <= 0) {
@@ -326,6 +340,18 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                     badge: 'Pay Later',
                   ),
                 ],
+              ],
+
+              if (_wallet?.enabled == true &&
+                  widget.fee > 0 &&
+                  _wallet!.balance >= widget.fee * 100) ...[
+                const SizedBox(height: 8),
+                _buildPaymentOption(
+                  id: 'Wallet',
+                  title: 'Pay with wallet',
+                  subtitle: '${walletAmount(_wallet!.balance)} available',
+                  icon: LucideIcons.walletCards,
+                ),
               ],
 
               if (_errorMessage != null) ...[
@@ -609,6 +635,18 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
   }
 
   Future<void> _handlePayment() async {
+    if (_selectedMethod == 'Wallet') {
+      Navigator.pop(
+        context,
+        AppointmentPaymentResult(
+          amount: widget.fee,
+          paymentMethod: 'Wallet',
+          paymentStatus: 'Paid',
+          transactionId: '',
+        ),
+      );
+      return;
+    }
     setState(() {
       _isProcessing = true;
       _errorMessage = null;

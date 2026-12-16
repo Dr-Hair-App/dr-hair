@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:dr_hair/core/routes/route_names.dart';
 import 'package:dr_hair/features/app_config/data/app_config_repository.dart';
 import 'package:dr_hair/features/app_config/presentation/viewmodels/app_config_cubit.dart';
 import 'package:dr_hair/features/app_config/presentation/viewmodels/app_config_state.dart';
@@ -42,6 +44,42 @@ class _MockCompletedHairTestCubit extends HairTestCubit {
 }
 
 void main() {
+  testWidgets('Profile opens each rewards route and preserves Back', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: ProfileView()),
+        ),
+        GoRoute(
+          path: RouteNames.rewardsWallet,
+          builder: (_, _) => const Scaffold(body: Text('Wallet route')),
+        ),
+        GoRoute(
+          path: RouteNames.referralRewards,
+          builder: (_, _) => const Scaffold(body: Text('Referral route')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wallet route'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Refer & Get Gift'));
+    await tester.pumpAndSettle();
+    expect(find.text('Referral route'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Your profile'), findsOneWidget);
+  });
+
   testWidgets('ProfileView renders patient details and available care flows', (
     tester,
   ) async {

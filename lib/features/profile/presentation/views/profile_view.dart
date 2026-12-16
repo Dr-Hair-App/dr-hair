@@ -144,6 +144,31 @@ class ProfileView extends StatelessWidget {
           _buildPatientCard(context),
           const SizedBox(height: 16),
           _buildSectionHeader(
+            title: 'REWARDS',
+            subtitle: 'Shop gifts and referrals',
+          ),
+          const SizedBox(height: 10),
+          _buildGroupedCard([
+            _ProfileMenuTile(
+              icon: LucideIcons.wallet,
+              iconColor: AppColors.primary,
+              iconBgColor: AppColors.primary5,
+              title: 'Wallet',
+              subtitle: 'View wallet balance and transactions',
+              onTap: () => context.push(RouteNames.rewardsWallet),
+            ),
+            _ProfileMenuTile(
+              icon: LucideIcons.gift,
+              iconColor: AppColors.primary,
+              iconBgColor: AppColors.primary5,
+              title: 'Refer & Get Gift',
+              subtitle: 'Invite a friend or apply a referral code',
+              onTap: () => context.push(RouteNames.referralRewards),
+              showDivider: false,
+            ),
+          ]),
+          const SizedBox(height: 16),
+          _buildSectionHeader(
             title: 'YOUR CARE',
             subtitle: 'The tools for your hair health journey',
           ),

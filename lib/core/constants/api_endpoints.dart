@@ -10,6 +10,8 @@ class ApiEndpoints {
   /// Set by widget tests before the app is pumped to keep smoke tests off any
   /// configured real backend. Production code should use build-time/env URLs.
   static String? testOverride;
+  static const patientRewards = '/api/v1/patient/rewards';
+  static const patientReferral = '$patientRewards/referral';
 
   static String get baseUrl => backendBaseUrl;
 
