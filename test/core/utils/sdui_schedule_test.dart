@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../../lib/core/utils/sdui_schedule.dart';
+import 'package:dr_hair/core/utils/sdui_schedule.dart';
 
 void main() {
   test('date-only schedules use UTC and preserve explicit offsets', () {
