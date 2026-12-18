@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
@@ -17,6 +18,8 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
+import '../../../../core/storage/app_local_cache.dart';
+import '../../../../core/utils/sdui_overlay_event_bus.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
 import '../../../care/presentation/viewmodels/care_state.dart';
 import '../../../hair_test/presentation/viewmodels/hair_test_cubit.dart';
@@ -35,6 +38,7 @@ import '../../../app_config/presentation/viewmodels/app_config_state.dart';
 import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../../reviews/data/datasources/review_remote_data_source.dart';
 import '../../../reviews/data/models/review_model.dart';
+import '../../../reviews/presentation/widgets/google_reviews_section.dart';
 import '../../domain/models/home_action_card.dart';
 import '../viewmodels/home_journey_selector.dart';
 import '../viewmodels/home_summary_cubit.dart';
@@ -76,6 +80,7 @@ class _HomeViewState extends State<HomeView> {
   Future<List<VideoStoryModel>>? _videoStoriesFuture;
   Future<List<ProductItem>>? _productsFuture;
   Future<List<ReviewModel>>? _reviewsFuture;
+  Future<GoogleReviewsPayload>? _googleReviewsFuture;
   Future<List<ContentItem>>? _tipsFuture;
   Future<List<ContentItem>>? _faqsFuture;
   Future<List<ContentItem>>? _bannersFuture;
@@ -85,6 +90,11 @@ class _HomeViewState extends State<HomeView> {
   bool? _videosEnabled;
   bool? _shopEnabled;
   bool? _reviewsEnabled;
+  List<ContentItem> _sduiOverlays = const [];
+  final Set<String> _shownSduiThisSession = <String>{};
+  StreamSubscription<String>? _sduiEventSubscription;
+  bool _homeOverlayCheckQueued = false;
+  bool _sduiOverlayShowing = false;
 
   void _fetchVideoStories() {
     _videoStoriesFuture = widget.videoRepository == null && _isTestExecution
@@ -116,10 +126,14 @@ class _HomeViewState extends State<HomeView> {
   void _fetchReviews() {
     if (widget.reviewDataSource != null) {
       _reviewsFuture = widget.reviewDataSource!.getReviews();
+      _googleReviewsFuture = widget.reviewDataSource!.getGoogleReviews();
     } else {
       _reviewsFuture = _isTestExecution
           ? Future.value(const <ReviewModel>[])
           : ReviewRemoteDataSource().getReviews();
+      _googleReviewsFuture = _isTestExecution
+          ? Future.value(GoogleReviewsPayload.empty())
+          : ReviewRemoteDataSource().getGoogleReviews();
     }
   }
 
@@ -136,7 +150,7 @@ class _HomeViewState extends State<HomeView> {
       targetPlatform: defaultTargetPlatform,
     );
     final Future<List<ContentItem>> content = _contentApi
-        .getPublishedHomeContent(platform: platform)
+        .getPublishedHomeContent(platform: platform, forceRefresh: forceRefresh)
         .then<List<ContentItem>>((items) async {
           if (items != null) return items;
           return _contentApi.getPublishedContent(
@@ -147,6 +161,26 @@ class _HomeViewState extends State<HomeView> {
             forceRefresh: forceRefresh,
           );
         });
+    content
+        .then((items) {
+          if (!mounted) return;
+          _sduiOverlays = items
+              .where((item) {
+                final type = item.type.trim().toLowerCase();
+                return type == 'dialog' || type == 'bottom_sheet';
+              })
+              .toList(growable: false);
+          if (_homeOverlayCheckQueued) return;
+          _homeOverlayCheckQueued = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _homeOverlayCheckQueued = false;
+            if (mounted) {
+              unawaited(_showMatchingSduiOverlay(triggerType: 'home_entry'));
+              SduiOverlayEventBus.emit('home.entered');
+            }
+          });
+        })
+        .catchError((Object _) {});
     _tipsFuture = content.then(
       (items) => items
           .where((item) => item.type.trim().toLowerCase() == 'tip')
@@ -174,7 +208,9 @@ class _HomeViewState extends State<HomeView> {
   }
 
   void _syncOptionalHomeRequests(AppConfigState? config, {bool force = false}) {
-    if (!_homeContentLoaded) _loadHomeContent(forceRefresh: true);
+    if (!_homeContentLoaded) {
+      _loadHomeContent(forceRefresh: widget.contentApi != null ? true : force);
+    }
     // The root config cubit serves cached flags immediately, then revalidates.
     // Wait for that first load when no cached flags exist so disabled sections
     // do not issue avoidable Worker requests during startup.
@@ -199,6 +235,7 @@ class _HomeViewState extends State<HomeView> {
       _fetchReviews();
     } else if (!reviewsEnabled && _reviewsEnabled != false) {
       _reviewsFuture = Future.value(const <ReviewModel>[]);
+      _googleReviewsFuture = Future.value(GoogleReviewsPayload.empty());
     }
 
     _videosEnabled = videosEnabled;
@@ -219,6 +256,11 @@ class _HomeViewState extends State<HomeView> {
   void initState() {
     super.initState();
     _contentApi = widget.contentApi ?? ContentApi();
+    _sduiEventSubscription = SduiOverlayEventBus.events.listen((eventKey) {
+      unawaited(
+        _showMatchingSduiOverlay(triggerType: 'app_event', eventKey: eventKey),
+      );
+    });
   }
 
   @override
@@ -236,7 +278,190 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   void dispose() {
+    unawaited(_sduiEventSubscription?.cancel());
     super.dispose();
+  }
+
+  bool _matchesSduiAudience(String? audience) {
+    final normalized = audience?.trim() ?? 'all';
+    if (normalized.isEmpty || normalized == 'all') return true;
+    try {
+      if (normalized == 'assessment_pending') {
+        final hairState = context.read<HairTestCubit>().state;
+        return !hairState.isCompleted && !hairState.isSubmitted;
+      }
+      if (normalized == 'assessment_completed') {
+        final hairState = context.read<HairTestCubit>().state;
+        return hairState.isCompleted || hairState.isSubmitted;
+      }
+      if (normalized == 'no_orders') {
+        final careState = context.read<CareCubit>().state;
+        return careState.orders.isEmpty;
+      }
+    } catch (_) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _showMatchingSduiOverlay({
+    required String triggerType,
+    String? eventKey,
+  }) async {
+    if (!mounted || _sduiOverlays.isEmpty || _sduiOverlayShowing) return;
+    _sduiOverlayShowing = true;
+    final now = DateTime.now();
+    try {
+      for (final item in _sduiOverlays) {
+        final metadata = item.metadata;
+        final configuredTrigger =
+            metadata['triggerType']?.toString() ?? 'home_entry';
+        if (configuredTrigger != triggerType) continue;
+        if (triggerType == 'app_event' &&
+            metadata['triggerValue'] != eventKey) {
+          continue;
+        }
+        if (!_matchesSduiAudience(metadata['targetAudience']?.toString())) {
+          continue;
+        }
+        final startsAt = DateTime.tryParse(
+          metadata['startsAt']?.toString() ?? '',
+        );
+        final rawEnd = metadata['endsAt']?.toString() ?? '';
+        final parsedEnd = DateTime.tryParse(rawEnd);
+        final end = parsedEnd == null
+            ? null
+            : RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEnd)
+            ? parsedEnd.add(const Duration(days: 1))
+            : parsedEnd;
+        if ((startsAt != null && now.isBefore(startsAt)) ||
+            (end != null && !now.isBefore(end))) {
+          continue;
+        }
+        if (metadata['enabled'] == false || metadata['dismissed'] == true) {
+          continue;
+        }
+        if (_shownSduiThisSession.contains(item.id)) continue;
+        final frequencyCap = metadata['frequencyCap']?.toString() ?? 'session';
+        final dayKey =
+            'sdui_daily_${item.id}_${now.year}-${now.month}-${now.day}';
+        if (frequencyCap == 'daily' &&
+            AppLocalCache.instance.containsKey(dayKey)) {
+          continue;
+        }
+        final animation = metadata['animation'] is Map
+            ? Map<String, dynamic>.from(metadata['animation'] as Map)
+            : const <String, dynamic>{};
+        final delay =
+            (animation['delayMs'] is num
+                    ? (animation['delayMs'] as num).toInt()
+                    : 0)
+                .clamp(0, 1500);
+        if (delay > 0) {
+          await Future<void>.delayed(Duration(milliseconds: delay));
+        }
+        if (!mounted) return;
+        _shownSduiThisSession.add(item.id);
+        if (frequencyCap == 'daily') {
+          await AppLocalCache.instance.put(dayKey, true);
+        }
+        await _presentSduiOverlay(item, animation);
+        return;
+      }
+    } finally {
+      _sduiOverlayShowing = false;
+    }
+  }
+
+  Future<void> _presentSduiOverlay(
+    ContentItem item,
+    Map<String, dynamic> animation,
+  ) async {
+    if (!mounted) return;
+    final preset = animation['preset']?.toString() ?? 'fade_slide';
+    final durationMs =
+        (animation['durationMs'] is num
+                ? (animation['durationMs'] as num).toInt()
+                : 320)
+            .clamp(0, 1200);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Duration(milliseconds: durationMs);
+    final metadata = item.metadata;
+    final dismissible = metadata['dismissible'] != false;
+    final isSheet = item.type.trim().toLowerCase() == 'bottom_sheet';
+    final destination = AppDestination.fromBannerRoute(item.actionUrl);
+    void onAction(BuildContext overlayContext) {
+      Navigator.of(overlayContext).pop();
+      final location = destination?.location;
+      if (location != null && mounted) context.go(location);
+    }
+
+    if (isSheet) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: dismissible,
+        enableDrag: dismissible,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => _SduiOverlayCard(
+          item: item,
+          metadata: metadata,
+          animationPreset: preset,
+          duration: duration,
+          onAction: () => onAction(sheetContext),
+        ),
+      );
+      return;
+    }
+
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: dismissible,
+      barrierLabel: 'Dismiss ${item.title}',
+      barrierColor: Colors.black54,
+      transitionDuration: duration,
+      pageBuilder: (dialogContext, _, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: _SduiOverlayCard(
+            item: item,
+            metadata: metadata,
+            animationPreset: preset,
+            duration: duration,
+            onAction: () => onAction(dialogContext),
+          ),
+        ),
+      ),
+      transitionBuilder: (dialogContext, animationValue, _, child) {
+        final curved = CurvedAnimation(
+          parent: animationValue,
+          curve: Curves.easeOutCubic,
+        );
+        return switch (preset) {
+          'none' => child,
+          'fade' => FadeTransition(opacity: curved, child: child),
+          'scale' => ScaleTransition(
+            scale: Tween<double>(begin: .94, end: 1).animate(curved),
+            child: FadeTransition(opacity: curved, child: child),
+          ),
+          'slide_up' => SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, .08),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+          _ => SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, .05),
+              end: Offset.zero,
+            ).animate(curved),
+            child: FadeTransition(opacity: curved, child: child),
+          ),
+        };
+      },
+    );
   }
 
   Widget _revealSection(int _, Widget child) => RepaintBoundary(child: child);
@@ -910,6 +1135,10 @@ class _HomeViewState extends State<HomeView> {
     final defaults = isHero ? heroDefaults : cardDefaults;
     final layers = <String, Map<String, dynamic>>{
       for (final id in defaults.keys) id: _bannerLayer(item, id, defaults[id]!),
+      for (final id in ['extra1', 'extra2', 'extra3'])
+        if (_bannerLayer(item, id, const {})['kind'] == 'text' ||
+            _bannerLayer(item, id, const {})['kind'] == 'image')
+          id: _bannerLayer(item, id, const {}),
     };
     double layerNumber(String id, String key, double fallback) {
       final value = layers[id]?[key];
@@ -921,15 +1150,50 @@ class _HomeViewState extends State<HomeView> {
           ..sort(
             (a, b) => layerNumber(a, 'z', 0).compareTo(layerNumber(b, 'z', 0)),
           );
+    final appearance = item.metadata['appearance'] is Map
+        ? Map<String, dynamic>.from(item.metadata['appearance'] as Map)
+        : const <String, dynamic>{};
+    double appearanceNumber(
+      String key,
+      double fallback,
+      double min,
+      double max,
+    ) =>
+        (appearance[key] is num
+                ? (appearance[key] as num).toDouble()
+                : fallback)
+            .clamp(min, max)
+            .toDouble();
+    final fillOpacity = appearanceNumber('fillOpacity', 100, 0, 100) / 100;
+    final cornerRadius = appearanceNumber('cornerRadius', 0, 0, 48);
+    final strokeWidth = appearanceNumber('strokeWidth', 0, 0, 12);
+    final strokeColor = _bannerColor(
+      appearance['strokeColor'],
+      AppColors.primaryDark,
+    );
+    final shadowOpacity = appearanceNumber('shadowOpacity', 0, 0, 100) / 100;
+    final shadowColor = _bannerColor(
+      appearance['shadowColor'],
+      AppColors.primaryDark,
+    );
+    final bannerRadius = cornerRadius > 0
+        ? BorderRadius.circular(cornerRadius)
+        : isHero
+        ? const BorderRadius.only(
+            bottomLeft: Radius.circular(36),
+            bottomRight: Radius.circular(36),
+          )
+        : BorderRadius.circular(18);
     final background = _bannerColor(
       item.metadata['backgroundColor'],
       const Color(0xFFFFF7ED),
-    );
+    ).withValues(alpha: fillOpacity);
     final backgroundEnd = _bannerColor(
       item.metadata['backgroundColorEnd'],
       const Color(0xFFFDE68A),
-    );
-    final backgroundType = item.metadata['backgroundType']?.toString() ?? 'solid';
+    ).withValues(alpha: fillOpacity);
+    final backgroundType =
+        item.metadata['backgroundType']?.toString() ?? 'solid';
     final gradientAngle =
         (item.metadata['gradientAngle'] is num
                 ? (item.metadata['gradientAngle'] as num).toDouble()
@@ -949,16 +1213,16 @@ class _HomeViewState extends State<HomeView> {
             .clamp(0.0, 1.0);
     final centerX =
         ((item.metadata['gradientCenterX'] is num
-                    ? (item.metadata['gradientCenterX'] as num).toDouble()
-                    : 50.0) /
-                50.0) -
-            1.0;
+                ? (item.metadata['gradientCenterX'] as num).toDouble()
+                : 50.0) /
+            50.0) -
+        1.0;
     final centerY =
         ((item.metadata['gradientCenterY'] is num
-                    ? (item.metadata['gradientCenterY'] as num).toDouble()
-                    : 50.0) /
-                50.0) -
-            1.0;
+                ? (item.metadata['gradientCenterY'] as num).toDouble()
+                : 50.0) /
+            50.0) -
+        1.0;
     Gradient? bannerGradient;
     if (backgroundType == 'linear') {
       final rad = (gradientAngle - 90.0) * math.pi / 180.0;
@@ -1036,9 +1300,36 @@ class _HomeViewState extends State<HomeView> {
     };
     final destination = AppDestination.fromBannerRoute(item.actionUrl);
     final targetLocation = destination?.location;
+    final bannerAnimation = item.metadata['animation'] is Map
+        ? Map<String, dynamic>.from(item.metadata['animation'] as Map)
+        : const <String, dynamic>{};
 
     Widget renderLayer(String id) {
       final layer = layers[id]!;
+      final typography = item.metadata['typography'];
+      if (id.startsWith('extra')) {
+        if (layer['kind'] == 'image') {
+          final url = layer['src']?.toString().trim() ?? '';
+          if (!url.startsWith('https://')) return const SizedBox.shrink();
+          return CustomCachedImage(
+            imageUrl: url,
+            fit: layer['fit'] == 'cover' ? BoxFit.cover : BoxFit.contain,
+            borderRadius: 0,
+            errorWidget: const SizedBox.expand(),
+          );
+        }
+        return Text(
+          layer['text']?.toString() ?? '',
+          overflow: TextOverflow.clip,
+          style: _sduiTextStyle(
+            TextStyle(
+              color: _bannerColor(layer['color'], AppColors.primaryDark),
+            ),
+            typography,
+            id,
+          ),
+        );
+      }
 
       switch (id) {
         case 'image':
@@ -1070,19 +1361,21 @@ class _HomeViewState extends State<HomeView> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: badgeBgColor,
-                border: Border.all(
-                  color: badgeFgColor.withValues(alpha: .2),
-                ),
+                border: Border.all(color: badgeFgColor.withValues(alpha: .2)),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 badge,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: badgeFgColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                style: _sduiTextStyle(
+                  TextStyle(
+                    color: badgeFgColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  typography,
+                  'badge',
                 ),
               ),
             ),
@@ -1108,16 +1401,20 @@ class _HomeViewState extends State<HomeView> {
             alignment: topAlignment,
             child: Text.rich(
               TextSpan(
-                style: TextStyle(
-                  color: titleColor,
-                  fontSize: isHero ? 16 : 18,
-                  fontWeight: FontWeight.w700,
-                  height: 1.16,
-                  letterSpacing: -.3,
+                style: _sduiTextStyle(
+                  TextStyle(
+                    color: titleColor,
+                    fontSize: isHero ? 16 : 18,
+                    fontWeight: FontWeight.w700,
+                    height: 1.16,
+                    letterSpacing: -.3,
+                  ),
+                  typography,
+                  'title',
                 ),
                 children: spans,
               ),
-              textAlign: alignment,
+              textAlign: _sduiTextAlign(typography, 'title', alignment),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1129,13 +1426,13 @@ class _HomeViewState extends State<HomeView> {
             alignment: topAlignment,
             child: Text(
               text,
-              textAlign: alignment,
+              textAlign: _sduiTextAlign(typography, 'subtitle', alignment),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: subtitleColor,
-                fontSize: 12,
-                height: 1.3,
+              style: _sduiTextStyle(
+                TextStyle(color: subtitleColor, fontSize: 12, height: 1.3),
+                typography,
+                'subtitle',
               ),
             ),
           );
@@ -1168,19 +1465,19 @@ class _HomeViewState extends State<HomeView> {
                           label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: ctaFgColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                          style: _sduiTextStyle(
+                            TextStyle(
+                              color: ctaFgColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            typography,
+                            'cta',
                           ),
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(
-                        LucideIcons.arrowRight,
-                        size: 12,
-                        color: ctaFgColor,
-                      ),
+                      Icon(LucideIcons.arrowRight, size: 12, color: ctaFgColor),
                     ],
                   ),
                 ),
@@ -1195,79 +1492,115 @@ class _HomeViewState extends State<HomeView> {
     final canvas = SizedBox(
       width: double.infinity,
       height: height,
-      child: ClipRRect(
-        borderRadius: isHero
-            ? const BorderRadius.only(
-                bottomLeft: Radius.circular(36),
-                bottomRight: Radius.circular(36),
-              )
-            : BorderRadius.circular(18),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: bannerGradient == null ? background : null,
-            gradient: bannerGradient,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final canvasHeight = constraints.maxHeight;
-              Widget buildPositionedLayer(String id) => Positioned(
-                left: width * layerNumber(id, 'x', 0) / 100,
-                top: canvasHeight * layerNumber(id, 'y', 0) / 100,
-                width: width * layerNumber(id, 'width', 100) / 100,
-                height: canvasHeight * layerNumber(id, 'height', 100) / 100,
-                child: renderLayer(id),
-              );
-              final layersBeforeScrim = isHero
-                  ? layerKeys
-                  : layerKeys
-                        .where((id) {
-                          final z = layerNumber(id, 'z', 0);
-                          return z < 1 || (z == 1 && id == 'image');
-                        })
-                        .toList(growable: false);
-              final layersAfterScrim = isHero
-                  ? const <String>[]
-                  : layerKeys
-                        .where((id) {
-                          final z = layerNumber(id, 'z', 0);
-                          return z > 1 || (z == 1 && id != 'image');
-                        })
-                        .toList(growable: false);
-              return Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  for (final id in layersBeforeScrim) buildPositionedLayer(id),
-                  if (!isHero)
-                    Positioned.fill(
-                      key: const ValueKey('home_card_scrim'),
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: .52),
-                              ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: bannerRadius,
+          boxShadow: shadowOpacity > 0
+              ? [
+                  BoxShadow(
+                    color: shadowColor.withValues(alpha: shadowOpacity),
+                    blurRadius: appearanceNumber('shadowBlur', 0, 0, 48),
+                    offset: Offset(0, appearanceNumber('shadowY', 4, -24, 24)),
+                  ),
+                ]
+              : null,
+        ),
+        child: ClipRRect(
+          borderRadius: bannerRadius,
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: bannerRadius,
+              border: strokeWidth > 0
+                  ? Border.all(color: strokeColor, width: strokeWidth)
+                  : null,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: bannerGradient == null ? background : null,
+                gradient: bannerGradient,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final canvasHeight = constraints.maxHeight;
+                  Widget buildPositionedLayer(String id) => Positioned(
+                    left: width * layerNumber(id, 'x', 0) / 100,
+                    top: canvasHeight * layerNumber(id, 'y', 0) / 100,
+                    width: width * layerNumber(id, 'width', 100) / 100,
+                    height: canvasHeight * layerNumber(id, 'height', 100) / 100,
+                    child: _sduiLayerWidget(
+                      renderLayer(id),
+                      item.metadata['typography'],
+                      id,
+                    ),
+                  );
+                  final layersBeforeScrim = isHero
+                      ? layerKeys
+                      : layerKeys
+                            .where((id) {
+                              final z = layerNumber(id, 'z', 0);
+                              return z < 1 || (z == 1 && id == 'image');
+                            })
+                            .toList(growable: false);
+                  final layersAfterScrim = isHero
+                      ? const <String>[]
+                      : layerKeys
+                            .where((id) {
+                              final z = layerNumber(id, 'z', 0);
+                              return z > 1 || (z == 1 && id != 'image');
+                            })
+                            .toList(growable: false);
+                  return Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      for (final id in layersBeforeScrim)
+                        buildPositionedLayer(id),
+                      if (!isHero)
+                        Positioned.fill(
+                          key: const ValueKey('home_card_scrim'),
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Colors.black.withValues(alpha: .52),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  for (final id in layersAfterScrim) buildPositionedLayer(id),
-                ],
-              );
-            },
+                      for (final id in layersAfterScrim)
+                        buildPositionedLayer(id),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
     );
-    if (isHero) return canvas;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: canvas,
+    final bannerCard = isHero
+        ? canvas
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: canvas,
+          );
+    return _SduiBannerEntrance(
+      key: ValueKey<String>('banner-motion-${item.id}'),
+      preset: bannerAnimation['preset']?.toString() ?? 'none',
+      durationMs: bannerAnimation['durationMs'] is num
+          ? (bannerAnimation['durationMs'] as num).toInt().clamp(0, 1200)
+          : 0,
+      delayMs: bannerAnimation['delayMs'] is num
+          ? (bannerAnimation['delayMs'] as num).toInt().clamp(0, 1500)
+          : 0,
+      child: bannerCard,
     );
   }
 
@@ -2552,7 +2885,7 @@ class _HomeViewState extends State<HomeView> {
               ),
               const SizedBox(width: 8),
               AppButton(
-                height: 45,
+                height: 40,
                 text: compact ? 'Book' : 'Book visit',
                 textStyle: TextStyle(
                   color: Colors.white,
@@ -2580,151 +2913,180 @@ class _HomeViewState extends State<HomeView> {
 
   // --- SECTION 10: REVIEWS ---
   Widget _buildReviewsSection(BuildContext context) {
-    return FutureBuilder<List<ReviewModel>>(
-      future: _reviewsFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: LinearProgressIndicator(minHeight: 2),
-          );
-        }
-        if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: TextButton.icon(
-              onPressed: () {
-                _fetchReviews();
-                if (mounted) setState(() {});
-              },
-              icon: const Icon(LucideIcons.refreshCw, size: 16),
-              label: const Text('Reviews could not load. Tap to retry.'),
-            ),
-          );
-        }
-        final reviews = snapshot.data ?? const <ReviewModel>[];
-        if (reviews.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Voices of Success',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () => context.push(RouteNames.reviews),
-                    child: const Text(
-                      'All Reviews',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FutureBuilder<GoogleReviewsPayload>(
+          future: _googleReviewsFuture,
+          builder: (context, googleSnapshot) {
+            if (googleSnapshot.connectionState == ConnectionState.waiting) {
+              return const Padding(
+                padding: EdgeInsets.only(bottom: 20),
+                child: _HomeReviewHorizontalSkeleton(),
+              );
+            }
+            final payload = googleSnapshot.data ?? GoogleReviewsPayload.empty();
+            if (payload.reviews.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: GoogleReviewsSection(
+                reviews: payload.reviews,
+                googleMapsUrl: payload.googleMapsUrl,
+                averageRating: payload.averageRating,
+                onViewAll: () => context.push(RouteNames.reviews),
               ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 175,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                scrollDirection: Axis.horizontal,
-                itemCount: reviews.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 16),
-                itemBuilder: (context, index) {
-                  final r = reviews[index];
-                  final initial = r.name.isNotEmpty ? r.name[0] : 'P';
-                  return Container(
-                    width: 280,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary5,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.primary100),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+            );
+          },
+        ),
+        FutureBuilder<List<ReviewModel>>(
+          future: _reviewsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const _HomeReviewHorizontalSkeleton();
+            }
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                child: TextButton.icon(
+                  onPressed: () {
+                    _fetchReviews();
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(LucideIcons.refreshCw, size: 16),
+                  label: const Text('Reviews could not load. Tap to retry.'),
+                ),
+              );
+            }
+            final reviews = snapshot.data ?? const <ReviewModel>[];
+            if (reviews.isEmpty) {
+              return const SizedBox.shrink();
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Voices of Success',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () => context.push(RouteNames.reviews),
+                        child: const Text(
+                          'All Reviews',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 175,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: reviews.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 16),
+                    itemBuilder: (context, index) {
+                      final r = reviews[index];
+                      final initial = r.name.isNotEmpty ? r.name[0] : 'P';
+                      return Container(
+                        width: 280,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary5,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.primary100),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CircleAvatar(
-                              radius: 18,
-                              backgroundColor: AppColors.primary,
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    r.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: AppColors.primary,
+                                  child: Text(
+                                    initial,
                                     style: const TextStyle(
-                                      fontSize: 14,
+                                      color: Colors.white,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryDark,
                                     ),
                                   ),
-                                  Row(
-                                    children: List.generate(
-                                      r.rating,
-                                      (i) => const Icon(
-                                        LucideIcons.star,
-                                        color: AppColors.starGold,
-                                        size: 14,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        r.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryDark,
+                                        ),
                                       ),
-                                    ),
+                                      Row(
+                                        children: List.generate(
+                                          r.rating,
+                                          (i) => const Icon(
+                                            LucideIcons.star,
+                                            color: AppColors.starGold,
+                                            size: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              r.comment,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.secondaryDark,
+                                height: 1.4,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          r.comment,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.secondaryDark,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -3017,6 +3379,543 @@ class _HomeViewState extends State<HomeView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+TextStyle _sduiTextStyle(TextStyle base, dynamic styles, String id) {
+  if (styles is! Map || styles[id] is! Map) return base;
+  final style = styles[id] as Map;
+  final size = style['size'];
+  final weight = switch (style['weight']) {
+    400 => FontWeight.w400,
+    500 => FontWeight.w500,
+    600 => FontWeight.w600,
+    700 => FontWeight.w700,
+    800 => FontWeight.w800,
+    _ => null,
+  };
+  return base.copyWith(
+    fontSize: size is num ? size.toDouble().clamp(10, 48).toDouble() : null,
+    fontWeight: weight,
+    fontStyle: style['italic'] == true ? FontStyle.italic : null,
+    fontFamily: switch (style['family']) {
+      'serif' => 'serif',
+      'monospace' => 'monospace',
+      _ => null,
+    },
+    height: style['lineHeight'] is num
+        ? (style['lineHeight'] as num).toDouble().clamp(1, 2.5).toDouble()
+        : null,
+    letterSpacing: style['letterSpacing'] is num
+        ? (style['letterSpacing'] as num).toDouble().clamp(-2, 8).toDouble()
+        : null,
+  );
+}
+
+TextAlign _sduiTextAlign(dynamic styles, String id, TextAlign fallback) {
+  final align = styles is Map && styles[id] is Map ? styles[id]['align'] : null;
+  return switch (align) {
+    'left' => TextAlign.left,
+    'center' => TextAlign.center,
+    'right' => TextAlign.right,
+    _ => fallback,
+  };
+}
+
+Widget _sduiLayerWidget(
+  Widget child,
+  dynamic styles,
+  String id, {
+  bool allowWidth = false,
+}) {
+  if (styles is! Map || styles[id] is! Map) return child;
+  final style = styles[id] as Map;
+  double number(String key, double fallback, double min, double max) =>
+      style[key] is num
+      ? (style[key] as num).toDouble().clamp(min, max).toDouble()
+      : fallback;
+  Widget result = child;
+  if (allowWidth && style['width'] is num) {
+    result = FractionallySizedBox(
+      widthFactor: number('width', 100, 20, 100) / 100,
+      alignment: Alignment.centerLeft,
+      child: result,
+    );
+  }
+  result = Transform.translate(
+    offset: Offset(
+      number('offsetX', 0, -100, 100),
+      number('offsetY', 0, -100, 100),
+    ),
+    child: Transform.rotate(
+      angle: number('rotation', 0, -180, 180) * math.pi / 180,
+      child: result,
+    ),
+  );
+  return Opacity(opacity: number('opacity', 100, 0, 100) / 100, child: result);
+}
+
+class _SduiOverlayCard extends StatelessWidget {
+  const _SduiOverlayCard({
+    required this.item,
+    required this.metadata,
+    required this.animationPreset,
+    required this.duration,
+    required this.onAction,
+  });
+
+  final ContentItem item;
+  final Map<String, dynamic> metadata;
+  final String animationPreset;
+  final Duration duration;
+  final VoidCallback onAction;
+
+  Color _color(dynamic value, Color fallback) {
+    if (value is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)) {
+      return fallback;
+    }
+    return Color(int.parse(value.substring(1), radix: 16) | 0xFF000000);
+  }
+
+  double _number(dynamic value, double fallback, double min, double max) =>
+      value is num ? value.toDouble().clamp(min, max).toDouble() : fallback;
+
+  Gradient? _gradient(Color start, double opacity) {
+    final type = metadata['backgroundType'];
+    if (type != 'linear' && type != 'radial') return null;
+    final end = _color(metadata['backgroundColorEnd'], start);
+    final a = _number(metadata['gradientStopStart'], 0, 0, 100) / 100;
+    final b = _number(metadata['gradientStopEnd'], 100, 0, 100) / 100;
+    final colors = [
+      start.withValues(alpha: opacity),
+      end.withValues(alpha: opacity),
+    ];
+    final stops = [a, b < a ? a : b];
+    if (type == 'radial') {
+      return RadialGradient(
+        center: Alignment(
+          _number(metadata['gradientCenterX'], 50, 0, 100) / 50 - 1,
+          _number(metadata['gradientCenterY'], 50, 0, 100) / 50 - 1,
+        ),
+        radius: .85,
+        colors: colors,
+        stops: stops,
+      );
+    }
+    final angle =
+        (_number(metadata['gradientAngle'], 135, 0, 360) - 90) * math.pi / 180;
+    return LinearGradient(
+      begin: Alignment(-math.cos(angle), -math.sin(angle)),
+      end: Alignment(math.cos(angle), math.sin(angle)),
+      colors: colors,
+      stops: stops,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final background = _color(metadata['backgroundColor'], Colors.white);
+    final foreground = _color(metadata['textColor'], AppColors.primaryDark);
+    final actionLabel =
+        (metadata['ctaText']?.toString().trim().isNotEmpty ?? false)
+        ? metadata['ctaText'].toString().trim()
+        : 'Continue';
+    final isSheet = item.type.trim().toLowerCase() == 'bottom_sheet';
+    final hidden = metadata['hiddenLayers'] is List
+        ? metadata['hiddenLayers'] as List
+        : const [];
+    final styles = metadata['typography'];
+    final extraLayers = metadata['extraLayers'] is Map
+        ? metadata['extraLayers'] as Map
+        : const {};
+    final sheetHeight = metadata['sheetHeightPercent'];
+    final appearance = metadata['appearance'] is Map
+        ? metadata['appearance'] as Map
+        : const {};
+    final opacity = _number(appearance['fillOpacity'], 100, 0, 100) / 100;
+    final gradient = _gradient(background, opacity);
+    final radius = _number(appearance['cornerRadius'], 0, 0, 48);
+    final borderRadius = BorderRadius.vertical(
+      top: Radius.circular(radius > 0 ? radius : (isSheet ? 24 : 20)),
+      bottom: Radius.circular(isSheet ? 0 : (radius > 0 ? radius : 20)),
+    );
+    final strokeWidth = _number(appearance['strokeWidth'], 0, 0, 12);
+    final shadowOpacity = _number(appearance['shadowOpacity'], 0, 0, 100) / 100;
+    const defaultOrder = [
+      'image',
+      'title',
+      'subtitle',
+      'message',
+      'extra1',
+      'extra2',
+      'extra3',
+      'cta',
+    ];
+    final rawOrder = metadata['layerOrder'];
+    final order = <String>{
+      if (rawOrder is List)
+        for (final id in rawOrder)
+          if (id is String && defaultOrder.contains(id)) id,
+      ...defaultOrder,
+    };
+    Widget renderLayer(String id) {
+      if (hidden.contains(id)) return const SizedBox.shrink();
+      switch (id) {
+        case 'image':
+          if (item.imageUrl.trim().isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: double.infinity,
+                height: 150,
+                child: CustomCachedImage(
+                  imageUrl: item.imageUrl,
+                  fit: BoxFit.cover,
+                  errorWidget: const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          );
+        case 'title':
+          return Text(
+            item.title,
+            textAlign: _sduiTextAlign(styles, id, TextAlign.start),
+            style: _sduiTextStyle(
+              TextStyle(
+                color: foreground,
+                fontSize: 21,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+              ),
+              styles,
+              id,
+            ),
+          );
+        case 'subtitle':
+          if (item.subtitle.trim().isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Text(
+              item.subtitle,
+              textAlign: _sduiTextAlign(styles, id, TextAlign.start),
+              style: _sduiTextStyle(
+                TextStyle(
+                  color: _color(
+                    metadata['subtitleColor'],
+                    foreground.withValues(alpha: .7),
+                  ),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                styles,
+                id,
+              ),
+            ),
+          );
+        case 'message':
+          if (item.content.trim().isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              item.content,
+              textAlign: _sduiTextAlign(styles, id, TextAlign.start),
+              style: _sduiTextStyle(
+                TextStyle(
+                  color: _color(
+                    metadata['messageColor'],
+                    foreground.withValues(alpha: .78),
+                  ),
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+                styles,
+                id,
+              ),
+            ),
+          );
+        case 'cta':
+          if (item.actionUrl.trim().isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 20),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _color(
+                    metadata['ctaColor'],
+                    AppColors.primary,
+                  ),
+                  foregroundColor: _color(
+                    metadata['ctaTextColor'],
+                    Colors.white,
+                  ),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: _sduiTextStyle(const TextStyle(), styles, id),
+                ),
+              ),
+            ),
+          );
+        default:
+          final layer = extraLayers[id];
+          return layer is Map && layer['visible'] != false
+              ? _buildExtraLayer(layer, styles, id, foreground)
+              : const SizedBox.shrink();
+      }
+    }
+
+    final card = Material(
+      color: gradient == null
+          ? background.withValues(alpha: opacity)
+          : Colors.transparent,
+      borderRadius: borderRadius,
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(gradient: gradient),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: strokeWidth > 0
+                ? Border.all(
+                    color: _color(
+                      appearance['strokeColor'],
+                      AppColors.primaryDark,
+                    ),
+                    width: strokeWidth,
+                  )
+                : null,
+          ),
+          child: SafeArea(
+            top: !isSheet,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: isSheet && sheetHeight is num
+                    ? MediaQuery.sizeOf(context).height *
+                          (sheetHeight.toDouble().clamp(20, 90) / 100)
+                    : 0,
+                maxHeight: MediaQuery.sizeOf(context).height * .90,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isSheet)
+                      Center(
+                        child: Container(
+                          width: 34,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 16),
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
+                      ),
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: IconButton(
+                        tooltip: 'Close message',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(LucideIcons.x, size: 18),
+                      ),
+                    ),
+                    for (final id in order)
+                      _sduiLayerWidget(
+                        renderLayer(id),
+                        styles,
+                        id,
+                        allowWidth: true,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!isSheet || duration == Duration.zero || animationPreset == 'none') {
+      return shadowOpacity > 0
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: borderRadius,
+                boxShadow: [
+                  BoxShadow(
+                    color: _color(
+                      appearance['shadowColor'],
+                      AppColors.primaryDark,
+                    ).withValues(alpha: shadowOpacity),
+                    blurRadius: _number(appearance['shadowBlur'], 0, 0, 48),
+                    offset: Offset(
+                      0,
+                      _number(appearance['shadowY'], 4, -24, 24),
+                    ),
+                  ),
+                ],
+              ),
+              child: card,
+            )
+          : card;
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        final offset =
+            animationPreset == 'slide_up' || animationPreset == 'fade_slide'
+            ? Offset(0, .12 * (1 - value))
+            : Offset.zero;
+        final scale = animationPreset == 'scale' ? .96 + (.04 * value) : 1.0;
+        return Opacity(
+          opacity: animationPreset == 'none' ? 1 : value,
+          child: Transform.translate(
+            offset: offset,
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
+      child: card,
+    );
+  }
+
+  Widget _buildExtraLayer(
+    Map layer,
+    dynamic styles,
+    String id,
+    Color foreground,
+  ) {
+    if (layer['kind'] == 'image') {
+      final url = layer['src']?.toString() ?? '';
+      if (!url.startsWith('https://')) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: SizedBox(
+          width: double.infinity,
+          height: 140,
+          child: CustomCachedImage(
+            imageUrl: url,
+            fit: BoxFit.contain,
+            borderRadius: 0,
+            errorWidget: const SizedBox.shrink(),
+          ),
+        ),
+      );
+    }
+    if (layer['kind'] != 'text') return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        layer['text']?.toString() ?? '',
+        textAlign: _sduiTextAlign(styles, id, TextAlign.start),
+        style: _sduiTextStyle(
+          TextStyle(color: _color(layer['color'], foreground), fontSize: 14),
+          styles,
+          id,
+        ),
+      ),
+    );
+  }
+}
+
+class _SduiBannerEntrance extends StatefulWidget {
+  const _SduiBannerEntrance({
+    super.key,
+    required this.preset,
+    required this.durationMs,
+    required this.delayMs,
+    required this.child,
+  });
+
+  final String preset;
+  final int durationMs;
+  final int delayMs;
+  final Widget child;
+
+  @override
+  State<_SduiBannerEntrance> createState() => _SduiBannerEntranceState();
+}
+
+class _SduiBannerEntranceState extends State<_SduiBannerEntrance>
+    with TickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.durationMs),
+  );
+  Timer? _delayTimer;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context) ||
+        widget.preset == 'none' ||
+        widget.durationMs == 0) {
+      _controller.value = 1;
+      return;
+    }
+    _delayTimer = Timer(Duration(milliseconds: widget.delayMs), () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SduiBannerEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.durationMs != widget.durationMs) {
+      _controller.duration = Duration(milliseconds: widget.durationMs);
+    }
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.preset == 'none' ||
+        widget.durationMs == 0 ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final value = Curves.easeOutCubic.transform(_controller.value);
+        final usesFade =
+            widget.preset == 'fade' ||
+            widget.preset == 'fade_slide' ||
+            widget.preset == 'scale';
+        final offset =
+            widget.preset == 'slide_up' || widget.preset == 'fade_slide'
+            ? Offset(0, .06 * (1 - value))
+            : Offset.zero;
+        final scale = widget.preset == 'scale' ? .96 + .04 * value : 1.0;
+        return Opacity(
+          opacity: usesFade ? value : 1,
+          child: Transform.translate(
+            offset: offset,
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
     );
   }
 }
@@ -3322,6 +4221,65 @@ class _VideoCardSkeleton extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeReviewHorizontalSkeleton extends StatelessWidget {
+  const _HomeReviewHorizontalSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 175,
+      child: AppSkeletonizer(
+        enabled: true,
+        effect: _kHomeShimmerEffect,
+        containersColor: Colors.white,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 3,
+          separatorBuilder: (_, _) => const SizedBox(width: 14),
+          itemBuilder: (_, _) => const _HomeReviewCardSkeleton(),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeReviewCardSkeleton extends StatelessWidget {
+  const _HomeReviewCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 264,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          AppSkeletonizer.bone(width: 90, height: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppSkeletonizer.bone(width: double.infinity, height: 12),
+              const SizedBox(height: 6),
+              AppSkeletonizer.bone(width: double.infinity, height: 12),
+              const SizedBox(height: 6),
+              AppSkeletonizer.bone(width: 150, height: 12),
+            ],
+          ),
+          AppSkeletonizer.bone(width: 110, height: 13),
         ],
       ),
     );

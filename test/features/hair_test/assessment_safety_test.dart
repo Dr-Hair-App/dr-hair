@@ -193,8 +193,11 @@ void main() {
       sessionToken: 'synthetic-token',
     );
     cubit
+      ..selectGender('Male')
       ..selectPrimaryConcern('Not sure')
       ..selectDuration('Less than 6 months')
+      ..selectMainConcern('Crown thinning')
+      ..selectRecentEvents('None')
       ..selectDandruff('Not sure')
       ..selectStressLevel('Moderate')
       ..selectGutHealth('Not sure')
@@ -296,8 +299,11 @@ void main() {
     );
     final cubit = HairTestCubit(cache: cache, dio: dio);
     cubit
+      ..selectGender('Male')
       ..selectPrimaryConcern('Not sure')
       ..selectDuration('Less than 6 months')
+      ..selectMainConcern('Crown thinning')
+      ..selectRecentEvents('None')
       ..selectDandruff('Not sure')
       ..selectStressLevel('Moderate')
       ..selectGutHealth('Not sure')
@@ -351,8 +357,11 @@ void main() {
       );
       final cubit = HairTestCubit(cache: cache, dio: dio);
       cubit
+        ..selectGender('Male')
         ..selectPrimaryConcern('Not sure')
         ..selectDuration('Less than 6 months')
+        ..selectMainConcern('Crown thinning')
+        ..selectRecentEvents('None')
         ..selectDandruff('Not sure')
         ..selectStressLevel('Moderate')
         ..selectGutHealth('Not sure')
@@ -396,8 +405,11 @@ void main() {
         expiryCallbacks++;
       };
       cubit
+        ..selectGender('Male')
         ..selectPrimaryConcern('Not sure')
         ..selectDuration('Less than 6 months')
+        ..selectMainConcern('Crown thinning')
+        ..selectRecentEvents('None')
         ..selectDandruff('Not sure')
         ..selectStressLevel('Moderate')
         ..selectGutHealth('Not sure')
@@ -436,8 +448,11 @@ void main() {
         ),
       );
       final first = HairTestCubit(cache: cache, dio: dio);
+      first.selectGender('Male');
       first.selectPrimaryConcern('Not sure');
       first.selectDuration('Less than 6 months');
+      first.selectMainConcern('Crown thinning');
+      first.selectRecentEvents('None');
       first.selectDandruff('Not sure');
       first.selectStressLevel('Moderate');
       first.selectGutHealth('Not sure');

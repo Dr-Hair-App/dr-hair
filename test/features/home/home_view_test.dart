@@ -53,6 +53,26 @@ class _FakeReviewRemoteDataSource extends Fake
       ),
     ];
   }
+
+  @override
+  Future<GoogleReviewsPayload> getGoogleReviews({
+    bool forceRefresh = false,
+  }) async {
+    return const GoogleReviewsPayload(
+      reviews: [
+        ReviewModel(
+          id: 'g-1',
+          name: 'Kartik Sanel',
+          rating: 5,
+          treatment: 'Google Maps · Jaipur Clinic',
+          category: 'Regrowth',
+          comment: 'Fantastic results at Dr. Hair.',
+          verified: true,
+        ),
+      ],
+      averageRating: 4.8,
+    );
+  }
 }
 
 class _FakeHomeProductRepository implements ProductRepository {
@@ -386,6 +406,7 @@ class _PendingContentApi extends ContentApi {
     required String platform,
     String surface = 'mobile_home',
     String locale = 'en-IN',
+    bool forceRefresh = false,
   }) async {
     return null;
   }
@@ -791,9 +812,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _scrollHomeUntil(tester, find.text('Voices of Success'));
-
     expect(find.text('Voices of Success'), findsOneWidget);
-    expect(find.text('Real Patient Stories'), findsOneWidget);
 
     await _scrollHomeUntil(tester, find.text('Real Patient Stories'));
     expect(find.text('Real Patient Stories'), findsOneWidget);
@@ -1081,18 +1100,18 @@ void main() {
       );
       expect(heroAssetImage, findsOneWidget);
 
-      final gradientBox = tester.widgetList<DecoratedBox>(
-        find.byType(DecoratedBox),
-      ).where((box) {
-        final dec = box.decoration;
-        return dec is BoxDecoration &&
-            dec.gradient is LinearGradient &&
-            (dec.gradient as LinearGradient).colors.length == 2 &&
-            (dec.gradient as LinearGradient).colors.first ==
-                const Color(0xFFFEF3C7) &&
-            (dec.gradient as LinearGradient).colors.last ==
-                const Color(0xFFFDE68A);
-      });
+      final gradientBox = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .where((box) {
+            final dec = box.decoration;
+            return dec is BoxDecoration &&
+                dec.gradient is LinearGradient &&
+                (dec.gradient as LinearGradient).colors.length == 2 &&
+                (dec.gradient as LinearGradient).colors.first ==
+                    const Color(0xFFFEF3C7) &&
+                (dec.gradient as LinearGradient).colors.last ==
+                    const Color(0xFFFDE68A);
+          });
       expect(gradientBox, isNotEmpty);
     },
   );
@@ -1137,6 +1156,15 @@ void main() {
                     'ctaText': 'Center CTA',
                     'contentAlignment': 'center',
                     'heightPercent': 34,
+                    'typography': {
+                      'title': {
+                        'size': 28,
+                        'weight': 800,
+                        'italic': true,
+                        'family': 'serif',
+                      },
+                      'subtitle': {'size': 16, 'align': 'center'},
+                    },
                     'layers': {
                       'image': {
                         'x': 38,
@@ -1229,49 +1257,71 @@ void main() {
 
       // Verify center alignment on hero layers + compact CTA pill.
       final heroBadgeAlign = tester.widget<Align>(
-        find.ancestor(
-          of: find.text('Center Badge'),
-          matching: find.byType(Align),
-        ).first,
+        find
+            .ancestor(
+              of: find.text('Center Badge'),
+              matching: find.byType(Align),
+            )
+            .first,
       );
       expect(heroBadgeAlign.alignment, Alignment.center);
 
       final heroTitleAlign = tester.widget<Align>(
-        find.ancestor(
-          of: find.text('Centered hero headline'),
-          matching: find.byType(Align),
-        ).first,
+        find
+            .ancestor(
+              of: find.text('Centered hero headline'),
+              matching: find.byType(Align),
+            )
+            .first,
       );
       expect(heroTitleAlign.alignment, Alignment.topCenter);
       expect(
         tester.widget<Text>(find.text('Centered hero headline')).textAlign,
         TextAlign.center,
       );
+      final titleStyle =
+          (tester.widget<Text>(find.text('Centered hero headline')).textSpan
+                  as TextSpan)
+              .style!;
+      expect(titleStyle.fontSize, 28);
+      expect(titleStyle.fontWeight, FontWeight.w800);
+      expect(titleStyle.fontStyle, FontStyle.italic);
+      expect(titleStyle.fontFamily, 'serif');
 
       final heroSubtitleAlign = tester.widget<Align>(
-        find.ancestor(
-          of: find.text('Centered hero subtitle'),
-          matching: find.byType(Align),
-        ).first,
+        find
+            .ancestor(
+              of: find.text('Centered hero subtitle'),
+              matching: find.byType(Align),
+            )
+            .first,
       );
       expect(heroSubtitleAlign.alignment, Alignment.topCenter);
       expect(
         tester.widget<Text>(find.text('Centered hero subtitle')).textAlign,
         TextAlign.center,
       );
+      expect(
+        tester
+            .widget<Text>(find.text('Centered hero subtitle'))
+            .style
+            ?.fontSize,
+        16,
+      );
 
-      final heroCtaAlignFinder = find.ancestor(
-        of: find.text('Center CTA'),
-        matching: find.byType(Align),
-      ).first;
+      final heroCtaAlignFinder = find
+          .ancestor(of: find.text('Center CTA'), matching: find.byType(Align))
+          .first;
       expect(
         tester.widget<Align>(heroCtaAlignFinder).alignment,
         Alignment.center,
       );
-      final heroCtaPillFinder = find.ancestor(
-        of: find.text('Center CTA'),
-        matching: find.byType(Container),
-      ).first;
+      final heroCtaPillFinder = find
+          .ancestor(
+            of: find.text('Center CTA'),
+            matching: find.byType(Container),
+          )
+          .first;
       expect(
         tester.getSize(heroCtaPillFinder).width,
         lessThan(tester.getSize(heroCtaAlignFinder).width),
@@ -1289,18 +1339,19 @@ void main() {
       expect(cardStack.children[1].key, const ValueKey('home_card_scrim'));
 
       final cardBadgeAlign = tester.widget<Align>(
-        find.ancestor(
-          of: find.text('Card Badge'),
-          matching: find.byType(Align),
-        ).first,
+        find
+            .ancestor(of: find.text('Card Badge'), matching: find.byType(Align))
+            .first,
       );
       expect(cardBadgeAlign.alignment, Alignment.centerRight);
 
       final cardTitleAlign = tester.widget<Align>(
-        find.ancestor(
-          of: find.text('Right aligned card'),
-          matching: find.byType(Align),
-        ).first,
+        find
+            .ancestor(
+              of: find.text('Right aligned card'),
+              matching: find.byType(Align),
+            )
+            .first,
       );
       expect(cardTitleAlign.alignment, Alignment.topRight);
       expect(
@@ -1309,10 +1360,12 @@ void main() {
       );
 
       final cardSubtitleAlign = tester.widget<Align>(
-        find.ancestor(
-          of: find.text('Right aligned copy'),
-          matching: find.byType(Align),
-        ).first,
+        find
+            .ancestor(
+              of: find.text('Right aligned copy'),
+              matching: find.byType(Align),
+            )
+            .first,
       );
       expect(cardSubtitleAlign.alignment, Alignment.topRight);
       expect(
@@ -1320,18 +1373,16 @@ void main() {
         TextAlign.right,
       );
 
-      final cardCtaAlignFinder = find.ancestor(
-        of: find.text('Explore'),
-        matching: find.byType(Align),
-      ).first;
+      final cardCtaAlignFinder = find
+          .ancestor(of: find.text('Explore'), matching: find.byType(Align))
+          .first;
       expect(
         tester.widget<Align>(cardCtaAlignFinder).alignment,
         Alignment.centerRight,
       );
-      final cardCtaPillFinder = find.ancestor(
-        of: find.text('Explore'),
-        matching: find.byType(Container),
-      ).first;
+      final cardCtaPillFinder = find
+          .ancestor(of: find.text('Explore'), matching: find.byType(Container))
+          .first;
       expect(
         tester.getSize(cardCtaPillFinder).width,
         lessThan(tester.getSize(cardCtaAlignFinder).width),

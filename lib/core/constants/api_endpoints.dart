@@ -134,6 +134,7 @@ class ApiEndpoints {
   // 9. Reviews Endpoints (/api/v1/reviews)
   // ---------------------------------------------------------------------------
   static const String reviewsGet = '/api/v1/reviews/review_get';
+  static const String googleReviewsGet = '/api/v1/reviews/google';
 
   // ---------------------------------------------------------------------------
   // 10. Hair Test & Assessment Endpoints (/api/v1/hair-tests)

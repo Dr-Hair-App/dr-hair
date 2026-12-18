@@ -12,6 +12,8 @@ import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/whatsapp_launcher.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/payment_result_sheet.dart';
+import '../../../../core/widgets/refund_destination_sheet.dart';
 import '../../domain/models/care_models.dart';
 import '../viewmodels/care_cubit.dart';
 import '../viewmodels/care_state.dart';
@@ -221,11 +223,21 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
     );
 
     if (reason != null && mounted) {
+      String? refundDestination;
+      if (order.paymentStatus?.toLowerCase() == 'paid' &&
+          order.paymentGateway?.toLowerCase() == 'cashfree') {
+        refundDestination = await showRefundDestinationSheet(
+          context,
+          kind: 'order',
+        );
+        if (refundDestination == null || !mounted) return;
+      }
       setState(() => _isCancelling = true);
       HapticFeedback.mediumImpact();
       final success = await context.read<CareCubit>().cancelOrder(
         order.orderId,
         reason: reason,
+        refundDestination: refundDestination,
       );
       if (!mounted) return;
       setState(() => _isCancelling = false);
@@ -233,42 +245,25 @@ class _OrderTrackingViewState extends State<OrderTrackingView>
         final orderCode = order.orderId.length > 8
             ? order.orderId.substring(0, 8).toUpperCase()
             : order.orderId;
-        AppToast.show(
+        await showPaymentResultSheet(
           context,
-          SnackBar(
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-            content: Row(
-              children: [
-                const Icon(
-                  LucideIcons.checkCircle2,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Order #$orderCode cancelled. Refund eligibility and status are shown below.',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          type: PaymentResultType.success,
+          title: 'Order cancelled',
+          message: refundDestination == 'wallet'
+              ? 'Order #$orderCode cancelled. Your refund is being credited to your Dr. Hair wallet.'
+              : refundDestination == 'original'
+                  ? 'Order #$orderCode cancelled. Your refund will be processed to your original payment method.'
+                  : 'Order #$orderCode cancelled. Refund eligibility and status are shown below.',
+          actionLabel: 'Done',
+          reference: orderCode,
         );
       } else {
-        AppToast.show(
+        await showPaymentResultSheet(
           context,
-          const SnackBar(
-            backgroundColor: AppColors.danger,
-            behavior: SnackBarBehavior.floating,
-            content: Text(
-              'Failed to cancel order. Please contact clinic support.',
-            ),
-          ),
+          type: PaymentResultType.failed,
+          title: 'Cancellation failed',
+          message: 'Failed to cancel order. Please try again or contact clinic support.',
+          actionLabel: 'Close',
         );
       }
     }

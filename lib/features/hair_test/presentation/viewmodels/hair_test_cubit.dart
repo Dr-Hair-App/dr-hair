@@ -19,6 +19,7 @@ import '../../data/hair_image_detector.dart';
 import '../../domain/models/hair_photo_analysis.dart';
 import '../../domain/models/ai_assessment_model.dart';
 import 'hair_test_state.dart';
+import 'assessment_gender_config.dart';
 
 const _unavailableAiAssessment = AiAssessmentModel(
   isAvailable: false,
@@ -478,7 +479,15 @@ class HairTestCubit extends Cubit<HairTestState> {
                 isSubmitted: true,
                 referenceNo: cleanRef,
                 stage: matching['hair_loss_stage']?.toString(),
-                primaryConcern: matching['main_concern']?.toString(),
+                primaryConcern:
+                    matching['hair_loss_stage']?.toString() ??
+                    matching['main_concern']?.toString(),
+                mainConcern: matching['main_concern']?.toString(),
+                recentEvents:
+                    matching['recent_events'] is List &&
+                        (matching['recent_events'] as List).isNotEmpty
+                    ? (matching['recent_events'] as List).first.toString()
+                    : null,
                 duration: matching['duration']?.toString(),
                 selectedGender: matching['gender']?.toString(),
                 name: matching['full_name']?.toString() ?? '',
@@ -746,9 +755,13 @@ class HairTestCubit extends Cubit<HairTestState> {
             isRetesting: draft['isRetesting'] as bool? ?? false,
             name: draft['name'] as String?,
             age: draft['age'] as String?,
-            selectedGender: draft['selectedGender'] as String?,
+            selectedGender: assessmentGender(
+              draft['selectedGender'] as String?,
+            ),
             stage: draft['stage'] as String?,
             primaryConcern: draft['primaryConcern'] as String?,
+            mainConcern: draft['mainConcern'] as String?,
+            recentEvents: draft['recentEvents'] as String?,
             duration: draft['duration'] as String?,
             dandruff: draft['dandruff'] as String?,
             gutHealth: draft['gutHealth'] as String?,
@@ -893,9 +906,17 @@ class HairTestCubit extends Cubit<HairTestState> {
           age: savedAge.isNotEmpty
               ? savedAge
               : (cachedTest['age']?.toString() ?? ''),
-          selectedGender: cachedTest['gender']?.toString(),
+          selectedGender: assessmentGender(cachedTest['gender']?.toString()),
           stage: savedStage ?? cachedTest['hair_loss_stage']?.toString(),
-          primaryConcern: cachedTest['main_concern']?.toString(),
+          primaryConcern:
+              cachedTest['hair_loss_stage']?.toString() ??
+              cachedTest['main_concern']?.toString(),
+          mainConcern: cachedTest['main_concern']?.toString(),
+          recentEvents:
+              cachedTest['recent_events'] is List &&
+                  (cachedTest['recent_events'] as List).isNotEmpty
+              ? (cachedTest['recent_events'] as List).first.toString()
+              : null,
           duration: cachedTest['duration']?.toString(),
           dandruff: savedDandruff ?? cachedTest['dandruff']?.toString(),
           gutHealth: cachedTest['gut_health']?.toString(),
@@ -1063,9 +1084,7 @@ class HairTestCubit extends Cubit<HairTestState> {
         ? patientName!.trim()
         : state.name.trim();
     final age = patientAge?.toString() ?? state.age.trim();
-    final gender = patientGender?.trim().isNotEmpty == true
-        ? patientGender!.trim()
-        : state.selectedGender;
+    final gender = state.selectedGender ?? assessmentGender(patientGender);
     final stage = state.stage;
     final duration = state.duration;
     final dandruff = state.dandruff;
@@ -1145,6 +1164,13 @@ class HairTestCubit extends Cubit<HairTestState> {
           if (state.primaryConcern?.isNotEmpty == true)
             'primary_concern': state.primaryConcern,
           if (stage?.isNotEmpty == true) 'stage': stage,
+          if (state.primaryConcern?.isNotEmpty == true)
+            'hair_loss_stage': state.primaryConcern,
+          if (state.primaryConcern?.isNotEmpty == true)
+            'hair_fall_pattern': state.primaryConcern,
+          if (state.mainConcern != null) 'main_concern': state.mainConcern,
+          if (state.recentEvents != null)
+            'recent_events': jsonEncode([state.recentEvents]),
           'dandruff': ?dandruff,
           'gut_health': ?gutHealth,
           'stress_level': ?stressLevel,
@@ -1403,13 +1429,23 @@ class HairTestCubit extends Cubit<HairTestState> {
   String? _validationMessageForState(HairTestState value, int step) {
     switch (step) {
       case 0:
+        if (assessmentGender(value.selectedGender) == null) {
+          return 'Choose your gender to continue.';
+        }
         return value.primaryConcern == null && value.stage == null
             ? 'Choose an illustration, or select “Not sure.”'
             : null;
       case 1:
-        return value.duration == null
-            ? 'Choose how long you have noticed hair loss to continue.'
-            : null;
+        if (value.duration == null) {
+          return 'Choose how long you have noticed hair loss to continue.';
+        }
+        if (value.mainConcern == null) {
+          return 'Choose where thinning is most noticeable.';
+        }
+        if (value.recentEvents == null) {
+          return 'Choose a recent change, or select “Prefer not to say.”';
+        }
+        return null;
       case 2:
         return value.dandruff == null
             ? 'Choose a scalp condition to continue.'
@@ -1554,7 +1590,39 @@ class HairTestCubit extends Cubit<HairTestState> {
   }
 
   void selectGender(String gender) {
-    emit(state.copyWith(selectedGender: gender, clearErrorMessage: true));
+    final normalized = assessmentGender(gender);
+    if (normalized == null ||
+        normalized == assessmentGender(state.selectedGender)) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        selectedGender: normalized,
+        clearStage: true,
+        clearGenderAnswers: true,
+        clearErrorMessage: true,
+      ),
+    );
+    _saveDraft();
+  }
+
+  void prefillGender(String? gender) {
+    final normalized = assessmentGender(gender);
+    if (state.selectedGender == null &&
+        normalized != null &&
+        !state.isCompleted &&
+        !state.isSubmitted) {
+      emit(state.copyWith(selectedGender: normalized));
+    }
+  }
+
+  void selectMainConcern(String value) {
+    emit(state.copyWith(mainConcern: value, clearErrorMessage: true));
+    _saveDraft();
+  }
+
+  void selectRecentEvents(String value) {
+    emit(state.copyWith(recentEvents: value, clearErrorMessage: true));
     _saveDraft();
   }
 
@@ -1736,11 +1804,10 @@ class HairTestCubit extends Cubit<HairTestState> {
           ..remove(label)
           ..remove(legacyLabel)
           ..[label] = pickedFile.path;
-        final selectedOptimizedPhotos = Map<String, String>.from(
-          state.optimizedPhotos,
-        )
-          ..remove(label)
-          ..remove(legacyLabel);
+        final selectedOptimizedPhotos =
+            Map<String, String>.from(state.optimizedPhotos)
+              ..remove(label)
+              ..remove(legacyLabel);
         final selectedAnalysis =
             Map<String, HairPhotoAnalysis>.from(state.photoAnalysis)
               ..remove(legacyLabel)
@@ -2228,18 +2295,22 @@ class HairTestCubit extends Cubit<HairTestState> {
     }
     final assetUrl =
         state.photoAnalysis[label]?.assetUrl ??
-        (legacyLabel == null ? null : state.photoAnalysis[legacyLabel]?.assetUrl);
+        (legacyLabel == null
+            ? null
+            : state.photoAnalysis[legacyLabel]?.assetUrl);
     if (assetUrl != null) unawaited(_deleteRemotePhoto(assetUrl));
     final updatedPhotos = Map<String, String>.from(state.photos);
     final oldOriginal = updatedPhotos.remove(label);
-    final oldLegacyOriginal =
-        legacyLabel == null ? null : updatedPhotos.remove(legacyLabel);
+    final oldLegacyOriginal = legacyLabel == null
+        ? null
+        : updatedPhotos.remove(legacyLabel);
     final updatedOptimizedPhotos = Map<String, String>.from(
       state.optimizedPhotos,
     );
     final oldOptimized = updatedOptimizedPhotos.remove(label);
-    final oldLegacyOptimized =
-        legacyLabel == null ? null : updatedOptimizedPhotos.remove(legacyLabel);
+    final oldLegacyOptimized = legacyLabel == null
+        ? null
+        : updatedOptimizedPhotos.remove(legacyLabel);
     final updatedAnalysis = Map<String, HairPhotoAnalysis>.from(
       state.photoAnalysis,
     );
@@ -2283,6 +2354,8 @@ class HairTestCubit extends Cubit<HairTestState> {
       'selectedGender': draft.selectedGender,
       'stage': draft.stage,
       'primaryConcern': draft.primaryConcern,
+      'mainConcern': draft.mainConcern,
+      'recentEvents': draft.recentEvents,
       'duration': draft.duration,
       'dandruff': draft.dandruff,
       'gutHealth': draft.gutHealth,

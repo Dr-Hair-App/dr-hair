@@ -110,6 +110,7 @@ flutter:
     - assets/images/hair_assessment/
     - assets/icons/
     - assets/animations/
+    - assets/animations/payment/
     - assets/fonts/noto/
     - assets/env.testing
 

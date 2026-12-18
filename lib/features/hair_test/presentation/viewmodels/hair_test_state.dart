@@ -21,6 +21,8 @@ class HairTestState {
   final String? selectedGender;
   final String? stage;
   final String? primaryConcern;
+  final String? mainConcern;
+  final String? recentEvents;
   final String? duration;
   final String? dandruff;
   final String? gutHealth;
@@ -67,6 +69,8 @@ class HairTestState {
     this.selectedGender,
     this.stage,
     this.primaryConcern,
+    this.mainConcern,
+    this.recentEvents,
     this.duration,
     this.dandruff,
     this.gutHealth,
@@ -117,6 +121,9 @@ class HairTestState {
     String? stage,
     bool clearStage = false,
     String? primaryConcern,
+    String? mainConcern,
+    String? recentEvents,
+    bool clearGenderAnswers = false,
     String? duration,
     String? dandruff,
     String? gutHealth,
@@ -175,7 +182,13 @@ class HairTestState {
       age: age ?? this.age,
       selectedGender: selectedGender ?? this.selectedGender,
       stage: clearStage ? null : stage ?? this.stage,
-      primaryConcern: primaryConcern ?? this.primaryConcern,
+      primaryConcern: clearGenderAnswers
+          ? null
+          : primaryConcern ?? this.primaryConcern,
+      mainConcern: clearGenderAnswers ? null : mainConcern ?? this.mainConcern,
+      recentEvents: clearGenderAnswers
+          ? null
+          : recentEvents ?? this.recentEvents,
       duration: duration ?? this.duration,
       dandruff: dandruff ?? this.dandruff,
       gutHealth: gutHealth ?? this.gutHealth,

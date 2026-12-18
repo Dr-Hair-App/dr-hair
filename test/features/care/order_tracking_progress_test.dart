@@ -104,6 +104,21 @@ void main() {
       },
     );
 
+    test('negative and reverse scans never show delivered', () {
+      for (final status in [
+        'Undelivered',
+        'Not delivered',
+        'RTO Delivered',
+        'Return delivered',
+      ]) {
+        final progress = resolveOrderTrackingProgress(
+          testOrder(status: 'Shipped', shiprocketStatus: status),
+          null,
+        );
+        expect(progress.currentIndex, isNot(4), reason: status);
+      }
+    });
+
     test('shows cancelled orders as terminal rather than in transit', () {
       final progress = resolveOrderTrackingProgress(
         testOrder(status: 'Cancelled'),
@@ -114,43 +129,52 @@ void main() {
       expect(progress.currentIndex, -1);
     });
 
-    test('handles a pre-reload order object whose newly added fields are null', () {
-      final order = CareOrder(
-        orderId: 'ORD-OLD-INSTANCE',
-        orderDate: '',
-        estimatedDelivery: '',
-        status: 'Preparing',
-        currentStep: 1,
-        courierName: '',
-        trackingNumber: '',
-        deliveryAddress: '',
-        items: const [],
-        totalAmount: 0,
-        shiprocketStatus: null,
-        cancellationReason: null,
-        paymentStatus: null,
-        paymentGateway: null,
-        refundStatus: null,
-        refundAmount: null,
-        refundPendingAmount: null,
-        refunds: null,
-        history: null,
-      );
+    test(
+      'handles a pre-reload order object whose newly added fields are null',
+      () {
+        final order = CareOrder(
+          orderId: 'ORD-OLD-INSTANCE',
+          orderDate: '',
+          estimatedDelivery: '',
+          status: 'Preparing',
+          currentStep: 1,
+          courierName: '',
+          trackingNumber: '',
+          deliveryAddress: '',
+          items: const [],
+          totalAmount: 0,
+          shiprocketStatus: null,
+          cancellationReason: null,
+          paymentStatus: null,
+          paymentGateway: null,
+          refundStatus: null,
+          refundAmount: null,
+          refundPendingAmount: null,
+          refunds: null,
+          history: null,
+        );
 
-      expect(resolveOrderTrackingProgress(order, null).currentIndex, 1);
-      expect(order.toJson()['paymentStatus'], 'Pending');
-    });
+        expect(resolveOrderTrackingProgress(order, null).currentIndex, 1);
+        expect(order.toJson()['paymentStatus'], 'Pending');
+      },
+    );
 
-    testWidgets('renders the five Shiprocket delivery steps and current scan', (tester) async {
+    testWidgets('renders the five Shiprocket delivery steps and current scan', (
+      tester,
+    ) async {
       final tracking = CareOrderTracking.fromJson({
         'current_status': 'Out for delivery',
         'events': [
           {'status': 'Out for delivery', 'activity': 'Courier is nearby'},
         ],
       });
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: OrderProgressStepper(order: testOrder(), tracking: tracking)),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OrderProgressStepper(order: testOrder(), tracking: tracking),
+          ),
+        ),
+      );
 
       for (final label in orderTrackingSteps) {
         expect(find.text(label), findsOneWidget);

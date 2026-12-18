@@ -593,36 +593,70 @@ class _GiftActivityCard extends StatelessWidget {
 }
 
 /// Opens the wallet top-up sheet from the existing wallet entry point.
-Future<void> showAddMoneyBottomSheet(
+Future<String?> showAddMoneyBottomSheet(
   BuildContext context,
   WalletSnapshot? wallet,
-  RewardsApi api,
-) {
-  return showAppleBottomSheet<void>(
+  RewardsApi api, {
+  int? initialAmountPaise,
+}) {
+  return showAppleBottomSheet<String>(
     context,
-    builder: (_) => _AddMoneySheetContent(wallet: wallet, api: api),
+    builder: (_) => _AddMoneySheetContent(
+      wallet: wallet,
+      api: api,
+      initialAmountPaise: initialAmountPaise,
+    ),
   );
 }
 
 class _AddMoneySheetContent extends StatefulWidget {
-  const _AddMoneySheetContent({required this.wallet, required this.api});
+  const _AddMoneySheetContent({
+    required this.wallet,
+    required this.api,
+    this.initialAmountPaise,
+  });
 
   final WalletSnapshot? wallet;
   final RewardsApi api;
+  final int? initialAmountPaise;
 
   @override
   State<_AddMoneySheetContent> createState() => _AddMoneySheetContentState();
 }
 
 class _AddMoneySheetContentState extends State<_AddMoneySheetContent> {
-  late final _amount = TextEditingController(
-    text: ((widget.wallet?.presets.firstOrNull ?? 0) ~/ 100).toString(),
+  late final TextEditingController _amount = TextEditingController(
+    text: _resolveInitialRupees().toString(),
   );
+
+  int _resolveInitialRupees() {
+    final wallet = widget.wallet;
+    final initialPaise = widget.initialAmountPaise;
+    if (initialPaise != null && initialPaise > 0) {
+      final minRs = 10;
+      final maxRs = 10000;
+      final neededRs = (initialPaise / 100).ceil();
+      return neededRs.clamp(minRs, maxRs);
+    }
+    return (wallet?.presets.firstOrNull ?? 0) ~/ 100;
+  }
+
+  final FocusNode _amountFocusNode = FocusNode();
   bool _busy = false;
   int? _requestedAmount;
   String? _key;
   String? _message;
   String? _orderId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.wallet?.enabled == true) {
+        _amountFocusNode.requestFocus();
+      }
+    });
+  }
 
   Future<void> _pay(int paise) async {
     if (_busy) return;
@@ -650,7 +684,7 @@ class _AddMoneySheetContentState extends State<_AddMoneySheetContent> {
       final status = await widget.api.reconcileTopup(_orderId!);
       if (!mounted) return;
       if (status == 'credited') {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop('credited');
         return;
       }
       if (status == 'expired') {
@@ -680,14 +714,13 @@ class _AddMoneySheetContentState extends State<_AddMoneySheetContent> {
 
   @override
   void dispose() {
+    _amountFocusNode.dispose();
     _amount.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final wallet = widget.wallet;
     final enabled = wallet?.enabled == true;
     return PopScope(
@@ -699,149 +732,176 @@ class _AddMoneySheetContentState extends State<_AddMoneySheetContent> {
         child: SizedBox(
           width: double.infinity,
           child: Material(
-            color: colors.surface,
+            color: Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             child: SafeArea(
               top: false,
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
+                    ScrollViewKeyboardDismissBehavior.manual,
+                padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(
                       child: Container(
-                        width: 36,
+                        width: 38,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: colors.outlineVariant,
+                          color: const Color(0xFFCBD5E1),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondary.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            LucideIcons.walletCards,
-                            color: AppColors.secondary,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              'Add money',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Close',
-                          onPressed: _busy
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          icon: const Icon(LucideIcons.x),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.secondaryContainer,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Padding(
+                    const SizedBox(height: 20),
+                    if (!enabled)
+                      Container(
                         padding: const EdgeInsets.all(14),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: const Row(
                           children: [
                             Icon(
                               LucideIcons.info,
-                              color: colors.onSecondaryContainer,
+                              size: 18,
+                              color: AppColors.textSecondary,
                             ),
-                            const SizedBox(width: 10),
+                            SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                enabled
-                                    ? 'Cashfree test mode. Use sandbox funds for product orders and in-clinic bookings.'
-                                    : 'Wallet top-ups are currently unavailable.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colors.onSecondaryContainer,
+                                'Wallet top-ups are currently unavailable.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
                     if (wallet != null && wallet.enabled)
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _amount,
                         builder: (context, value, _) {
                           final selectedAmount = int.tryParse(value.text);
+                          const minPaise = 1000;
+                          const maxPaise = 1000000;
+                          const minRs = minPaise ~/ 100;
+                          const maxRs = maxPaise ~/ 100;
                           final valid =
                               selectedAmount != null &&
-                              selectedAmount >= wallet.minimum ~/ 100 &&
-                              selectedAmount <= wallet.maximum ~/ 100;
+                              selectedAmount >= minRs &&
+                              selectedAmount <= maxRs;
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              TextField(
-                                controller: _amount,
-                                enabled: !_busy,
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.done,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                ],
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                decoration: InputDecoration(
-                                  labelText: 'Amount',
-                                  prefixText: '₹ ',
-                                  helperText:
-                                      '${walletAmount(wallet.minimum)} to ${walletAmount(wallet.maximum)}',
-                                  helperMaxLines: 2,
-                                  errorText: value.text.isEmpty || valid
-                                      ? null
-                                      : 'Enter an amount within the allowed range.',
-                                  errorMaxLines: 2,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      RewardsTheme.controlRadius,
-                                    ),
-                                  ),
+                              const Text(
+                                'Enter amount',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
+                              const SizedBox(height: 18),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
                                 children: [
-                                  for (final preset in wallet.presets.map(
-                                    (paise) => paise ~/ 100,
-                                  ))
-                                    ChoiceChip(
-                                      label: Text('₹$preset'),
-                                      selected: selectedAmount == preset,
-                                      onSelected: _busy
+                                  const Text(
+                                    '₹',
+                                    style: TextStyle(
+                                      fontSize: 40,
+                                      fontWeight: FontWeight.w400,
+                                      color: AppColors.secondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IntrinsicWidth(
+                                    child: TextField(
+                                      controller: _amount,
+                                      focusNode: _amountFocusNode,
+                                      autofocus: true,
+                                      enabled: !_busy,
+                                      textAlign: TextAlign.center,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.done,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                        LengthLimitingTextInputFormatter(6),
+                                      ],
+                                      style: const TextStyle(
+                                        fontSize: 40,
+                                        fontWeight: FontWeight.w400,
+                                        color: AppColors.primaryDark,
+                                      ),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        hintText: '0',
+                                        hintStyle: TextStyle(
+                                          fontSize: 40,
+                                          fontWeight: FontWeight.w400,
+                                          color: Colors.grey.shade400,
+                                        ),
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        border: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Divider(
+                                height: 1,
+                                color: value.text.isNotEmpty && !valid
+                                    ? AppColors.danger.withValues(alpha: 0.5)
+                                    : const Color(0xFFE2E8F0),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                value.text.isNotEmpty && !valid
+                                    ? 'Enter an amount between ${walletAmount(minPaise)} and ${walletAmount(maxPaise)}'
+                                    : '${walletAmount(minPaise)} – ${walletAmount(maxPaise)}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: value.text.isNotEmpty && !valid
+                                      ? AppColors.danger
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SizedBox(
+                                height: 44,
+                                child: ListView.separated(
+                                  clipBehavior: Clip.none,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: wallet.presets.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: 10),
+                                  itemBuilder: (context, index) {
+                                    final preset = wallet.presets[index] ~/ 100;
+                                    final isSelected = selectedAmount == preset;
+                                    return InkWell(
+                                      onTap: _busy
                                           ? null
-                                          : (_) {
+                                          : () {
                                               final text = '$preset';
                                               _amount.value = TextEditingValue(
                                                 text: text,
@@ -850,40 +910,144 @@ class _AddMoneySheetContentState extends State<_AddMoneySheetContent> {
                                                       offset: text.length,
                                                     ),
                                               );
+                                              _amountFocusNode.requestFocus();
                                             },
-                                    ),
-                                ],
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 160,
+                                        ),
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? Colors.white
+                                              : const Color(0xFFF8FAFC),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? Colors.transparent
+                                                : const Color(0xFFE2E8F0),
+                                          ),
+                                          boxShadow: isSelected
+                                              ? [
+                                                  BoxShadow(
+                                                    color: AppColors.primary
+                                                        .withValues(
+                                                          alpha: 0.12,
+                                                        ),
+                                                    blurRadius: 8,
+                                                    offset: const Offset(2, 2),
+                                                  ),
+                                                ]
+                                              : null,
+                                        ),
+                                        child: Text(
+                                          '+ ₹$preset',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            color: isSelected
+                                                ? AppColors.secondary
+                                                : AppColors.primaryDark,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                               if (_message case final message?) ...[
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 14),
                                 Semantics(
                                   liveRegion: true,
-                                  child: Text(message),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: const Color(0xFFFECACA),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          LucideIcons.alertCircle,
+                                          size: 16,
+                                          color: Color(0xFFDC2626),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            message,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: Color(0xFFB91C1C),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ],
-                              const SizedBox(height: 16),
-                              FilledButton(
-                                onPressed: !valid || _busy
-                                    ? null
-                                    : () => _pay(selectedAmount * 100),
-                                child: Text(
-                                  _busy
-                                      ? 'Checking payment…'
-                                      : 'Continue with Cashfree',
+                              const SizedBox(height: 50),
+                              SizedBox(
+                                height: 48,
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                                  onPressed: !valid || _busy
+                                      ? null
+                                      : () => _pay(selectedAmount * 100),
+                                  child: Text(
+                                    _busy
+                                        ? 'Processing payment…'
+                                        : valid
+                                        ? 'Add ₹$selectedAmount via Cashfree'
+                                        : 'Continue with Cashfree',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           );
                         },
                       ),
-                    if (!enabled)
+                    if (!enabled) ...[
+                      const SizedBox(height: 16),
                       FilledButton(
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                         ),
                         onPressed: () => Navigator.of(context).pop(),
                         child: const Text('Done'),
                       ),
+                    ],
                   ],
                 ),
               ),

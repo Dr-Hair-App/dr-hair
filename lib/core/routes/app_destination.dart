@@ -76,6 +76,10 @@ class AppDestination {
       '/videos': 'videos',
       '/reviews': 'reviews',
       '/clinic-appointment': 'clinic_appointment',
+      '/wallet': 'wallet',
+      '/referrals': 'referrals',
+      '/orders': 'orders',
+      '/notifications': 'notifications',
     };
     final screen = bannerScreens[uri.path];
     if (screen != null) return AppDestination.screen(screen);
@@ -122,6 +126,8 @@ class AppDestination {
       'profile' || 'account' || 'care_plan' || 'careplan' => RouteNames.profile,
       'routine' => RouteNames.routine,
       'order' || 'orders' || 'my_orders' => RouteNames.orders,
+      'wallet' => RouteNames.wallet,
+      'referral' || 'referrals' || 'rewards' => RouteNames.referralRewards,
       'appointment' ||
       'appointments' ||
       'clinic_appointment' ||

@@ -194,6 +194,9 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Male'));
+      await tester.tap(find.text('Male'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Stage 1'));
       await tester.tap(find.text('Stage 1'));
       await tester.ensureVisible(find.text('Continue'));
@@ -532,26 +535,21 @@ void main() {
     'Re-uploading the same photo after removePhoto runs AI verification again',
     () async {
       var analyzeCalls = 0;
-      HairImageDetector.analyzerOverride = (
-        path, {
-        label = 'Scalp',
-        referencePhotoPath,
-      }) async {
-        analyzeCalls++;
-        return HairPhotoAnalysis(
-          label: label,
-          photoPath: path,
-          status: HairDetectionStatus.hairDetected,
-          confidence: 0.94,
-          message: 'Scalp confirmed',
-          details: 'Clear scalp photo',
-          assetUrl: '/api/v1/media/assets/test-$analyzeCalls',
-        );
-      };
+      HairImageDetector.analyzerOverride =
+          (path, {label = 'Scalp', referencePhotoPath}) async {
+            analyzeCalls++;
+            return HairPhotoAnalysis(
+              label: label,
+              photoPath: path,
+              status: HairDetectionStatus.hairDetected,
+              confidence: 0.94,
+              message: 'Scalp confirmed',
+              details: 'Clear scalp photo',
+              assetUrl: '/api/v1/media/assets/test-$analyzeCalls',
+            );
+          };
 
-      final cubit = HairTestCubit(
-        cache: AppLocalCache.inMemory(),
-      );
+      final cubit = HairTestCubit(cache: AppLocalCache.inMemory());
       try {
         await cubit.setPhoto('Front Hairline', '/tmp/same_scalp_photo.jpg');
         expect(analyzeCalls, 1);

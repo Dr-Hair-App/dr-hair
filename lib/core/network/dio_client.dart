@@ -62,8 +62,14 @@ class DioClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          // Never attach the patient session or location to another origin.
+          final trustedOrigin = _sameOrigin(
+            options.uri,
+            Uri.parse(dio.options.baseUrl),
+          );
           // Auto-attach Bearer authorization header if not explicitly set
-          if (!options.headers.containsKey('Authorization') &&
+          if (trustedOrigin &&
+              !options.headers.containsKey('Authorization') &&
               !options.headers.containsKey('authorization')) {
             try {
               final token = await SecureSessionStore().readToken();
@@ -74,7 +80,10 @@ class DioClient {
           }
 
           // Attach user location headers (X-User-City, X-User-State) if resolved
-          for (final entry in UserLocationService.instance.headers.entries) {
+          for (final entry
+              in (trustedOrigin
+                  ? UserLocationService.instance.headers.entries
+                  : const <MapEntry<String, String>>[])) {
             options.headers.putIfAbsent(entry.key, () => entry.value);
           }
 
@@ -90,11 +99,16 @@ class DioClient {
             );
             if (options.headers.isNotEmpty) {
               final safeHeaders = Map<String, dynamic>.from(options.headers)
-                ..removeWhere((key, _) => key.toLowerCase() == 'authorization');
+                ..removeWhere(
+                  (key, _) =>
+                      !['accept', 'content-type'].contains(key.toLowerCase()),
+                );
               _printYellow('📋 HEADERS: $safeHeaders');
             }
             if (options.data != null) {
-              _printYellow('📦 PAYLOAD: ${_sanitizePayload(options.data)}');
+              _printYellow(
+                '📦 PAYLOAD: ${_sensitiveFlow(options) ? '[redacted]' : _sanitizePayload(options.data)}',
+              );
             }
             _printYellow(
               '=======================================================',
@@ -111,9 +125,11 @@ class DioClient {
               '==================== [DIO RESPONSE] ===================',
             );
             _printYellow(
-              '✅ STATUS: ${response.statusCode} | URL: ${response.requestOptions.uri}',
+              '✅ STATUS: ${response.statusCode} | URL: ${response.requestOptions.uri.replace(query: '')}',
             );
-            _printYellow('📄 DATA: ${_sanitizePayload(response.data)}');
+            _printYellow(
+              '📄 DATA: ${_sensitiveFlow(response.requestOptions) ? '[redacted]' : _sanitizePayload(response.data)}',
+            );
             _printYellow(
               '=======================================================',
             );
@@ -193,14 +209,16 @@ class DioClient {
             _printYellow(
               '⚠️ STATUS: ${err.response?.statusCode ?? 'NETWORK/TIMEOUT'} | URL: ${err.requestOptions.uri.replace(query: '')}',
             );
-            _printYellow('❌ MESSAGE: ${err.message}');
+            _printYellow(
+              '❌ MESSAGE: ${_sensitiveFlow(err.requestOptions) ? '[redacted]' : err.message}',
+            );
             final requestId = err.response?.headers.value('x-request-id');
             if (requestId != null && requestId.isNotEmpty) {
               _printYellow('🧾 REQUEST ID: $requestId');
             }
             if (err.response?.data != null) {
               _printYellow(
-                '📄 ERROR DATA: ${_sanitizePayload(err.response?.data)}',
+                '📄 ERROR DATA: ${_sensitiveFlow(err.requestOptions) ? '[redacted]' : _sanitizePayload(err.response?.data)}',
               );
             }
             _printYellow(
@@ -211,6 +229,19 @@ class DioClient {
         },
       ),
     );
+  }
+
+  static bool _sameOrigin(Uri target, Uri base) =>
+      ['http', 'https'].contains(base.scheme) &&
+      target.scheme == base.scheme &&
+      target.host == base.host &&
+      target.port == base.port;
+
+  static bool _sensitiveFlow(RequestOptions options) {
+    return RegExp(
+      r'/(payment|payments|checkout|commerce|wallet|appointments)(/|$)',
+      caseSensitive: false,
+    ).hasMatch(options.uri.path);
   }
 
   static dynamic _sanitizePayload(dynamic data) {
@@ -243,7 +274,12 @@ class DioClient {
             keyLower.contains('token') ||
             keyLower.contains('password') ||
             keyLower.contains('secret') ||
-            keyLower.contains('authorization');
+            keyLower.contains('authorization') ||
+            keyLower.contains('session') ||
+            keyLower.contains('signature') ||
+            keyLower.contains('card') ||
+            keyLower.contains('address') ||
+            keyLower.contains('upi');
         return MapEntry(key, isSensitive ? '***' : _sanitizePayload(value));
       });
     }

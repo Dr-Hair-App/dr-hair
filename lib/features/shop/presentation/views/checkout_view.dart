@@ -22,6 +22,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../../core/widgets/apple_bottom_sheet.dart';
+import '../../../../core/widgets/payment_result_sheet.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
 import '../viewmodels/cart_cubit.dart';
 
@@ -106,16 +108,55 @@ class _CheckoutViewState extends State<CheckoutView> {
     if (result.isCancelled) {
       setState(() {
         _isSubmitting = false;
-        _pendingPaymentError = 'Online payment was cancelled. You can retry payment or switch to Cash on Delivery.';
+        _pendingPaymentError =
+            'Online payment was cancelled. You can retry payment or switch to Cash on Delivery.';
       });
+      final retry = await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.failed,
+        title: 'Payment cancelled',
+        message:
+            'Online payment was cancelled. Tap Retry payment to reopen Cashfree.',
+        actionLabel: 'Retry payment',
+        secondaryLabel: 'Close',
+      );
+      if (!mounted) return;
+      if (retry == true) {
+        setState(() => _isSubmitting = true);
+        await _openPendingCashfreePayment(intent);
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        context.go(RouteNames.orders);
+      }
       return;
     }
 
     if (result.isFailed) {
+      final errMsg =
+          result.message ??
+          'Online payment could not be processed. You can retry or choose Cash on Delivery.';
       setState(() {
         _isSubmitting = false;
-        _pendingPaymentError = result.message ?? 'Online payment could not be processed. You can retry or choose Cash on Delivery.';
+        _pendingPaymentError = errMsg;
       });
+      final retry = await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.failed,
+        title: 'Payment unsuccessful',
+        message: errMsg,
+        actionLabel: 'Retry payment',
+        secondaryLabel: 'Close',
+      );
+      if (!mounted) return;
+      if (retry == true) {
+        setState(() => _isSubmitting = true);
+        await _openPendingCashfreePayment(intent);
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        context.go(RouteNames.orders);
+      }
       return;
     }
 
@@ -164,15 +205,39 @@ class _CheckoutViewState extends State<CheckoutView> {
         _pendingPaymentSignature = null;
         _checkoutAttemptKey = null;
         _checkoutAttemptFingerprint = null;
-        context.push(RouteNames.orders);
+        await showPaymentResultSheet(
+          context,
+          type: PaymentResultType.success,
+          title: 'Order confirmed',
+          message: 'Your payment was verified and your order has been placed.',
+          actionLabel: 'View orders',
+          reference: paidOrder.orderId,
+        );
+        if (mounted) context.go(RouteNames.orders);
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _isSubmitting = false;
-          _pendingPaymentError = 'Payment was submitted, but confirmation is still pending. Tap Retry Payment to verify it; do not pay again.';
+          _pendingPaymentError =
+              'Payment was submitted, but confirmation is still pending. Tap Retry Payment to verify it; do not pay again.';
         });
         _refreshShippingQuote();
+        final recheck = await showPaymentResultSheet(
+          context,
+          type: PaymentResultType.pending,
+          title: 'Payment awaiting confirmation',
+          message:
+              'Payment was submitted, but confirmation is still pending. Check status before paying again.',
+          actionLabel: 'Check status',
+          secondaryLabel: 'View orders',
+        );
+        if (!mounted) return;
+        if (recheck == true) {
+          await _verifyPendingPayment();
+        } else {
+          context.go(RouteNames.orders);
+        }
       }
     }
   }
@@ -512,23 +577,71 @@ class _CheckoutViewState extends State<CheckoutView> {
       if (previousQuoteId != null && previousQuoteId != quote['quote_id']) {
         if (!mounted) return;
         final fee = (quote['shipping_fee'] as num?)?.toDouble() ?? 0;
-        final accepted = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Delivery price updated'),
-            content: Text(
-              'Courier price or availability changed. Delivery is now ₹${fee.toStringAsFixed(0)}. Continue with this quote?',
+        final accepted = await showAppleBottomSheet<bool>(
+          context,
+          builder: (sheetContext) => Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Review'),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Delivery price updated',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Courier price or availability changed. Delivery is now ₹${fee.toStringAsFixed(0)}. Continue with this quote?',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            onPressed: () => Navigator.pop(sheetContext, false),
+                            child: const Text('Review'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppButton(
+                            height: 46,
+                            text: 'Continue',
+                            variant: AppButtonVariant.filled,
+                            backgroundColor: AppColors.secondary,
+                            foregroundColor: Colors.white,
+                            onPressed: () => Navigator.pop(sheetContext, true),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Continue'),
-              ),
-            ],
+            ),
           ),
         );
         if (accepted != true) return;
@@ -596,13 +709,15 @@ class _CheckoutViewState extends State<CheckoutView> {
         context.read<CartCubit?>()?.clear();
         _checkoutAttemptKey = null;
         _checkoutAttemptFingerprint = null;
-        AppToast.show(
+        await showPaymentResultSheet(
           context,
-          SnackBar(
-            content: Text('Order #${placedOrder.orderId} placed successfully!'),
-          ),
+          type: PaymentResultType.success,
+          title: 'Order placed',
+          message: 'Your order has been placed and is being prepared.',
+          actionLabel: 'View orders',
+          reference: placedOrder.orderId,
         );
-        context.push(RouteNames.orders);
+        if (mounted) context.push(RouteNames.orders);
       }
     } catch (e) {
       String errorMessage = 'Failed to place order. Please try again.';
@@ -617,7 +732,13 @@ class _CheckoutViewState extends State<CheckoutView> {
         errorMessage = e.message;
       }
       if (mounted) {
-        AppToast.show(context, SnackBar(content: Text(errorMessage)));
+        await showPaymentResultSheet(
+          context,
+          type: PaymentResultType.failed,
+          title: 'Order failed',
+          message: errorMessage,
+          actionLabel: 'Close',
+        );
       }
     } finally {
       if (mounted) {

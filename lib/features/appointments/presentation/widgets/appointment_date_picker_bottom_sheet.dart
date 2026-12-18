@@ -28,7 +28,9 @@ class AppointmentDatePickerBottomSheet extends StatefulWidget {
     this.onReasonSelected,
   });
 
-  static final Map<String, _AvailabilityCacheEntry> _availabilityCache = {};
+  static final PatientAppointmentApi _defaultApi = PatientAppointmentApi();
+  static final Map<(PatientAppointmentApi, String), _AvailabilityCacheEntry>
+  _availabilityCache = {};
   static const Duration _cacheTtl = Duration(minutes: 1);
 
   /// Clears in-memory availability cache so newly booked slots refresh immediately.
@@ -92,12 +94,16 @@ class _AppointmentDatePickerBottomSheetState
   void initState() {
     super.initState();
     tz_data.initializeTimeZones();
-    _api = widget.api ?? PatientAppointmentApi();
+    _api = widget.api ?? AppointmentDatePickerBottomSheet._defaultApi;
     _reasonController = TextEditingController(text: widget.initialReason ?? '');
     final now = DateTime.now();
     _focusedMonth = DateTime(now.year, now.month);
 
     if (widget.initialDate != null) {
+      _focusedMonth = DateTime(
+        widget.initialDate!.year,
+        widget.initialDate!.month,
+      );
       _selectedDate = DateTime(
         widget.initialDate!.year,
         widget.initialDate!.month,
@@ -134,7 +140,7 @@ class _AppointmentDatePickerBottomSheetState
     bool force = false,
   }) async {
     final month = _focusedMonth;
-    final cacheKey = '${month.year}-${month.month}';
+    final cacheKey = (_api, '${month.year}-${month.month}');
     if (!force) {
       final cached =
           AppointmentDatePickerBottomSheet._availabilityCache[cacheKey];
@@ -699,7 +705,7 @@ class _AppointmentDatePickerBottomSheetState
                     ),
                   ),
 
-                  // Optional Consultation Purpose Section
+                  // Appointment Session (Morning / Evening) & Consultation Purpose
                   SizedBox(
                     width: double.infinity,
                     child: AnimatedSize(
@@ -714,6 +720,8 @@ class _AppointmentDatePickerBottomSheetState
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  _buildSessionSelector(_selectedDate!),
+                                  const SizedBox(height: 16),
                                   const Text(
                                     'Consultation Purpose (Optional)',
                                     style: TextStyle(
@@ -895,10 +903,155 @@ class _AppointmentDatePickerBottomSheetState
     );
   }
 
+  Widget _buildSessionSelector(DateTime date) {
+    final sessionEntries = _sessions
+        .map((session) {
+          final label = session['label']?.toString() ?? '';
+          final isMorning = label.toLowerCase().contains('morning');
+          final slots = _slotsForSession(session)
+              .where((s) => !_isSlotUnavailable(date, s))
+              .toList();
+          return (
+            title: isMorning
+                ? 'Morning appointment'
+                : label.toLowerCase().contains('evening')
+                ? 'Evening appointment'
+                : label,
+            isMorning: isMorning,
+            slots: slots,
+          );
+        })
+        .where((e) => e.slots.isNotEmpty)
+        .toList();
+
+    if (sessionEntries.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Appointment Session',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (var i = 0; i < sessionEntries.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    final entry = sessionEntries[i];
+                    final isSelected =
+                        _selectedSlot != null &&
+                        entry.slots.contains(_selectedSlot);
+                    return InkWell(
+                      onTap: () => setState(() {
+                        _selectedSlot = entry.slots.first;
+                      }),
+                      borderRadius: BorderRadius.circular(14),
+                      child: AnimatedContainer(
+                        duration: _motionDuration,
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isSelected
+                                ? Colors.transparent
+                                : const Color(0xFFE2E8F0),
+                          ),
+                          boxShadow: isSelected
+                              ? [
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    blurRadius: 10,
+                                    offset: const Offset(2, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              entry.isMorning
+                                  ? LucideIcons.sun
+                                  : LucideIcons.moon,
+                              size: 18,
+                              color: isSelected
+                                  ? AppColors.secondary
+                                  : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    entry.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w700,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    '${entry.slots.length} ${entry.slots.length == 1 ? 'slot' : 'slots'} available',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
   String _selectedSlotSummary() {
     if (_selectedDate == null) return 'Select a date';
-    if (_selectedSlot == null) return 'Choose time slot';
-    return '${MaterialLocalizations.of(context).formatMediumDate(_selectedDate!)} · $_selectedSlot';
+    if (_selectedSlot == null) return 'Choose session';
+    final sessionName = _sessionLabelForSlot(_selectedSlot!);
+    return '${MaterialLocalizations.of(context).formatMediumDate(_selectedDate!)} · $sessionName · ${_selectedSlot!}';
+  }
+
+  String _sessionLabelForSlot(String slot) {
+    for (final session in _sessions) {
+      if (_slotsForSession(session).contains(slot)) {
+        final label = (session['label']?.toString() ?? '').toLowerCase();
+        if (label.contains('morning')) return 'Morning appointment';
+        if (label.contains('evening')) return 'Evening appointment';
+      }
+    }
+    return slot;
   }
 
   String _monthName(DateTime month) {

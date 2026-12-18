@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/apple_bottom_sheet.dart';
 import '../../../core/widgets/dotted_divider.dart';
+import '../../../core/widgets/payment_result_sheet.dart';
 import '../data/rewards_api.dart';
 import 'rewards_cubit.dart';
 import 'widgets/rewards_animations.dart';
@@ -64,23 +66,73 @@ class _WalletViewState extends State<WalletView> {
     if (_walletBusy) return;
     final api = context.read<RewardsCubit>().api;
     setState(() => _walletBusy = true);
+    String? resultStatus;
+    var hadError = false;
     try {
-      final status = await api.reconcileTopup(id);
-      if (!mounted) return;
-      AppToast.showInfo(context, switch (status) {
-        'credited' => 'Wallet top-up confirmed.',
-        'expired' => 'This top-up expired.',
-        _ => 'Cashfree has not confirmed this payment yet.',
-      });
+      resultStatus = await api.reconcileTopup(id);
     } catch (_) {
-      if (mounted) {
-        AppToast.showInfo(context, 'Could not confirm this top-up. Try again.');
-      }
+      hadError = true;
     } finally {
       if (mounted) {
         setState(() => _walletBusy = false);
         await _loadWallet();
       }
+    }
+    if (!mounted) return;
+    if (hadError) {
+      final retry = await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.failed,
+        title: 'Could not confirm top-up',
+        message: 'We could not verify this payment right now. Try again.',
+        actionLabel: 'Retry check',
+        secondaryLabel: 'Close',
+      );
+      if (retry == true && mounted) await _checkTopup(id);
+      return;
+    }
+    if (resultStatus == 'credited') {
+      await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.success,
+        title: 'Wallet topped up',
+        message: 'Your wallet balance was updated and is ready to use.',
+        actionLabel: 'Done',
+      );
+    } else if (resultStatus == 'expired') {
+      final addAgain = await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.failed,
+        title: 'Top-up expired',
+        message: 'This top-up expired. You can add money again.',
+        actionLabel: 'Add money',
+        secondaryLabel: 'Close',
+      );
+      if (addAgain == true && mounted) {
+        final cubit = context.read<RewardsCubit>();
+        final res = await showAddMoneyBottomSheet(context, _wallet, cubit.api);
+        if (!mounted) return;
+        await _loadWallet();
+        if (res == 'credited' && mounted) {
+          await showPaymentResultSheet(
+            context,
+            type: PaymentResultType.success,
+            title: 'Wallet topped up',
+            message: 'Your wallet balance was updated and is ready to use.',
+            actionLabel: 'Done',
+          );
+        }
+      }
+    } else {
+      final recheck = await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.pending,
+        title: 'Top-up awaiting confirmation',
+        message: 'Cashfree has not confirmed this payment yet. Check again in a moment.',
+        actionLabel: 'Check status',
+        secondaryLabel: 'Close',
+      );
+      if (recheck == true && mounted) await _checkTopup(id);
     }
   }
 
@@ -92,29 +144,136 @@ class _WalletViewState extends State<WalletView> {
     _ => 'Wallet reversal',
   };
 
-  Future<void> _showEntry(Map<String, dynamic> entry) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(_entryTitle(entry)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(walletAmount((entry['amount_paise'] as int).abs())),
-          const SizedBox(height: 8),
-          Text('${entry['created_at']} UTC'),
-          const SizedBox(height: 8),
-          SelectableText('Reference: ${entry['reference']}'),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
-    ),
-  );
+  Future<void> _showEntry(Map<String, dynamic> entry) =>
+      showAppleBottomSheet<void>(
+        context,
+        builder: (sheetContext) {
+          final visual = _entryVisual(entry);
+          final amount = (entry['amount_paise'] as num?)?.toInt() ?? 0;
+          return Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: visual.color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(visual.icon, color: visual.color, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _entryTitle(entry),
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                              Text(
+                                visual.subtitle,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '${amount >= 0 ? '+' : '-'}${walletAmount(amount.abs())}',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: amount >= 0
+                                ? AppColors.secondary
+                                : AppColors.primaryDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Date: ${entry['created_at']} UTC',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          SelectableText(
+                            'Reference: ${entry['reference']}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
 
   ({IconData icon, Color color, String subtitle}) _entryVisual(
     Map<String, dynamic> entry,
@@ -648,8 +807,18 @@ class _WalletViewState extends State<WalletView> {
           availableGiftsCount: availableGiftsCount,
           wallet: _wallet,
           onAddMoney: () async {
-            await showAddMoneyBottomSheet(context, _wallet, cubit.api);
-            if (mounted) await _loadWallet();
+            final res = await showAddMoneyBottomSheet(context, _wallet, cubit.api);
+            if (!mounted) return;
+            await _loadWallet();
+            if (res == 'credited' && mounted) {
+              await showPaymentResultSheet(
+                context,
+                type: PaymentResultType.success,
+                title: 'Wallet topped up',
+                message: 'Your wallet balance was updated and is ready to use.',
+                actionLabel: 'Done',
+              );
+            }
           },
           onReferAndEarn: () =>
               context.push(RouteNames.referralRewards).then((_) {

@@ -102,35 +102,90 @@ class ContentApi {
     required String platform,
     String surface = 'mobile_home',
     String locale = 'en-IN',
+    bool forceRefresh = false,
   }) async {
-    final response = await _dio.get(
-      '${ApiEndpoints.content}/home',
-      queryParameters: {'platform': platform, 'surface': surface, 'locale': locale},
-      options: Options(headers: const {'Cache-Control': 'no-cache'}),
-    );
-    final envelope = response.data;
-    final payload = envelope is Map && envelope['data'] is Map
-        ? Map<String, dynamic>.from(envelope['data'] as Map)
-        : const <String, dynamic>{};
-    final revision = int.tryParse(payload['revision']?.toString() ?? '') ?? 0;
-    if (revision <= 0) return null;
-    final sections = payload['sections'] is List ? payload['sections'] as List : const [];
-    final items = <ContentItem>[];
-    for (final value in sections) {
-      if (value is! Map) continue;
-      final section = Map<String, dynamic>.from(value);
-      final sectionType = section['type']?.toString() ?? '';
-      final sectionItems = section['items'] is List ? section['items'] as List : const [];
-      for (final entry in sectionItems) {
-        if (entry is! Map) continue;
-        final item = Map<String, dynamic>.from(entry);
-        item.putIfAbsent('type', () => sectionType);
-        items.add(ContentItem.fromJson(item));
+    final memKey = 'home|$platform|$surface|$locale';
+    final cached = _cache[memKey];
+    if (!forceRefresh && cached != null && !cached.isExpired) {
+      return cached.items;
+    }
+
+    final persistentKey = 'home_content:home:$platform:$surface:$locale';
+    List<ContentItem>? stale;
+    if (_usePersistentCache) {
+      final record = _persistentCache.read(persistentKey, ttl: _cacheTtl);
+      final raw = record?['data'];
+      if (raw is List) {
+        stale = raw
+            .whereType<Map>()
+            .map((e) => ContentItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList(growable: false);
+        if (!forceRefresh && record?['is_fresh'] == true) {
+          _cache[memKey] = _ContentCacheEntry(stale, _cacheTtl);
+          return stale;
+        }
       }
     }
-    return items.isEmpty
-        ? const [ContentItem(id: '__empty_home_layout__', type: '__empty_home_layout__', title: '')]
-        : items;
+
+    try {
+      final response = await _dio.get(
+        '${ApiEndpoints.content}/home',
+        queryParameters: {'platform': platform, 'surface': surface, 'locale': locale},
+        options: forceRefresh
+            ? Options(headers: const {'Cache-Control': 'no-cache'})
+            : null,
+      );
+      final envelope = response.data;
+      final payload = envelope is Map && envelope['data'] is Map
+          ? Map<String, dynamic>.from(envelope['data'] as Map)
+          : const <String, dynamic>{};
+      final revision = int.tryParse(payload['revision']?.toString() ?? '') ?? 0;
+      if (revision <= 0) return null;
+      final sections = payload['sections'] is List ? payload['sections'] as List : const [];
+      final items = <ContentItem>[];
+      for (final value in sections) {
+        if (value is! Map) continue;
+        final section = Map<String, dynamic>.from(value);
+        final sectionType = section['type']?.toString() ?? '';
+        final sectionItems = section['items'] is List ? section['items'] as List : const [];
+        for (final entry in sectionItems) {
+          if (entry is! Map) continue;
+          final item = Map<String, dynamic>.from(entry);
+          item.putIfAbsent('type', () => sectionType);
+          items.add(ContentItem.fromJson(item));
+        }
+      }
+      final resolved = items.isEmpty
+          ? const [ContentItem(id: '__empty_home_layout__', type: '__empty_home_layout__', title: '')]
+          : items;
+      _cache[memKey] = _ContentCacheEntry(resolved, _cacheTtl);
+      if (_usePersistentCache) {
+        await _persistentCache.write(
+          persistentKey,
+          resolved
+              .map(
+                (item) => {
+                  'id': item.id,
+                  'type': item.type,
+                  'title': item.title,
+                  'subtitle': item.subtitle,
+                  'content': item.content,
+                  'imageUrl': item.imageUrl,
+                  'actionUrl': item.actionUrl,
+                  'placement': item.placement,
+                  'status': item.status,
+                  'metadata': item.metadata,
+                  if (item.approvedBy != null) 'approvedBy': item.approvedBy,
+                },
+              )
+              .toList(growable: false),
+        );
+      }
+      return resolved;
+    } catch (_) {
+      if (stale != null) return stale;
+      rethrow;
+    }
   }
 
   Future<List<ContentItem>> getPublishedContent({

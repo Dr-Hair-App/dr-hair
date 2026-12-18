@@ -52,8 +52,13 @@ OrderTrackingProgress resolveOrderTrackingProgress(
       .replaceAll('_', ' ')
       .replaceAll('-', ' ');
 
+  final negative = RegExp(
+    r'\b(undelivered|un delivered|not delivered|rto|return|returned|failed|cancelled|canceled|lost)\b',
+  ).hasMatch(status);
   var currentIndex = 0;
-  if (status.contains('delivered')) {
+  if (negative) {
+    currentIndex = orderStatus == 'shipped' ? 2 : 0;
+  } else if (status == 'delivered' || status == 'shipment delivered') {
     currentIndex = 4;
   } else if (status.contains('out for delivery') || status == 'ofd') {
     currentIndex = 3;

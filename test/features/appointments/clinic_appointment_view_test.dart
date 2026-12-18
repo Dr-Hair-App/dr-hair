@@ -475,7 +475,7 @@ void main() {
 
       expect(find.text('Consultation · ₹450'), findsOneWidget);
       expect(find.text('Continue · Pay at clinic'), findsOneWidget);
-      expect(find.text('Pay at Clinic Desk (Offline)'), findsOneWidget);
+      expect(find.text('Pay at clinic desk'), findsOneWidget);
     },
   );
 
@@ -526,7 +526,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Pay at Clinic or Online Pay'), findsOneWidget);
       expect(find.text('Clinic or Online'), findsOneWidget);
       expect(find.text('Continue · Pay at clinic'), findsOneWidget);
     },
@@ -754,7 +753,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify both online options and Pay at Clinic option are present
-      expect(find.textContaining('Online payment (UPI / cards / net banking)'), findsOneWidget);
+      expect(
+        find.textContaining('Online payment (UPI / cards / net banking)'),
+        findsOneWidget,
+      );
       expect(find.text('Pay Cash at Clinic Desk'), findsOneWidget);
 
       // Select Pay Cash at Clinic
@@ -890,7 +892,9 @@ void main() {
             providers: [
               BlocProvider<AuthCubit>.value(value: authCubit),
               BlocProvider<AppConfigCubit>.value(value: appConfigCubit),
-              BlocProvider<ClinicAppointmentCubit>.value(value: appointmentCubit),
+              BlocProvider<ClinicAppointmentCubit>.value(
+                value: appointmentCubit,
+              ),
             ],
             child: const ClinicAppointmentView(),
           ),
@@ -901,7 +905,10 @@ void main() {
       // Ensure Refunded badge is rendered
       expect(find.text('Payment Refunded'), findsOneWidget);
       // Ensure fallback pending fee is rendered without '₹null'
-      expect(find.text('Payment Pending · ₹500 (Pay at clinic)'), findsOneWidget);
+      expect(
+        find.text('Payment Pending · ₹500 (Pay at clinic)'),
+        findsOneWidget,
+      );
       expect(find.textContaining('₹null'), findsNothing);
     },
   );
@@ -973,7 +980,9 @@ void main() {
             providers: [
               BlocProvider<AuthCubit>.value(value: authCubit),
               BlocProvider<AppConfigCubit>.value(value: appConfigCubit),
-              BlocProvider<ClinicAppointmentCubit>.value(value: appointmentCubit),
+              BlocProvider<ClinicAppointmentCubit>.value(
+                value: appointmentCubit,
+              ),
             ],
             child: const ClinicAppointmentView(),
           ),

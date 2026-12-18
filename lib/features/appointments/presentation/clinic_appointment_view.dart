@@ -1,6 +1,8 @@
 import 'package:dr_hair/features/app_config/presentation/viewmodels/app_config_cubit.dart';
 import 'package:dr_hair/features/app_config/presentation/viewmodels/app_config_state.dart';
 import 'package:add_2_calendar/add_2_calendar.dart' as calendar;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSlidingSegmentedControl;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +17,9 @@ import '../../../core/routes/route_names.dart';
 import '../../../core/storage/app_local_cache.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/apple_bottom_sheet.dart';
+import '../../../core/widgets/payment_result_sheet.dart';
+import '../../../core/widgets/refund_destination_sheet.dart';
 import '../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../auth/presentation/views/complete_profile_view.dart';
 import '../domain/clinic_appointment.dart';
@@ -56,6 +61,8 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
   bool _didLoadSchedule = false;
   bool _didCheckLocationAvailability = false;
   bool _saving = false;
+  int _visitTab = 0;
+  final PageController _visitPageController = PageController();
 
   String get _clinicName =>
       _clinicConfig['clinic_name']?.toString().trim().isNotEmpty == true
@@ -64,7 +71,6 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
   String get _doctorName => _clinicConfig['doctor_name']?.toString() ?? '';
   String get _clinicAddress =>
       _clinicConfig['clinic_address']?.toString() ?? '';
-  String get _clinicRoom => _clinicConfig['room']?.toString() ?? '';
 
   String get _clinicHours {
     final sessions = _clinicConfig['sessions'];
@@ -95,27 +101,79 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
         ? rule.serviceLocation
         : rule.allowedCities.join(', ');
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Not Available in Your Location'),
-        content: Text(
-          rule.allowTravelOptIn
-              ? 'This appointment is not available at your location${userCity.isNotEmpty ? ' ($userCity)' : ''}. Are you comfortable to go to this provided location ($providedLocation)?'
-              : 'Physical clinic appointments are currently only available in $providedLocation and are not available in your area.',
+    final confirmed = await showAppleBottomSheet<bool>(
+      context,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (sheetContext) => Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(rule.allowTravelOptIn ? 'No, Go Back' : 'Go Back'),
-          ),
-          if (rule.allowTravelOptIn)
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Yes, Book'),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Not Available in Your Location',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  rule.allowTravelOptIn
+                      ? 'This appointment is not available at your location${userCity.isNotEmpty ? ' ($userCity)' : ''}. Are you comfortable to go to this provided location ($providedLocation)?'
+                      : 'Physical clinic appointments are currently only available in $providedLocation and are not available in your area.',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        onPressed: () => Navigator.of(sheetContext).pop(false),
+                        child: Text(
+                          rule.allowTravelOptIn ? 'No, Go Back' : 'Go Back',
+                        ),
+                      ),
+                    ),
+                    if (rule.allowTravelOptIn) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AppButton(
+                          height: 46,
+                          text: 'Yes, Book',
+                          variant: AppButtonVariant.filled,
+                          backgroundColor: AppColors.secondary,
+                          foregroundColor: Colors.white,
+                          onPressed: () => Navigator.of(sheetContext).pop(true),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
 
@@ -130,6 +188,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
 
   @override
   void dispose() {
+    _visitPageController.dispose();
     _reasonController.dispose();
     super.dispose();
   }
@@ -248,11 +307,6 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
   }
 
   Future<void> _save(String patientId) async {
-    if (_startsAt == null) {
-      _message('Please select an appointment date and sitting slot.');
-      return;
-    }
-
     final auth = context.read<AuthCubit>();
     var user = auth.state.user;
     final age = user?.age;
@@ -268,6 +322,13 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
         return;
       }
       user = context.read<AuthCubit>().state.user;
+    }
+
+    if (_startsAt == null || _replacingId == null) {
+      await _pickDateAndSlot();
+      if (!mounted || _startsAt == null) {
+        return;
+      }
     }
 
     final activePatientId = user?.patientId ?? patientId;
@@ -296,22 +357,45 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
 
     AppointmentPaymentResult? payment;
     if (_replacingId == null) {
-      payment = await AppointmentPaymentSheet.show(
-        context,
-        startsAt: _startsAt!,
-        reason: finalReason,
-        doctorName: _clinicConfig['doctor_name']?.toString() ?? '',
-        timezone: _clinicConfig['timezone']?.toString() ?? '',
-        fee: fee,
-        paymentRequired: paymentRequired,
-        payAtClinicEnabled: billing.payAtClinicEnabled,
-        onlinePayEnabled: billing.onlinePayEnabled,
-        patientToken: _accessToken ?? auth.state.sessionToken,
-        patientPhone: user?.phone,
-        patientName: user?.name,
-      );
-      if (payment == null || !mounted) {
-        return;
+      var retryCashfree = false;
+      while (true) {
+        payment = await AppointmentPaymentSheet.show(
+          context,
+          startsAt: _startsAt!,
+          reason: finalReason,
+          doctorName: _clinicConfig['doctor_name']?.toString() ?? '',
+          timezone: _clinicConfig['timezone']?.toString() ?? '',
+          fee: fee,
+          paymentRequired: paymentRequired,
+          payAtClinicEnabled: billing.payAtClinicEnabled,
+          onlinePayEnabled: billing.onlinePayEnabled,
+          patientToken: _accessToken ?? auth.state.sessionToken,
+          patientPhone: user?.phone,
+          patientName: user?.name,
+          autoStartCashfree: retryCashfree,
+        );
+        if (payment == null || !mounted) {
+          return;
+        }
+        if (payment.paymentStatus == 'Cancelled' ||
+            payment.paymentStatus == 'Failed') {
+          final retry = await showPaymentResultSheet(
+            context,
+            type: PaymentResultType.failed,
+            title: payment.paymentStatus == 'Cancelled'
+                ? 'Payment cancelled'
+                : 'Payment unsuccessful',
+            message: payment.errorMessage ?? 'Your payment was not completed. You can retry or choose another method.',
+            actionLabel: 'Retry payment',
+            secondaryLabel: 'Close',
+          );
+          if (retry == true && mounted) {
+            retryCashfree = true;
+            continue;
+          }
+          return;
+        }
+        break;
       }
     }
 
@@ -355,21 +439,42 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       }
     });
     if (error != null) {
-      _message(error);
+      await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.failed,
+        title: 'Booking failed',
+        message: error,
+        actionLabel: 'Close',
+      );
     } else {
       AppointmentDatePickerBottomSheet.clearAvailabilityCache();
-      _showAppointmentRequestSuccess(requestedStart);
+      await _showAppointmentRequestSuccess(
+        requestedStart,
+        isPaid: payment?.paymentStatus == 'Paid',
+        reference: payment?.orderId ?? payment?.transactionId,
+      );
     }
   }
 
-  void _showAppointmentRequestSuccess(DateTime startsAt) {
-    AppToast.showSuccess(
+  Future<void> _showAppointmentRequestSuccess(
+    DateTime startsAt, {
+    bool isPaid = false,
+    String? reference,
+  }) async {
+    final addCalendar = await showPaymentResultSheet(
       context,
-      'Appointment request sent. Add it to your calendar?',
+      type: PaymentResultType.success,
+      title: isPaid ? 'Appointment confirmed' : 'Appointment requested',
+      message: isPaid
+          ? 'Your payment was verified and your appointment is booked. Add it to your calendar?'
+          : 'Your appointment request was sent. Add it to your calendar?',
       actionLabel: 'Add to calendar',
-      onAction: () => _addAppointmentToCalendar(startsAt),
-      duration: const Duration(seconds: 9),
+      secondaryLabel: 'Done',
+      reference: reference,
     );
+    if (addCalendar == true && mounted) {
+      await _addAppointmentToCalendar(startsAt);
+    }
   }
 
   Future<void> _addAppointmentToCalendar(DateTime startsAt) async {
@@ -405,7 +510,11 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
     }
   }
 
-  Future<void> _confirmCancel(String id, String patientId) async {
+  Future<void> _confirmCancel(
+    ClinicAppointment request,
+    String patientId,
+  ) async {
+    final id = request.id;
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -479,6 +588,15 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    String? refundDestination;
+    if (request.paymentStatus.toLowerCase() == 'paid' &&
+        request.paymentMethod.toLowerCase() == 'cashfree') {
+      refundDestination = await showRefundDestinationSheet(
+        context,
+        kind: 'appointment',
+      );
+      if (refundDestination == null || !mounted) return;
+    }
     final token = _accessToken;
     if (token == null || token.isEmpty) {
       _message('Sign in again to cancel this appointment.');
@@ -488,9 +606,30 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       id,
       patientId,
       accessToken: token,
+      refundDestination: refundDestination,
     );
     if (!mounted) return;
-    _message(error ?? 'Appointment request cancelled.');
+    if (error != null) {
+      await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.failed,
+        title: 'Cancellation failed',
+        message: error,
+        actionLabel: 'Close',
+      );
+    } else {
+      await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.success,
+        title: 'Appointment cancelled',
+        message: refundDestination == 'wallet'
+            ? 'Your appointment was cancelled and your refund is being credited to your Dr. Hair wallet.'
+            : refundDestination == 'original'
+            ? 'Your appointment was cancelled and your refund will be processed to your original payment method.'
+            : 'Your appointment request has been cancelled.',
+        actionLabel: 'Done',
+      );
+    }
   }
 
   Future<void> _rescheduleAppointment(
@@ -588,6 +727,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,
+          notificationPredicate: (notification) => notification.depth == 1,
           onRefresh: () async {
             context.read<AppConfigCubit?>()?.loadConfig(force: true);
             final token =
@@ -596,80 +736,80 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
               await context.read<ClinicAppointmentCubit>().loadFromApi(token);
             }
           },
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            children: [
-              // Doctor & Clinic Header Card
-              // Doctor & Clinic Header Card
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x060F172A),
-                      blurRadius: 16,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary5,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.primary100),
-                          ),
-                          child: const Icon(
-                            LucideIcons.stethoscope,
-                            color: AppColors.primary,
-                            size: 26,
-                          ),
+          child: NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                sliver: SliverToBoxAdapter(
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x060F172A),
+                          blurRadius: 16,
+                          offset: Offset(0, 4),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      _doctorName.isEmpty
-                                          ? 'Dr. Jai Bansal'
-                                          : _doctorName,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.primaryDark,
-                                        letterSpacing: -0.2,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    LucideIcons.badgeCheck,
-                                    size: 16,
-                                    color: Color(0xFF0F766E),
-                                  ),
-                                ],
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary5,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppColors.primary100),
                               ),
-                              const SizedBox(height: 3),
-                              const Text(
-                                'Trichologist & Hair Restoration Specialist',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
+                              child: const Icon(
+                                LucideIcons.stethoscope,
+                                color: AppColors.primary,
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          _doctorName.isEmpty
+                                              ? 'Dr. Jai Bansal'
+                                              : _doctorName,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primaryDark,
+                                            letterSpacing: -0.2,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        LucideIcons.badgeCheck,
+                                        size: 16,
+                                        color: Color(0xFF0F766E),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  const Text(
+                                    'Trichologist & Hair Restoration Specialist',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -812,722 +952,59 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                   ],
                 ),
               ),
-
-              // Dynamic Billing & Payment Policy Banner
-              Container(
-                margin: const EdgeInsets.only(top: 14),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: isFirstFree
-                      ? const Color(0xFFF0FDF4)
-                      : (!billing.paymentRequired
-                            ? const Color(0xFFF0FDFA)
-                            : const Color(0xFFEFF6FF)),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isFirstFree
-                        ? const Color(0xFF86EFAC)
-                        : (!billing.paymentRequired
-                              ? const Color(0xFF99F6E4)
-                              : const Color(0xFFBFDBFE)),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: isFirstFree
-                            ? const Color(0xFFDCFCE7)
-                            : (!billing.paymentRequired
-                                  ? const Color(0xFFCCFBF1)
-                                  : const Color(0xFFDBEAFE)),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        isFirstFree
-                            ? LucideIcons.sparkles
-                            : (billing.payAtClinicEnabled &&
-                                      billing.onlinePayEnabled
-                                  ? LucideIcons.wallet
-                                  : (!billing.onlinePayEnabled
-                                        ? LucideIcons.banknote
-                                        : LucideIcons.creditCard)),
-                        size: 18,
-                        color: isFirstFree
-                            ? const Color(0xFF16A34A)
-                            : (billing.payAtClinicEnabled &&
-                                      billing.onlinePayEnabled
-                                  ? const Color(0xFF0F766E)
-                                  : (!billing.onlinePayEnabled
-                                        ? const Color(0xFF0D9488)
-                                        : const Color(0xFF2563EB))),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                isFirstFree
-                                    ? '1st Clinic Visit 100% FREE'
-                                    : (billing.payAtClinicEnabled &&
-                                              billing.onlinePayEnabled
-                                          ? 'Pay at Clinic or Online Pay'
-                                          : (!billing.onlinePayEnabled
-                                                ? 'Pay at Clinic Desk (Offline)'
-                                                : 'Online Payment Required')),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isFirstFree
-                                      ? const Color(0xFF15803D)
-                                      : (billing.payAtClinicEnabled &&
-                                                billing.onlinePayEnabled
-                                            ? const Color(0xFF0F766E)
-                                            : (!billing.onlinePayEnabled
-                                                  ? const Color(0xFF0F766E)
-                                                  : const Color(0xFF1D4ED8))),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isFirstFree
-                                ? 'Your first in-clinic consultation with Dr. Jai Bansal is complimentary.'
-                                : (billing.payAtClinicEnabled &&
-                                          billing.onlinePayEnabled
-                                      ? 'Consultation fee of ₹$fee payable online or at the clinic desk.'
-                                      : (!billing.onlinePayEnabled
-                                            ? 'Reserve your slot now; pay consultation fee ₹$fee at clinic reception.'
-                                            : 'Consultation fee of ₹$fee payable online for instant confirmation.')),
-                            style: TextStyle(
-                              fontSize: 10,
-                              height: 1.35,
-                              color: isFirstFree
-                                  ? const Color(0xFF166534)
-                                  : (billing.payAtClinicEnabled &&
-                                            billing.onlinePayEnabled
-                                        ? const Color(0xFF134E4A)
-                                        : (!billing.onlinePayEnabled
-                                              ? const Color(0xFF134E4A)
-                                              : const Color(0xFF1E40AF))),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
               ),
-
-              const SizedBox(height: 20),
-
-              // Booking Form Section
-              Text(
-                _replacingId == null
-                    ? 'Choose your visit time'
-                    : 'Choose a new time',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
-                  letterSpacing: -0.2,
-                ),
               ),
-              const SizedBox(height: 10),
-
-              // 1. Date & Slot Picker Custom Reusable Bottom Sheet trigger
-              InkWell(
-                onTap: _pickDateAndSlot,
-                borderRadius: BorderRadius.circular(16),
-                child: AnimatedContainer(
-                  duration: motionDuration,
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFCBD5E1),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0x060F172A),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          LucideIcons.calendarDays,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _startsAt == null
-                                  ? 'Appointment Date & Sitting Slot'
-                                  : 'Selected Appointment Slot',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            AnimatedSwitcher(
-                              duration: motionDuration,
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              child: Column(
-                                key: ValueKey(
-                                  '${_startsAt?.toIso8601String()}_${_reasonController.text}',
-                                ),
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _startsAt == null
-                                        ? 'Choose a date and time'
-                                        : _dateLabel(_startsAt!),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: _startsAt == null
-                                          ? AppColors.textMuted
-                                          : AppColors.primaryDark,
-                                    ),
-                                  ),
-                                  if (_startsAt != null &&
-                                      _reasonController.text
-                                          .trim()
-                                          .isNotEmpty) ...[
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'Purpose: ${_reasonController.text.trim()}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.primary,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_startsAt != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.check,
-                                size: 12,
-                                color: Color(0xFF16A34A),
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Picked',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF15803D),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        const Icon(
-                          LucideIcons.chevronRight,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Patient's Existing Requests Section
-              const Text(
-                'Your Scheduled Visits',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              BlocBuilder<ClinicAppointmentCubit, List<ClinicAppointment>>(
-                builder: (context, _) {
-                  final requests = context
-                      .read<ClinicAppointmentCubit>()
-                      .forPatient(patientId, userId: user?.id);
-
-                  if (requests.isEmpty) {
-                    return Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'No physical clinic visits scheduled yet.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.secondaryDark,
-                          ),
-                        ),
-                      ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _VisitsTabHeaderDelegate(
+                  selectedTab: _visitTab,
+                  onTabChanged: (next) {
+                    setState(() => _visitTab = next);
+                    _visitPageController.animateToPage(
+                      next,
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
                     );
-                  }
-
-                  return Column(
-                    children: requests.map((request) {
-                      final isCancelled = request.status == 'Cancelled';
-                      final isRequested = request.status == 'Requested';
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: AppColors.border),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.building2,
-                                        size: 16,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        _clinicRoom.isEmpty
-                                            ? _clinicName
-                                            : _clinicRoom,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: isCancelled
-                                              ? AppColors.textSecondary
-                                              : AppColors.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isCancelled
-                                          ? const Color(0xFFFEE2E2)
-                                          : isRequested
-                                          ? const Color(0xFFFEF3C7)
-                                          : const Color(0xFFF0FDF4),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: isCancelled
-                                            ? const Color(0xFFFECACA)
-                                            : isRequested
-                                            ? const Color(0xFFFDE68A)
-                                            : const Color(0xFFDCFCE7),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      isCancelled
-                                          ? 'Cancelled'
-                                          : isRequested
-                                          ? 'Slot Requested'
-                                          : 'OPD Confirmed',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: isCancelled
-                                            ? const Color(0xFF991B1B)
-                                            : isRequested
-                                            ? const Color(0xFF92400E)
-                                            : const Color(0xFF166534),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 18),
-                              Text(
-                                _dateLabel(request.startsAt),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                request.reason,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.secondaryDark,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _clinicAddress.isEmpty
-                                    ? 'Venue: $_clinicName'
-                                    : 'Venue: $_clinicAddress',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  if (request.tokenNumber.isNotEmpty)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF1F5F9),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color: const Color(0xFFCBD5E1),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            LucideIcons.ticket,
-                                            size: 12,
-                                            color: Color(0xFF475569),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Token: ${request.tokenNumber}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: Color(0xFF334155),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: request.paymentStatus == 'Refunded'
-                                          ? const Color(0xFFFFF1F2)
-                                          : request.paymentStatus == 'Paid'
-                                          ? const Color(0xFFECFDF5)
-                                          : (request.paymentStatus ==
-                                                        'Waived' ||
-                                                    request.consultationFee == 0
-                                                ? const Color(0xFFF0FDF4)
-                                                : const Color(0xFFFFFBEB)),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color:
-                                            request.paymentStatus == 'Refunded'
-                                            ? const Color(0xFFFECDD3)
-                                            : request.paymentStatus == 'Paid'
-                                            ? const Color(0xFFA7F3D0)
-                                            : (request.paymentStatus ==
-                                                          'Waived' ||
-                                                      request.consultationFee ==
-                                                          0
-                                                  ? const Color(0xFFBBF7D0)
-                                                  : const Color(0xFFFDE68A)),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          request.paymentStatus == 'Refunded'
-                                              ? LucideIcons.rotateCcw
-                                              : request.paymentStatus == 'Paid'
-                                              ? LucideIcons.checkCheck
-                                              : (request.paymentStatus ==
-                                                            'Waived' ||
-                                                        request.consultationFee ==
-                                                            0
-                                                    ? LucideIcons.sparkles
-                                                    : LucideIcons
-                                                          .circleDollarSign),
-                                          size: 12,
-                                          color:
-                                              request.paymentStatus ==
-                                                  'Refunded'
-                                              ? const Color(0xFFE11D48)
-                                              : request.paymentStatus == 'Paid'
-                                              ? const Color(0xFF059669)
-                                              : (request.paymentStatus ==
-                                                            'Waived' ||
-                                                        request.consultationFee ==
-                                                            0
-                                                    ? const Color(0xFF16A34A)
-                                                    : const Color(0xFFD97706)),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          request.paymentStatus == 'Refunded'
-                                              ? 'Payment Refunded'
-                                              : request.paymentStatus == 'Paid'
-                                              ? '${request.consultationFee != null ? "₹${request.consultationFee} " : ""}Paid (${request.paymentMethod})'
-                                              : (request.paymentStatus ==
-                                                            'Waived' ||
-                                                        request.consultationFee ==
-                                                            0
-                                                    ? 'Free 1st Visit · ₹0'
-                                                    : 'Payment Pending · ${request.consultationFee != null ? "₹${request.consultationFee}" : (billing.consultationFee != null ? "₹${billing.consultationFee}" : "Fee pending")} (Pay at clinic)'),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color:
-                                                request.paymentStatus ==
-                                                    'Refunded'
-                                                ? const Color(0xFFBE123C)
-                                                : request.paymentStatus ==
-                                                      'Paid'
-                                                ? const Color(0xFF047857)
-                                                : (request.paymentStatus ==
-                                                              'Waived' ||
-                                                          request.consultationFee ==
-                                                              0
-                                                      ? const Color(0xFF15803D)
-                                                      : const Color(
-                                                          0xFFB45309,
-                                                        )),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (isCancelled &&
-                                  request.cancellationReason.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF2F2),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: const Color(0xFFFCA5A5),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.alertCircle,
-                                        size: 14,
-                                        color: Color(0xFFDC2626),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'Cancellation Reason',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF991B1B),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              request.cancellationReason,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                color: Color(0xFF7F1D1D),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if (!isCancelled &&
-                                  request.rescheduleReason.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEFF6FF),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: const Color(0xFFBFDBFE),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.calendarClock,
-                                        size: 14,
-                                        color: Color(0xFF2563EB),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'Rescheduled by Clinic',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF1D4ED8),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              request.rescheduleReason,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                color: Color(0xFF1E40AF),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if (!isCancelled &&
-                                  request.startsAt.isAfter(DateTime.now())) ...[
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    TextButton.icon(
-                                      onPressed: _reschedulingId == request.id
-                                          ? null
-                                          : () => _rescheduleAppointment(
-                                              request,
-                                              patientId,
-                                            ),
-                                      icon: _reschedulingId == request.id
-                                          ? const SizedBox(
-                                              width: 14,
-                                              height: 14,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: AppColors.primary,
-                                              ),
-                                            )
-                                          : const Icon(
-                                              LucideIcons.calendarClock,
-                                              size: 14,
-                                            ),
-                                      label: Text(
-                                        _reschedulingId == request.id
-                                            ? 'Rescheduling…'
-                                            : 'Reschedule',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    TextButton.icon(
-                                      onPressed: () =>
-                                          _confirmCancel(request.id, patientId),
-                                      icon: const Icon(
-                                        LucideIcons.xCircle,
-                                        size: 14,
-                                      ),
-                                      label: const Text('Cancel Visit'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
+                  },
+                ),
               ),
             ],
+            body: BlocBuilder<ClinicAppointmentCubit, List<ClinicAppointment>>(
+              builder: (context, _) {
+                final requests = context
+                    .read<ClinicAppointmentCubit>()
+                    .forPatient(patientId, userId: user?.id);
+                final upcoming = requests
+                    .where((r) => !_isPastVisit(r))
+                    .toList(growable: false);
+                final past = requests
+                    .where(_isPastVisit)
+                    .toList(growable: false);
+
+                return PageView(
+                  controller: _visitPageController,
+                  onPageChanged: (index) {
+                    if (_visitTab != index) {
+                      setState(() => _visitTab = index);
+                    }
+                  },
+                  children: [
+                    _buildVisitsTabList(
+                      visits: upcoming,
+                      emptyText: 'No upcoming clinic visits scheduled.',
+                      patientId: patientId,
+                      billing: billing,
+                    ),
+                    _buildVisitsTabList(
+                      visits: past,
+                      emptyText: 'No past clinic visits yet.',
+                      patientId: patientId,
+                      billing: billing,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -1740,4 +1217,388 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       ),
     );
   }
+
+  bool _isPastVisit(ClinicAppointment request) {
+    final status = request.status.trim().toLowerCase();
+    if (status == 'cancelled' || status == 'completed' || status == 'no show') {
+      return true;
+    }
+    return request.startsAt.isBefore(DateTime.now());
+  }
+
+  Widget _buildVisitsTabList({
+    required List<ClinicAppointment> visits,
+    required String emptyText,
+    required String patientId,
+    required AppointmentBillingConfig billing,
+  }) {
+    if (visits.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Center(
+              child: Text(
+                emptyText,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.secondaryDark,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      itemCount: visits.length,
+      itemBuilder: (context, index) =>
+          _buildVisitCard(visits[index], patientId, billing),
+    );
+  }
+
+  Widget _buildVisitCard(
+    ClinicAppointment request,
+    String patientId,
+    AppointmentBillingConfig billing,
+  ) {
+    final isCancelled = request.status == 'Cancelled';
+    final isRequested = request.status == 'Requested';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      LucideIcons.building2,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _clinicName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isCancelled
+                        ? const Color(0xFFFEF2F2)
+                        : isRequested
+                        ? const Color(0xFFFFFBEB)
+                        : const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    request.status,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isCancelled
+                          ? AppColors.danger
+                          : isRequested
+                          ? const Color(0xFFB45309)
+                          : const Color(0xFF059669),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _dateLabel(request.startsAt),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryDark,
+              ),
+            ),
+            if (request.reason.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                request.reason,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.secondaryDark,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: request.paymentStatus == 'Refunded'
+                        ? const Color(0xFFFFF1F2)
+                        : request.paymentStatus == 'Paid'
+                        ? const Color(0xFFECFDF5)
+                        : (request.paymentStatus == 'Waived' ||
+                                  request.consultationFee == 0
+                              ? const Color(0xFFF0FDF4)
+                              : const Color(0xFFFFFBEB)),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: request.paymentStatus == 'Refunded'
+                          ? const Color(0xFFFECDD3)
+                          : request.paymentStatus == 'Paid'
+                          ? const Color(0xFFA7F3D0)
+                          : (request.paymentStatus == 'Waived' ||
+                                    request.consultationFee == 0
+                                ? const Color(0xFFBBF7D0)
+                                : const Color(0xFFFDE68A)),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        request.paymentStatus == 'Refunded'
+                            ? LucideIcons.rotateCcw
+                            : request.paymentStatus == 'Paid'
+                            ? LucideIcons.checkCircle2
+                            : (request.paymentStatus == 'Waived' ||
+                                      request.consultationFee == 0
+                                  ? LucideIcons.gift
+                                  : LucideIcons.clock),
+                        size: 12,
+                        color: request.paymentStatus == 'Refunded'
+                            ? const Color(0xFFE11D48)
+                            : request.paymentStatus == 'Paid'
+                            ? const Color(0xFF059669)
+                            : (request.paymentStatus == 'Waived' ||
+                                      request.consultationFee == 0
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFD97706)),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        request.paymentStatus == 'Refunded'
+                            ? 'Payment Refunded'
+                            : request.paymentStatus == 'Paid'
+                            ? '${request.consultationFee != null ? "₹${request.consultationFee} " : ""}Paid (${request.paymentMethod})'
+                            : (request.paymentStatus == 'Waived' ||
+                                      request.consultationFee == 0
+                                  ? 'Free 1st Visit · ₹0'
+                                  : 'Payment Pending · ${request.consultationFee != null ? "₹${request.consultationFee}" : (billing.consultationFee != null ? "₹${billing.consultationFee}" : "Fee pending")} (Pay at clinic)'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: request.paymentStatus == 'Refunded'
+                              ? const Color(0xFFBE123C)
+                              : request.paymentStatus == 'Paid'
+                              ? const Color(0xFF047857)
+                              : (request.paymentStatus == 'Waived' ||
+                                        request.consultationFee == 0
+                                    ? const Color(0xFF15803D)
+                                    : const Color(0xFFB45309)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (isCancelled && request.cancellationReason.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      LucideIcons.alertCircle,
+                      size: 14,
+                      color: Color(0xFFDC2626),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Cancellation Reason',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF991B1B),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            request.cancellationReason,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFB91C1C),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (!isCancelled && request.startsAt.isAfter(DateTime.now())) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: _reschedulingId == request.id
+                        ? null
+                        : () => _rescheduleAppointment(request, patientId),
+                    icon: _reschedulingId == request.id
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary,
+                            ),
+                          )
+                        : const Icon(LucideIcons.calendarClock, size: 14),
+                    label: Text(
+                      _reschedulingId == request.id
+                          ? 'Rescheduling…'
+                          : 'Reschedule',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: () => _confirmCancel(request, patientId),
+                    icon: const Icon(LucideIcons.xCircle, size: 14),
+                    label: const Text('Cancel Visit'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VisitsTabHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _VisitsTabHeaderDelegate({
+    required this.selectedTab,
+    required this.onTabChanged,
+  });
+
+  final int selectedTab;
+  final ValueChanged<int> onTabChanged;
+
+  @override
+  double get minExtent => 96;
+
+  @override
+  double get maxExtent => 96;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      color: AppColors.background,
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Your Scheduled Visits',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primaryDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: CupertinoSlidingSegmentedControl<int>(
+                groupValue: selectedTab,
+                backgroundColor: const Color(0xFFE8EEF5),
+                thumbColor: Colors.white,
+                padding: const EdgeInsets.all(4),
+                children: const {
+                  0: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Upcoming Visits',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ),
+                  1: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Past Visits',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ),
+                },
+                onValueChanged: (value) {
+                  if (value != null) onTabChanged(value);
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _VisitsTabHeaderDelegate oldDelegate) =>
+      oldDelegate.selectedTab != selectedTab;
 }

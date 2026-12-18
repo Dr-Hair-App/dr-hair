@@ -18,6 +18,7 @@ import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../domain/models/hair_photo_analysis.dart';
 import '../viewmodels/hair_test_cubit.dart';
 import '../viewmodels/hair_test_state.dart';
+import '../viewmodels/assessment_gender_config.dart';
 import 'assessment_report_view.dart';
 import '../widgets/ai_analysis_loading_overlay.dart';
 import '../localization/assessment_form_strings.dart';
@@ -35,29 +36,11 @@ class HairTestView extends StatefulWidget {
 
 class _HairTestViewState extends State<HairTestView> {
   @override
-  void initState() {
-    super.initState();
-    if (widget.cubit == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final cubit = context.read<HairTestCubit?>();
-          if (cubit != null &&
-              !cubit.state.isSubmitted &&
-              !cubit.state.isCompleted &&
-              cubit.state.currentStep == 0) {
-            cubit.loadSavedState();
-          }
-        }
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (widget.cubit != null) {
       return BlocProvider.value(
         value: widget.cubit!,
-        child: const _HairTestContent(),
+        child: const _HairTestContent(loadDraft: false),
       );
     }
     final existingCubit = context.read<HairTestCubit?>();
@@ -65,14 +48,37 @@ class _HairTestViewState extends State<HairTestView> {
       return const _HairTestContent();
     }
     return BlocProvider(
-      create: (_) => HairTestCubit()..loadSavedState(),
+      create: (_) => HairTestCubit(),
       child: const _HairTestContent(),
     );
   }
 }
 
-class _HairTestContent extends StatelessWidget {
-  const _HairTestContent();
+class _HairTestContent extends StatefulWidget {
+  final bool loadDraft;
+  const _HairTestContent({this.loadDraft = true});
+
+  @override
+  State<_HairTestContent> createState() => _HairTestContentState();
+}
+
+class _HairTestContentState extends State<_HairTestContent> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final cubit = context.read<HairTestCubit>();
+      if (widget.loadDraft &&
+          !cubit.state.isSubmitted &&
+          !cubit.state.isCompleted &&
+          cubit.state.currentStep == 0) {
+        await cubit.loadSavedState();
+      }
+      if (!mounted || cubit.isClosed) return;
+      cubit.prefillGender(context.read<AuthCubit?>()?.state.user?.gender);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -488,21 +494,71 @@ class _HairTestContent extends StatelessWidget {
 
     switch (state.currentStep) {
       case 0:
-        return _buildHairPatternSelector(state, cubit);
-      case 1:
-        return _buildOptionSelector(
-          context,
-          title: 'How long have you noticed hair loss or thinning?',
-          subtitle: 'Choose the closest timeframe.',
-          options: const [
-            'Less than 6 months',
-            '6 - 12 months',
-            '1 - 3 years',
-            'More than 3 years',
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (assessmentGender(
+                  context.read<AuthCubit?>()?.state.user?.gender,
+                ) ==
+                null)
+              _buildOptionSelector(
+                context,
+                title: 'Gender',
+                subtitle: 'Choose the option that applies to you.',
+                options: const ['Male', 'Female', 'Other'],
+                selected: state.selectedGender,
+                language: 'en',
+                onSelected: cubit.selectGender,
+              ),
+            if (state.selectedGender != null) ...[
+              if (assessmentGender(
+                    context.read<AuthCubit?>()?.state.user?.gender,
+                  ) ==
+                  null)
+                const SizedBox(height: 18),
+              _buildHairPatternSelector(state, cubit),
+            ],
           ],
-          selected: state.duration,
-          language: 'en',
-          onSelected: cubit.selectDuration,
+        );
+      case 1:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildOptionSelector(
+              context,
+              title: 'How long have you noticed hair loss or thinning?',
+              subtitle: 'Choose the closest timeframe.',
+              options: const [
+                'Less than 6 months',
+                '6 - 12 months',
+                '1 - 3 years',
+                'More than 3 years',
+              ],
+              selected: state.duration,
+              language: 'en',
+              onSelected: cubit.selectDuration,
+            ),
+            const SizedBox(height: 18),
+            _buildOptionSelector(
+              context,
+              title: 'Where is the thinning most noticeable?',
+              subtitle: 'Choose the closest area.',
+              options: assessmentAreas(state.selectedGender),
+              selected: state.mainConcern,
+              language: 'en',
+              onSelected: cubit.selectMainConcern,
+            ),
+            const SizedBox(height: 18),
+            _buildOptionSelector(
+              context,
+              title: 'Were there any recent changes around the time shedding began?',
+              subtitle: 'You can choose “Prefer not to say.”',
+              options: assessmentEvents(state.selectedGender),
+              selected: state.recentEvents,
+              language: 'en',
+              onSelected: cubit.selectRecentEvents,
+            ),
+          ],
         );
       case 2:
         return _buildOptionSelector(
@@ -1661,15 +1717,11 @@ class _HairTestContent extends StatelessWidget {
   }
 
   Widget _buildHairPatternSelector(HairTestState state, HairTestCubit cubit) {
-    const stages = <(String, String)>[
-      ('Stage 1', 'assets/images/hair_assessment/stage_1.png'),
-      ('Stage 2', 'assets/images/hair_assessment/stage_2.png'),
-      ('Stage 3', 'assets/images/hair_assessment/stage_3.png'),
-      ('Stage 4', 'assets/images/hair_assessment/stage_4.png'),
-      ('Stage 5', 'assets/images/hair_assessment/stage_5.png'),
-      ('Patchy hair loss', 'assets/images/hair_assessment/patchy_loss.png'),
-      ('Hair shedding', 'assets/images/hair_assessment/hair_fall.png'),
-    ];
+    final stages = assessmentPatterns(state.selectedGender);
+    final mainCount =
+        state.selectedGender == 'Female' || state.selectedGender == 'Male'
+        ? 7
+        : stages.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1709,7 +1761,7 @@ class _HairTestContent extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    for (final (label, imageAsset) in stages.take(5))
+                    for (final (label, imageAsset) in stages.take(mainCount))
                       _buildHairPatternCard(
                         label: AssessmentFormStrings.text(label, 'en'),
                         imageAsset: imageAsset,
@@ -1735,7 +1787,7 @@ class _HairTestContent extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    for (final (label, imageAsset) in stages.skip(5))
+                    for (final (label, imageAsset) in stages.skip(mainCount))
                       _buildHairPatternCard(
                         label: AssessmentFormStrings.text(label, 'en'),
                         imageAsset: imageAsset,

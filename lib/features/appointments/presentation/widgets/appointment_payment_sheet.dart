@@ -8,8 +8,10 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/payment/cashfree_payment_service.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/apple_bottom_sheet.dart';
+import '../../../../core/widgets/payment_result_sheet.dart';
 import '../../data/patient_appointment_api.dart';
 import '../../../rewards/data/rewards_api.dart';
+import '../../../rewards/presentation/widgets/wallet_components.dart';
 
 class AppointmentPaymentResult {
   final int amount;
@@ -17,6 +19,7 @@ class AppointmentPaymentResult {
   final String paymentStatus;
   final String transactionId;
   final String? orderId;
+  final String? errorMessage;
 
   const AppointmentPaymentResult({
     required this.amount,
@@ -24,6 +27,7 @@ class AppointmentPaymentResult {
     required this.paymentStatus,
     required this.transactionId,
     this.orderId,
+    this.errorMessage,
   });
 }
 
@@ -40,6 +44,7 @@ class AppointmentPaymentSheet extends StatefulWidget {
   final String? patientPhone;
   final String? patientName;
   final PatientAppointmentApi? appointmentApi;
+  final bool autoStartCashfree;
 
   const AppointmentPaymentSheet({
     super.key,
@@ -55,6 +60,7 @@ class AppointmentPaymentSheet extends StatefulWidget {
     this.patientPhone,
     this.patientName,
     this.appointmentApi,
+    this.autoStartCashfree = false,
   });
 
   static Future<AppointmentPaymentResult?> show(
@@ -71,6 +77,7 @@ class AppointmentPaymentSheet extends StatefulWidget {
     String? patientPhone,
     String? patientName,
     PatientAppointmentApi? appointmentApi,
+    bool autoStartCashfree = false,
   }) {
     return showAppleBottomSheet<AppointmentPaymentResult>(
       context,
@@ -88,6 +95,7 @@ class AppointmentPaymentSheet extends StatefulWidget {
         patientPhone: patientPhone,
         patientName: patientName,
         appointmentApi: appointmentApi,
+        autoStartCashfree: autoStartCashfree,
       ),
     );
   }
@@ -133,8 +141,16 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
       _selectedMethod = 'Cash at Clinic';
     } else {
       _selectedMethod = (widget.paymentRequired && widget.fee > 0)
-          ? 'UPI'
-          : 'UPI';
+          ? 'Cashfree'
+          : 'Cashfree';
+    }
+    if (widget.autoStartCashfree && canOnline) {
+      _selectedMethod = 'Cashfree';
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isProcessing) {
+          _handlePayment();
+        }
+      });
     }
   }
 
@@ -342,15 +358,25 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                 ],
               ],
 
-              if (_wallet?.enabled == true &&
-                  widget.fee > 0 &&
-                  _wallet!.balance >= widget.fee * 100) ...[
+              if (_wallet?.enabled == true && widget.fee > 0) ...[
                 const SizedBox(height: 8),
                 _buildPaymentOption(
                   id: 'Wallet',
                   title: 'Pay with wallet',
-                  subtitle: '${walletAmount(_wallet!.balance)} available',
+                  subtitle: _wallet!.balance >= widget.fee * 100
+                      ? '${walletAmount(_wallet!.balance)} available · Instant booking'
+                      : '${walletAmount(_wallet!.balance)} available · Tap to add money',
                   icon: LucideIcons.walletCards,
+                  badge: walletAmount(_wallet!.balance),
+                  onTap: () {
+                    setState(() {
+                      _selectedMethod = 'Wallet';
+                      _errorMessage = null;
+                    });
+                    if (_wallet!.balance < widget.fee * 100 && !_isProcessing) {
+                      _openWalletTopup();
+                    }
+                  },
                 ),
               ],
 
@@ -477,6 +503,10 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                     ? 'Confirm Free Consultation (₹0)'
                     : _selectedMethod == 'Cash at Clinic'
                     ? 'Confirm Booking (Pay ₹${widget.fee} at Clinic)'
+                    : _selectedMethod == 'Wallet'
+                    ? (_wallet != null && _wallet!.balance < widget.fee * 100
+                          ? 'Add Money & Pay ₹${widget.fee}'
+                          : 'Pay ₹${widget.fee} with Wallet')
                     : 'Pay ₹${widget.fee} & Confirm Visit',
                 variant: AppButtonVariant.filled,
                 backgroundColor: AppColors.primary,
@@ -496,14 +526,17 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
     required String subtitle,
     required IconData icon,
     String? badge,
+    VoidCallback? onTap,
   }) {
     final isSelected = _selectedMethod == id;
 
     return InkWell(
-      onTap: () => setState(() {
-        _selectedMethod = id;
-        _errorMessage = null;
-      }),
+      onTap:
+          onTap ??
+          () => setState(() {
+            _selectedMethod = id;
+            _errorMessage = null;
+          }),
       borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
         duration: _motionDuration,
@@ -573,7 +606,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.primary
+                                ? AppColors.secondary
                                 : const Color(0xFFE2E8F0),
                             borderRadius: BorderRadius.circular(6),
                           ),
@@ -634,8 +667,34 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
     );
   }
 
+  Future<void> _openWalletTopup() async {
+    final currentBalance = _wallet?.balance ?? 0;
+    final remainingPaise = widget.fee * 100 - currentBalance;
+    final res = await showAddMoneyBottomSheet(
+      context,
+      _wallet,
+      RewardsApi(),
+      initialAmountPaise: remainingPaise > 0 ? remainingPaise : null,
+    );
+    if (!mounted) return;
+    await _loadWallet();
+    if (res == 'credited' && mounted) {
+      await showPaymentResultSheet(
+        context,
+        type: PaymentResultType.success,
+        title: 'Wallet topped up',
+        message: 'Your wallet balance was updated and is ready to use.',
+        actionLabel: 'Done',
+      );
+    }
+  }
+
   Future<void> _handlePayment() async {
     if (_selectedMethod == 'Wallet') {
+      if (_wallet == null || _wallet!.balance < widget.fee * 100) {
+        await _openWalletTopup();
+        return;
+      }
       Navigator.pop(
         context,
         AppointmentPaymentResult(
@@ -738,19 +797,35 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
               .launchPaymentSession(context: context, session: session);
           if (!mounted) return;
           if (cfResult.isCancelled) {
-            setState(() {
-              _isProcessing = false;
-              _errorMessage = 'Online payment was cancelled. You can retry or choose Pay at Clinic.';
-            });
+            setState(() => _isProcessing = false);
+            if (!mounted) return;
+            Navigator.pop(
+              context,
+              const AppointmentPaymentResult(
+                amount: 0,
+                paymentMethod: 'Cashfree',
+                paymentStatus: 'Cancelled',
+                transactionId: '',
+                errorMessage: 'Online payment was cancelled. You can retry or choose Pay at Clinic.',
+              ),
+            );
             return;
           }
           if (cfResult.isFailed) {
-            setState(() {
-              _isProcessing = false;
-              _errorMessage =
-                  cfResult.message ??
-                  'Payment failed. You can retry or choose Pay at Clinic.';
-            });
+            setState(() => _isProcessing = false);
+            if (!mounted) return;
+            Navigator.pop(
+              context,
+              AppointmentPaymentResult(
+                amount: 0,
+                paymentMethod: 'Cashfree',
+                paymentStatus: 'Failed',
+                transactionId: '',
+                errorMessage:
+                    cfResult.message ??
+                    'Payment failed. You can retry or choose Pay at Clinic.',
+              ),
+            );
             return;
           }
           setState(() => _isProcessing = false);

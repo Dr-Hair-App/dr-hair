@@ -114,7 +114,10 @@ void main() {
         final cubit = HairTestCubit(dio: dio, cache: AppLocalCache.inMemory());
         cubit.emit(
           cubit.state.copyWith(
+            selectedGender: 'Male',
             primaryConcern: 'Reported thinning',
+            mainConcern: 'Crown thinning',
+            recentEvents: 'None',
             duration: 'Less than 6 months',
             dandruff: 'No noticeable flakes or itching',
             stressLevel: 'Low / Manageable',
@@ -247,8 +250,11 @@ void main() {
       );
       final cubit = HairTestCubit(dio: dio, cache: AppLocalCache.inMemory());
       cubit
+        ..selectGender('Male')
         ..selectPrimaryConcern('Early thinning')
         ..selectDuration('Less than 6 months')
+        ..selectMainConcern('Crown thinning')
+        ..selectRecentEvents('None')
         ..selectDandruff('Occasional flakes')
         ..selectStressLevel('Moderate')
         ..selectGutHealth('Normal')
@@ -357,8 +363,11 @@ void main() {
           }
         });
         cubit
+          ..selectGender('Male')
           ..selectPrimaryConcern('Early thinning')
           ..selectDuration('Less than 6 months')
+          ..selectMainConcern('Crown thinning')
+          ..selectRecentEvents('None')
           ..selectDandruff('Occasional flakes')
           ..selectStressLevel('Moderate')
           ..selectGutHealth('Normal')
@@ -438,8 +447,11 @@ void main() {
           }
         });
         cubit
+          ..selectGender('Male')
           ..selectPrimaryConcern('Reported thinning')
           ..selectDuration('Less than 6 months')
+          ..selectMainConcern('Crown thinning')
+          ..selectRecentEvents('None')
           ..selectDandruff('No noticeable flakes or itching')
           ..selectStressLevel('Low / Manageable')
           ..selectGutHealth('No')
@@ -665,8 +677,11 @@ void main() {
         if (state.uploadProgress == 0.25) sawUploadProgress = true;
       });
       cubit
+        ..selectGender('Male')
         ..selectPrimaryConcern('Temple thinning')
         ..selectDuration('Less than 6 months')
+        ..selectMainConcern('Crown thinning')
+        ..selectRecentEvents('None')
         ..selectDandruff('Occasional flakes')
         ..selectStressLevel('Moderate')
         ..selectGutHealth('Normal')
@@ -1000,7 +1015,8 @@ void main() {
       expect(cubit.state.currentStep, 0);
       expect(cubit.state.errorMessage, isNotNull);
 
-      cubit.selectPrimaryConcern('Crown Thinning');
+      cubit.selectGender('Male');
+      cubit.selectPrimaryConcern('Stage 3');
       cubit.nextStep();
       expect(cubit.state.currentStep, 1);
 
@@ -1015,6 +1031,8 @@ void main() {
       cubit.nextStep(); // advances to 1 since concern was selected
       expect(cubit.state.currentStep, 1);
       cubit.selectDuration('1 - 3 years');
+      cubit.selectMainConcern('Crown thinning');
+      cubit.selectRecentEvents('None');
       cubit.nextStep(); // 2
       cubit.selectDandruff('Occasional flakes or itching');
       cubit.nextStep(); // 3
@@ -1219,13 +1237,9 @@ void main() {
         final queuedLabel = labels[3];
         final started = <String>[];
         final startSignals = {
-          for (final label in labels)
-            label: Completer<void>(),
+          for (final label in labels) label: Completer<void>(),
         };
-        final releases = {
-          for (final label in labels)
-            label: Completer<void>(),
-        };
+        final releases = {for (final label in labels) label: Completer<void>()};
         HairImageDetector.analyzerOverride =
             (path, {label = 'Scalp', referencePhotoPath}) async {
               started.add(label);
@@ -1515,6 +1529,7 @@ void main() {
         cubit.startRetest();
         expect(cubit.state.photos, isEmpty);
         expect(cubit.state.primaryConcern, isNull);
+        cubit.selectGender('Male');
         cubit.selectPrimaryConcern('New concern');
         await cubit.nextStep();
         await cubit.syncFromHomeSummary(status: 'reviewed', stage: 'Old stage');

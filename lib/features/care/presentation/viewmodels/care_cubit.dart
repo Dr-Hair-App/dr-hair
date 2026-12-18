@@ -1424,6 +1424,7 @@ class CareCubit extends Cubit<CareState> {
   Future<bool> cancelOrder(
     String orderId, {
     String? reason,
+    String? refundDestination,
     String? sessionToken,
   }) async {
     final token = sessionToken ?? _sessionToken;
@@ -1433,6 +1434,7 @@ class CareCubit extends Cubit<CareState> {
         token: token,
         orderId: orderId,
         reason: reason,
+        refundDestination: refundDestination,
       );
       if (updatedOrder != null) {
         final updatedList = state.orders.map((o) {

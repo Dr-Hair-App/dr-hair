@@ -255,6 +255,7 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
     String id,
     String patientId, {
     String? accessToken,
+    String? refundDestination,
   }) async {
     final activeToken = accessToken ?? await SecureSessionStore().readToken();
     if (activeToken == null || activeToken.isEmpty) {
@@ -264,7 +265,10 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
       await api.update(
         token: activeToken,
         appointmentId: id,
-        data: {'action': 'cancel'},
+        data: {
+          'action': 'cancel',
+          'refund_destination': ?refundDestination,
+        },
       );
       await loadFromApi(activeToken, true);
       return null;

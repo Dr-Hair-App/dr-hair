@@ -5,6 +5,21 @@ import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/api_response_cache.dart';
 import '../models/review_model.dart';
 
+class GoogleReviewsPayload {
+  final List<ReviewModel> reviews;
+  final String? googleMapsUrl;
+  final double averageRating;
+
+  const GoogleReviewsPayload({
+    required this.reviews,
+    this.googleMapsUrl,
+    this.averageRating = 4.8,
+  });
+
+  factory GoogleReviewsPayload.empty() =>
+      const GoogleReviewsPayload(reviews: []);
+}
+
 class _ReviewCacheEntry {
   final List<ReviewModel> items;
   final DateTime expiresAt;
@@ -130,5 +145,57 @@ class ReviewRemoteDataSource {
         rethrow;
       }
     });
+  }
+
+  Future<GoogleReviewsPayload> getGoogleReviews({
+    bool forceRefresh = false,
+  }) async {
+    const cacheKey = 'reviews:google:v1';
+    if (!forceRefresh && !_isCustomDio) {
+      final cached = _persistentCache.read(cacheKey, ttl: _cacheTtl);
+      final raw = cached?['data'];
+      if (raw is Map && cached?['is_fresh'] == true) {
+        return _parseGooglePayload(Map<String, dynamic>.from(raw));
+      }
+    }
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        ApiEndpoints.googleReviewsGet,
+        options: Options(extra: const {'silent': true}),
+      );
+      final data = response.data?['data'];
+      if (data is Map) {
+        final map = Map<String, dynamic>.from(data);
+        if (!_isCustomDio) {
+          await _persistentCache.write(cacheKey, map);
+        }
+        return _parseGooglePayload(map);
+      }
+      return GoogleReviewsPayload.empty();
+    } catch (_) {
+      if (!_isCustomDio) {
+        final stale = _persistentCache.read(cacheKey, ttl: _cacheTtl)?['data'];
+        if (stale is Map) {
+          return _parseGooglePayload(Map<String, dynamic>.from(stale));
+        }
+      }
+      return GoogleReviewsPayload.empty();
+    }
+  }
+
+  GoogleReviewsPayload _parseGooglePayload(Map<String, dynamic> map) {
+    final rawList = (map['items'] ?? map['reviews']) as List? ?? const [];
+    final reviews = rawList
+        .whereType<Map>()
+        .map((e) => ReviewModel.fromJson(Map<String, dynamic>.from(e)))
+        .where((r) => r.name.trim().isNotEmpty && r.comment.trim().isNotEmpty)
+        .toList(growable: false);
+    final rating = (map['average_rating'] as num?)?.toDouble() ?? 4.8;
+    final mapsUrl = map['google_maps_url']?.toString();
+    return GoogleReviewsPayload(
+      reviews: reviews,
+      googleMapsUrl: mapsUrl,
+      averageRating: rating,
+    );
   }
 }

@@ -202,11 +202,15 @@ class CommerceRemoteDataSource {
     String? token,
     required String orderId,
     String? reason,
+    String? refundDestination,
   }) async {
     final headers = await _buildHeaders(token: token);
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.patientOrderCancel(orderId),
-      data: {if (reason != null && reason.isNotEmpty) 'reason': reason},
+      data: {
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+        'refund_destination': ?refundDestination,
+      },
       options: Options(headers: headers),
     );
     final data = response.data?['data'];

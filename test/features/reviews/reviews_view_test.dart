@@ -14,6 +14,10 @@ class _FakeReviewDataSource extends ReviewRemoteDataSource {
   _FakeReviewDataSource(this.load) : super(dio: Dio());
 
   @override
+  Future<GoogleReviewsPayload> getGoogleReviews({bool forceRefresh = false}) async =>
+      GoogleReviewsPayload.empty();
+
+  @override
   Future<List<ReviewModel>> getReviews({
     String? category,
     String? productId,
