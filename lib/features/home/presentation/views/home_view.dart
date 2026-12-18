@@ -283,26 +283,39 @@ class _HomeViewState extends State<HomeView> {
     super.dispose();
   }
 
-  bool _matchesSduiAudience(String? audience) {
+  Future<bool> _matchesSduiAudience(String? audience) async {
     final normalized = audience?.trim() ?? 'all';
     if (normalized.isEmpty || normalized == 'all') return true;
     try {
-      if (normalized == 'assessment_pending') {
-        final hairState = context.read<HairTestCubit>().state;
-        return !hairState.isCompleted && !hairState.isSubmitted;
-      }
-      if (normalized == 'assessment_completed') {
-        final hairState = context.read<HairTestCubit>().state;
-        return hairState.isCompleted || hairState.isSubmitted;
+      final token = context.read<AuthCubit?>()?.state.sessionToken;
+      if (token == null || token.isEmpty) return false;
+      if (normalized == 'assessment_pending' ||
+          normalized == 'assessment_completed') {
+        final summary =
+            (widget.homeSummaryCubit ?? context.read<HomeSummaryCubit?>())
+                ?.state;
+        final data = summary?.data;
+        if (data == null ||
+            summary!.isLoading ||
+            summary.errorMessage != null) {
+          return false;
+        }
+        return normalized == 'assessment_completed'
+            ? data.hasCompletedAssessment
+            : !data.hasCompletedAssessment;
       }
       if (normalized == 'no_orders') {
-        final careState = context.read<CareCubit>().state;
-        return careState.orders.isEmpty;
+        final care = context.read<CareCubit>();
+        final orders = await care.fetchPatientOrders(
+          sessionToken: token,
+          forceRefresh: true,
+        );
+        return orders.isEmpty;
       }
     } catch (_) {
       return false;
     }
-    return true;
+    return false;
   }
 
   Future<void> _showMatchingSduiOverlay({
@@ -322,10 +335,14 @@ class _HomeViewState extends State<HomeView> {
             metadata['triggerValue'] != eventKey) {
           continue;
         }
-        if (!_matchesSduiAudience(metadata['targetAudience']?.toString())) {
+        if (!await _matchesSduiAudience(
+          metadata['targetAudience']?.toString(),
+        )) {
           continue;
         }
-        final startsAt = sduiScheduleInstant(metadata['startsAt']?.toString() ?? '');
+        final startsAt = sduiScheduleInstant(
+          metadata['startsAt']?.toString() ?? '',
+        );
         final rawEnd = metadata['endsAt']?.toString() ?? '';
         final parsedEnd = sduiScheduleInstant(rawEnd);
         final end = parsedEnd == null
@@ -399,6 +416,7 @@ class _HomeViewState extends State<HomeView> {
     if (isSheet) {
       await showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         isDismissible: dismissible,
         enableDrag: dismissible,
@@ -917,8 +935,12 @@ class _HomeViewState extends State<HomeView> {
             .where((item) {
               if (item.id == '__empty_home_layout__') return true;
               if (item.type.trim().toLowerCase() != 'banner') return false;
-              final start = sduiScheduleInstant(item.metadata['startsAt']?.toString() ?? '');
-              final end = sduiScheduleInstant(item.metadata['endsAt']?.toString() ?? '');
+              final start = sduiScheduleInstant(
+                item.metadata['startsAt']?.toString() ?? '',
+              );
+              final end = sduiScheduleInstant(
+                item.metadata['endsAt']?.toString() ?? '',
+              );
               final endExclusive = end == null
                   ? null
                   : RegExp(r'^\d{4}-\d{2}-\d{2}$')
