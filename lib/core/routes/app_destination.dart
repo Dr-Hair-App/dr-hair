@@ -126,7 +126,7 @@ class AppDestination {
       'profile' || 'account' || 'care_plan' || 'careplan' => RouteNames.profile,
       'routine' => RouteNames.routine,
       'order' || 'orders' || 'my_orders' => RouteNames.orders,
-      'wallet' => RouteNames.wallet,
+      'wallet' => RouteNames.rewardsWallet,
       'referral' || 'referrals' || 'rewards' => RouteNames.referralRewards,
       'appointment' ||
       'appointments' ||

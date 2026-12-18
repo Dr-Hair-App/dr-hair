@@ -20,6 +20,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/custom_cached_image.dart';
 import '../../../../core/storage/app_local_cache.dart';
 import '../../../../core/utils/sdui_overlay_event_bus.dart';
+import '../../../../core/utils/sdui_schedule.dart';
 import '../../../care/presentation/viewmodels/care_cubit.dart';
 import '../../../care/presentation/viewmodels/care_state.dart';
 import '../../../hair_test/presentation/viewmodels/hair_test_cubit.dart';
@@ -324,11 +325,9 @@ class _HomeViewState extends State<HomeView> {
         if (!_matchesSduiAudience(metadata['targetAudience']?.toString())) {
           continue;
         }
-        final startsAt = DateTime.tryParse(
-          metadata['startsAt']?.toString() ?? '',
-        );
+        final startsAt = sduiScheduleInstant(metadata['startsAt']?.toString() ?? '');
         final rawEnd = metadata['endsAt']?.toString() ?? '';
-        final parsedEnd = DateTime.tryParse(rawEnd);
+        final parsedEnd = sduiScheduleInstant(rawEnd);
         final end = parsedEnd == null
             ? null
             : RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawEnd)
@@ -918,12 +917,8 @@ class _HomeViewState extends State<HomeView> {
             .where((item) {
               if (item.id == '__empty_home_layout__') return true;
               if (item.type.trim().toLowerCase() != 'banner') return false;
-              final start = DateTime.tryParse(
-                item.metadata['startsAt']?.toString() ?? '',
-              );
-              final end = DateTime.tryParse(
-                item.metadata['endsAt']?.toString() ?? '',
-              );
+              final start = sduiScheduleInstant(item.metadata['startsAt']?.toString() ?? '');
+              final end = sduiScheduleInstant(item.metadata['endsAt']?.toString() ?? '');
               final endExclusive = end == null
                   ? null
                   : RegExp(r'^\d{4}-\d{2}-\d{2}$')
