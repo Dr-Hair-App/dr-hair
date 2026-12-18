@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/routes/route_names.dart';
+import '../../../core/utils/sdui_overlay_event_bus.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/apple_bottom_sheet.dart';
 import '../../../core/widgets/dotted_divider.dart';
@@ -92,6 +93,7 @@ class _WalletViewState extends State<WalletView> {
       return;
     }
     if (resultStatus == 'credited') {
+      SduiOverlayEventBus.emit('wallet.topped_up');
       await showPaymentResultSheet(
         context,
         type: PaymentResultType.success,
@@ -114,6 +116,7 @@ class _WalletViewState extends State<WalletView> {
         if (!mounted) return;
         await _loadWallet();
         if (res == 'credited' && mounted) {
+          SduiOverlayEventBus.emit('wallet.topped_up');
           await showPaymentResultSheet(
             context,
             type: PaymentResultType.success,
@@ -811,6 +814,7 @@ class _WalletViewState extends State<WalletView> {
             if (!mounted) return;
             await _loadWallet();
             if (res == 'credited' && mounted) {
+              SduiOverlayEventBus.emit('wallet.topped_up');
               await showPaymentResultSheet(
                 context,
                 type: PaymentResultType.success,

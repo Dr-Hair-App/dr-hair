@@ -10,6 +10,7 @@ import '../../../../core/constants/app_urls.dart';
 import '../../../../core/payment/cashfree_payment_service.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/storage/secure_session_store.dart';
+import '../../../../core/utils/sdui_overlay_event_bus.dart';
 import '../../../rewards/data/rewards_api.dart';
 import '../../../auth/presentation/viewmodels/auth_cubit.dart';
 import '../../../care/domain/models/care_models.dart';
@@ -205,6 +206,7 @@ class _CheckoutViewState extends State<CheckoutView> {
         _pendingPaymentSignature = null;
         _checkoutAttemptKey = null;
         _checkoutAttemptFingerprint = null;
+        SduiOverlayEventBus.emit('order.placed');
         await showPaymentResultSheet(
           context,
           type: PaymentResultType.success,
@@ -709,6 +711,7 @@ class _CheckoutViewState extends State<CheckoutView> {
         context.read<CartCubit?>()?.clear();
         _checkoutAttemptKey = null;
         _checkoutAttemptFingerprint = null;
+        SduiOverlayEventBus.emit('order.placed');
         await showPaymentResultSheet(
           context,
           type: PaymentResultType.success,

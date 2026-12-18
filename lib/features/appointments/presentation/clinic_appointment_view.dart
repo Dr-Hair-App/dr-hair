@@ -15,6 +15,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/location/user_location_service.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/storage/app_local_cache.dart';
+import '../../../core/utils/sdui_overlay_event_bus.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/apple_bottom_sheet.dart';
@@ -448,6 +449,7 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
       );
     } else {
       AppointmentDatePickerBottomSheet.clearAvailabilityCache();
+      SduiOverlayEventBus.emit('booking.confirmed');
       await _showAppointmentRequestSuccess(
         requestedStart,
         isPaid: payment?.paymentStatus == 'Paid',

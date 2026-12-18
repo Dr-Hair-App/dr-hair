@@ -14,6 +14,7 @@ import '../../../../core/media/data/smart_image_upload_service.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../core/storage/app_local_cache.dart';
 import '../../../../core/storage/secure_session_store.dart';
+import '../../../../core/utils/sdui_overlay_event_bus.dart';
 import '../../../treatment/data/patient_clinical_api.dart';
 import '../../data/hair_image_detector.dart';
 import '../../domain/models/hair_photo_analysis.dart';
@@ -1316,6 +1317,7 @@ class HairTestCubit extends Cubit<HairTestState> {
             photoAnalysis: photoAnalysis,
           ),
         );
+        SduiOverlayEventBus.emit('assessment.completed');
 
         if (aiPending) {
           unawaited(_pollAiAssessmentStatus(referenceNo, sessionToken));

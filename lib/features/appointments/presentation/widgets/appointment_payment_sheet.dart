@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/payment/cashfree_payment_service.dart';
+import '../../../../core/utils/sdui_overlay_event_bus.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/apple_bottom_sheet.dart';
 import '../../../../core/widgets/payment_result_sheet.dart';
@@ -679,6 +680,7 @@ class _AppointmentPaymentSheetState extends State<AppointmentPaymentSheet> {
     if (!mounted) return;
     await _loadWallet();
     if (res == 'credited' && mounted) {
+      SduiOverlayEventBus.emit('wallet.topped_up');
       await showPaymentResultSheet(
         context,
         type: PaymentResultType.success,
