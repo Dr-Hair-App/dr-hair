@@ -1,3 +1,5 @@
+import 'package:dr_hair/core/widgets/public_cache_freshness_notice.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -632,6 +634,11 @@ class _HomeViewState extends State<HomeView> {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
+              const SliverToBoxAdapter(
+                child: PublicCacheFreshnessNotice(
+                  namespaces: {'home_content', 'products', 'videos', 'reviews'},
+                ),
+              ),
               SliverPadding(
                 padding: const EdgeInsets.only(bottom: 24),
                 sliver: SliverList(

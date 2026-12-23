@@ -60,6 +60,23 @@ class _AppointmentApi extends PatientAppointmentApi {
 }
 
 void main() {
+  test('patient lookup never matches a partial identifier', () async {
+    final api = _AppointmentApi();
+    api.items.add({
+      'id': 'other',
+      'patientId': 'PAT-123',
+      'starts_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    final cubit = ClinicAppointmentCubit(
+      cache: AppLocalCache.inMemory(),
+      api: api,
+    );
+    await cubit.loadFromApi('test-token');
+    expect(cubit.forPatient('PAT-1', userId: 'PAT-12'), isEmpty);
+    expect(cubit.forPatient('PAT-123'), hasLength(1));
+    await cubit.close();
+  });
+
   test(
     'saves, validates, cancels, and restores a physical visit request',
     () async {

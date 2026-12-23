@@ -17,8 +17,13 @@ import '../../../auth/presentation/widgets/auth_input_field.dart';
 
 class UpdateProfileView extends StatefulWidget {
   final ImagePicker? imagePicker;
+  final SmartImageUploadService imageService;
 
-  const UpdateProfileView({super.key, this.imagePicker});
+  const UpdateProfileView({
+    super.key,
+    this.imagePicker,
+    this.imageService = const SmartImageUploadService(),
+  });
 
   @override
   State<UpdateProfileView> createState() => _UpdateProfileViewState();
@@ -91,7 +96,7 @@ class _UpdateProfileViewState extends State<UpdateProfileView> {
           final picker = widget.imagePicker ?? ImagePicker();
           final image = await picker.pickImage(source: source);
           if (image == null) return;
-          final prepared = await const SmartImageUploadService().prepareBytes(
+          final prepared = await widget.imageService.prepareBytes(
             await image.readAsBytes(),
             filename: image.name,
           );

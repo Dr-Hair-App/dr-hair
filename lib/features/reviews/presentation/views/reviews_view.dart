@@ -1,3 +1,4 @@
+import 'package:dr_hair/core/widgets/public_cache_freshness_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -113,6 +114,9 @@ class _ReviewsViewState extends State<ReviewsView> {
             parent: BouncingScrollPhysics(),
           ),
           slivers: <Widget>[
+            const SliverToBoxAdapter(
+              child: PublicCacheFreshnessNotice(namespaces: {'reviews'}),
+            ),
             SliverAppBar(
               pinned: true,
               floating: false,

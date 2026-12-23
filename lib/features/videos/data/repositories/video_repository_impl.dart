@@ -74,8 +74,10 @@ class VideoRepositoryImpl implements VideoRepository {
 
     final cacheKey = 'videos:list:$key';
     ({List<VideoStoryModel> items, bool hasMore, int total, int page})? stale;
+    DateTime? staleAt;
     if (_usePersistentCache) {
       final cached = _persistentCache.read(cacheKey, ttl: _cacheTtl);
+      staleAt = cached?['saved_at'] as DateTime?;
       final raw = cached?['data'];
       if (raw is Map && raw['items'] is List) {
         try {
@@ -120,7 +122,10 @@ class VideoRepositoryImpl implements VideoRepository {
         }
         return result;
       } catch (_) {
-        if (stale != null) return stale;
+        if (stale != null) {
+          _persistentCache.markStale(cacheKey, staleAt);
+          return stale;
+        }
         rethrow;
       }
     });
@@ -136,8 +141,10 @@ class VideoRepositoryImpl implements VideoRepository {
 
     const cacheKey = 'videos:categories';
     List<String>? stale;
+    DateTime? staleAt;
     if (_usePersistentCache) {
       final cached = _persistentCache.read(cacheKey, ttl: _cacheTtl);
+      staleAt = cached?['saved_at'] as DateTime?;
       final raw = cached?['data'];
       if (raw is List) {
         stale = raw.map((value) => value.toString()).toList(growable: false);
@@ -157,7 +164,10 @@ class VideoRepositoryImpl implements VideoRepository {
         }
         return categories;
       } catch (_) {
-        if (stale != null) return stale;
+        if (stale != null) {
+          _persistentCache.markStale(cacheKey, staleAt);
+          return stale;
+        }
         rethrow;
       }
     });

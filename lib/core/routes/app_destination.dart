@@ -61,7 +61,11 @@ class AppDestination {
   /// Keep this narrower than notification routing so banners cannot send
   /// patients to unrelated account or inbox screens.
   static AppDestination? fromBannerRoute(String rawRoute) {
-    final uri = Uri.tryParse(rawRoute.trim());
+    final raw = rawRoute.trim();
+    if (raw.split('/').any((segment) => segment == '.' || segment == '..')) {
+      return null;
+    }
+    final uri = Uri.tryParse(raw);
     if (uri == null ||
         uri.hasScheme ||
         uri.hasAuthority ||
@@ -79,7 +83,6 @@ class AppDestination {
       '/wallet': 'wallet',
       '/referrals': 'referrals',
       '/orders': 'orders',
-      '/notifications': 'notifications',
     };
     final screen = bannerScreens[uri.path];
     if (screen != null) return AppDestination.screen(screen);

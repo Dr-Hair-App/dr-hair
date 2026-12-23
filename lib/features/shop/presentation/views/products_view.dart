@@ -1,3 +1,4 @@
+import 'package:dr_hair/core/widgets/public_cache_freshness_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -244,6 +245,12 @@ class _ProductsContentState extends State<_ProductsContent> {
                                             context,
                                           ),
                                     ),
+                                    if (isActiveCategory)
+                                      const SliverToBoxAdapter(
+                                        child: PublicCacheFreshnessNotice(
+                                          namespaces: {'products'},
+                                        ),
+                                      ),
                                     if (isActiveCategory &&
                                         state.errorMessage != null &&
                                         displayList.isNotEmpty)

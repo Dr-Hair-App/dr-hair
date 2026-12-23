@@ -1,3 +1,5 @@
+import 'package:dr_hair/core/widgets/public_cache_freshness_notice.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -262,6 +264,12 @@ class _VideosContentState extends State<_VideosContent>
                     ),
                   ),
                 ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 80,
+                child: PublicCacheFreshnessNotice(namespaces: {'videos'}),
+              ),
             ],
           ),
         );

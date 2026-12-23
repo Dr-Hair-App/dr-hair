@@ -340,39 +340,10 @@ void main() {
         // Verify ClinicAppointmentView is displayed
         expect(find.text('In-Clinic Appointment'), findsOneWidget);
 
-        // Tap sitting slot picker container
-        await tester.tap(find.text('Choose a date and time'));
+        // Booking first requests the missing profile fields.
+        await tester.ensureVisible(find.textContaining('Continue ·'));
+        await tester.tap(find.textContaining('Continue ·'));
         await tester.pumpAndSettle();
-
-        // AppointmentDatePickerBottomSheet should appear
-        expect(find.text('Select Clinic Visit Slot'), findsOneWidget);
-
-        // Choose a future non-Sunday date so this remains valid across months.
-        var targetDate = DateTime.now().add(const Duration(days: 1));
-        while (targetDate.weekday == DateTime.sunday) {
-          targetDate = targetDate.add(const Duration(days: 1));
-        }
-        if (targetDate.month != DateTime.now().month) {
-          await tester.tap(find.byIcon(LucideIcons.chevronRight).last);
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text('${targetDate.day}').first);
-        await tester.pumpAndSettle();
-
-        // Tap sitting slot if present, otherwise auto-allotted timing is confirmed
-        final slotFinder = find.text('11:00 AM');
-        if (slotFinder.evaluate().isNotEmpty) {
-          await tester.tap(slotFinder);
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text('Confirm Slot'));
-        await tester.pumpAndSettle();
-
-        final confirmBtn = find.text('Continue · Pay at clinic');
-        await tester.ensureVisible(confirmBtn);
-        await tester.tap(confirmBtn);
-        await tester.pumpAndSettle();
-
         // CompleteProfileBottomSheet MUST appear because age and gender are missing!
         expect(find.text('Complete your profile'), findsOneWidget);
         expect(
@@ -406,7 +377,7 @@ void main() {
         expect(cubit.state.user?.age, 34);
         expect(cubit.state.user?.gender, 'Male');
 
-        expect(find.text('Consultation Checkout'), findsOneWidget);
+        expect(find.text('Select Clinic Visit Slot'), findsOneWidget);
         // Opening checkout must not create a local appointment before the user confirms.
         expect(
           appointmentCubit.forPatient(cubit.state.user!.patientId),

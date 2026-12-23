@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +15,7 @@ import 'failure.dart';
 /// 2. Yellow ANSI color console logger for Request, Response, and Errors
 class DioClient {
   late final Dio dio;
+  static final Random _retryRandom = Random();
 
   /// Optional mock adapter for hermetic test execution (preventing live network calls)
   static HttpClientAdapter? mockAdapter;
@@ -152,14 +155,31 @@ class DioClient {
               err.type == DioExceptionType.connectionError ||
               errStatus == 502 ||
               errStatus == 503 ||
-              errStatus == 504;
+              errStatus == 504 ||
+              errStatus == 429;
 
           if (isIdempotentGet &&
               !retryDisabled &&
               retryCount < 1 &&
               isTransientError) {
+            final retryHeaders = err.response?.headers['retry-after'];
+            if ((retryHeaders?.length ?? 0) > 1) return handler.next(err);
             requestOptions.extra['_retryCount'] = retryCount + 1;
-            await Future<void>.delayed(const Duration(milliseconds: 350));
+            final retryAfter = parseRetryAfterSeconds(retryHeaders);
+            // Long server backoffs should be surfaced to the caller instead of
+            // holding a loading screen open.
+            if (retryAfter != null && (retryAfter < 0 || retryAfter > 2)) {
+              return handler.next(err);
+            }
+            if (errStatus == 429 && retryAfter == null) {
+              return handler.next(err);
+            }
+            final delayMs = retryAfter != null
+                ? retryAfter * 1000
+                : 250 + _retryRandom.nextInt(251);
+            await Future<void>.delayed(Duration(milliseconds: delayMs));
+            final cancelled = requestOptions.cancelToken?.cancelError;
+            if (cancelled != null) return handler.next(cancelled);
             try {
               final retriedResponse = await dio.fetch<dynamic>(requestOptions);
               return handler.resolve(retriedResponse);
@@ -356,4 +376,10 @@ class GlobalDioLoadingOverlay extends StatelessWidget {
       ],
     );
   }
+}
+
+// Duplicate values are ambiguous and must not interrupt error handling.
+int? parseRetryAfterSeconds(List<String>? values) {
+  if (values == null || values.length != 1) return null;
+  return int.tryParse(values.single.trim());
 }

@@ -171,10 +171,7 @@ void main() {
       expect(find.text('Continue · ₹500'), findsOneWidget);
 
       // Verify empty state for visits
-      expect(
-        find.text('No physical clinic visits scheduled yet.'),
-        findsOneWidget,
-      );
+      expect(find.text('No upcoming clinic visits scheduled.'), findsOneWidget);
     },
   );
 
@@ -642,6 +639,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Past Visits'));
+      await tester.tap(find.text('Past Visits'));
+      await tester.pumpAndSettle();
       // Verify cancellation reason badge & reason text are visible
       expect(find.text('Cancellation Reason'), findsOneWidget);
       expect(
@@ -664,7 +664,9 @@ void main() {
           'id': 'APT-RESCHEDULED-1',
           'userId': 996,
           'patientId': 'PAT-996',
-          'startsAt': '2026-11-22T11:00:00.000Z',
+          'startsAt': DateTime.now()
+              .add(const Duration(days: 30))
+              .toIso8601String(),
           'reason': 'Hair thinning review',
           'status': 'Confirmed',
           'tokenNumber': 'OPD-0099',
@@ -706,6 +708,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Use a future appointment independent of the current date.
       // Verify rescheduled notice & reason text are visible
       expect(find.text('Rescheduled by Clinic'), findsOneWidget);
       expect(
@@ -871,7 +874,9 @@ void main() {
           'id': 'apt-pending-nullfee',
           'userId': 'user-77',
           'patient_code': 'DHP0077',
-          'starts_at': '2026-12-08T11:00:00.000Z',
+          'starts_at': DateTime.now()
+              .add(const Duration(days: 30))
+              .toIso8601String(),
           'reason': 'Scalp consultation',
           'status': 'Requested',
           'consultation_fee': null,
@@ -902,8 +907,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Ensure Refunded badge is rendered
+      await tester.ensureVisible(find.text('Past Visits'));
+      await tester.tap(find.text('Past Visits'));
+      await tester.pumpAndSettle();
       expect(find.text('Payment Refunded'), findsOneWidget);
+      await tester.ensureVisible(find.text('Upcoming Visits'));
+      await tester.tap(find.text('Upcoming Visits'));
+      await tester.pumpAndSettle();
       // Ensure fallback pending fee is rendered without '₹null'
       expect(
         find.text('Payment Pending · ₹500 (Pay at clinic)'),

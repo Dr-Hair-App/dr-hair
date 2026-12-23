@@ -85,15 +85,12 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
     final cleanPatientId = patientId.trim();
     final cleanUserId = (userId ?? '').trim();
     return state.where((item) {
-      if (item.patientId == cleanPatientId) return true;
-      if (cleanUserId.isNotEmpty &&
-          (item.patientId == cleanUserId ||
-              item.patientId.contains(cleanUserId))) {
-        return true;
-      }
       if (cleanPatientId.isNotEmpty &&
           cleanPatientId != 'GUEST' &&
-          item.patientId.contains(cleanPatientId)) {
+          item.patientId == cleanPatientId) {
+        return true;
+      }
+      if (cleanUserId.isNotEmpty && item.patientId == cleanUserId) {
         return true;
       }
       return false;
@@ -265,10 +262,7 @@ class ClinicAppointmentCubit extends Cubit<List<ClinicAppointment>> {
       await api.update(
         token: activeToken,
         appointmentId: id,
-        data: {
-          'action': 'cancel',
-          'refund_destination': ?refundDestination,
-        },
+        data: {'action': 'cancel', 'refund_destination': ?refundDestination},
       );
       await loadFromApi(activeToken, true);
       return null;

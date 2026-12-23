@@ -1431,6 +1431,14 @@ class _ClinicAppointmentViewState extends State<ClinicAppointmentView> {
                 ),
               ],
             ),
+            if (request.rescheduleReason.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Rescheduled by Clinic',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(request.rescheduleReason),
+            ],
             if (isCancelled && request.cancellationReason.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(

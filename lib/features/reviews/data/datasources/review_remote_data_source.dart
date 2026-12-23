@@ -73,8 +73,10 @@ class ReviewRemoteDataSource {
 
     final cacheKey = 'reviews:list:$key';
     List<ReviewModel>? stale;
+    DateTime? staleAt;
     if (!_isCustomDio) {
       final record = _persistentCache.read(cacheKey, ttl: _cacheTtl);
+      staleAt = record?['saved_at'] as DateTime?;
       final raw = record?['data'];
       if (raw is List) {
         stale = raw
@@ -96,9 +98,7 @@ class ReviewRemoteDataSource {
           ApiEndpoints.reviewsGet,
           queryParameters: {
             'review_type': cleanProductId.isNotEmpty ? 'product' : 'doctor',
-            if (cleanProductId.isEmpty &&
-                category != null &&
-                category != 'All')
+            if (cleanProductId.isEmpty && category != null && category != 'All')
               'category': category,
             if (cleanProductId.isNotEmpty) 'product_id': cleanProductId,
             'page': page ?? 'home',
@@ -141,7 +141,10 @@ class ReviewRemoteDataSource {
         }
         return items;
       } catch (_) {
-        if (stale != null) return stale;
+        if (stale != null) {
+          _persistentCache.markStale(cacheKey, staleAt);
+          return stale;
+        }
         rethrow;
       }
     });

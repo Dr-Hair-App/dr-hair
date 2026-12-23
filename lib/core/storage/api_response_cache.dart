@@ -15,6 +15,24 @@ class ApiResponseCache {
 
   final AppLocalCache _storage;
 
+  /// Public cache keys currently being displayed after a failed refresh.
+  static final ValueNotifier<Map<String, DateTime>> staleEntries =
+      ValueNotifier(<String, DateTime>{});
+
+  void markStale(String key, DateTime? savedAt) {
+    if (savedAt == null) return;
+    final next = {...staleEntries.value};
+    if (!next.containsKey(key) && next.length >= 128) next.remove(next.keys.first);
+    next[key] = savedAt;
+    staleEntries.value = next;
+  }
+
+  void _clearStale(String key) {
+    if (!staleEntries.value.containsKey(key)) return;
+    final next = {...staleEntries.value}..remove(key);
+    staleEntries.value = next;
+  }
+
   String _key(String key) {
     final separator = key.indexOf(':');
     if (separator <= 0) return '$_keyPrefix${Uri.encodeComponent(key)}';
@@ -35,20 +53,37 @@ class ApiResponseCache {
     if (age.isNegative || age > const Duration(days: 14)) {
       return null;
     }
-    return <String, dynamic>{'data': envelope['data'], 'is_fresh': age <= ttl};
+    return <String, dynamic>{
+      'data': envelope['data'],
+      'is_fresh': age <= ttl,
+      'saved_at': savedAtTime,
+    };
   }
 
-  Future<void> write(String key, Object? data) => _storage.putJson(_key(key), {
-    'version': 1,
-    'saved_at_ms': DateTime.now().millisecondsSinceEpoch,
-    'data': data,
-  });
+  Future<void> write(String key, Object? data) async {
+    await _storage.putJson(_key(key), {
+      'version': 1,
+      'saved_at_ms': DateTime.now().millisecondsSinceEpoch,
+      'data': data,
+    });
+    _clearStale(key);
+  }
 
-  Future<void> delete(String key) => _storage.remove(_key(key));
+  Future<void> delete(String key) async {
+    await _storage.remove(_key(key));
+    _clearStale(key);
+  }
 
-  Future<void> clear({String? namespace}) => _storage.removeByPrefix(
-    namespace == null ? _keyPrefix : '$_keyPrefix${namespace}_',
-  );
+  Future<void> clear({String? namespace}) async {
+    await _storage.removeByPrefix(
+      namespace == null ? _keyPrefix : '$_keyPrefix${namespace}_',
+    );
+    staleEntries.value = {
+      for (final entry in staleEntries.value.entries)
+        if (namespace != null && entry.key.split(':').first != namespace)
+          entry.key: entry.value,
+    };
+  }
 
   /// Coalesces simultaneous loads for the same cache key into one API request.
   Future<T> singleFlight<T>(String key, Future<T> Function() load) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dr_hair/core/media/data/smart_image_upload_service.dart';
 import 'package:dr_hair/features/auth/domain/models/user_model.dart';
 import 'package:dr_hair/features/auth/presentation/viewmodels/auth_cubit.dart';
 import 'package:dr_hair/features/auth/presentation/viewmodels/auth_state.dart';
@@ -13,6 +14,25 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../auth/fake_auth_repository.dart';
+
+class _FakeImageService extends SmartImageUploadService {
+  const _FakeImageService();
+
+  @override
+  Future<PreparedUploadBytes> prepareBytes(
+    Uint8List sourceBytes, {
+    required String filename,
+    int maxDimension = SmartImageUploadService.defaultMaxDimension,
+    int quality = SmartImageUploadService.defaultQuality,
+  }) async => PreparedUploadBytes(
+    bytes: sourceBytes,
+    filename: filename,
+    originalBytes: sourceBytes.length,
+    uploadBytes: sourceBytes.length,
+    optimized: false,
+    optimizationStatus: 'test',
+  );
+}
 
 class _FakeImagePicker implements ImagePicker {
   final XFile? mockResult;
@@ -210,7 +230,10 @@ void main() {
           BlocProvider<AuthCubit>.value(
             value: cubit,
             child: MaterialApp(
-              home: UpdateProfileView(imagePicker: fakePicker),
+              home: UpdateProfileView(
+                imagePicker: fakePicker,
+                imageService: const _FakeImageService(),
+              ),
             ),
           ),
         );

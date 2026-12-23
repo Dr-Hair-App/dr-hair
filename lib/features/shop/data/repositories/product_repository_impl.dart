@@ -82,8 +82,10 @@ class ProductRepositoryImpl implements ProductRepository {
 
     final cacheKey = 'products:catalog:$key';
     ({List<ProductItem> items, bool hasMore, int total})? stale;
+    DateTime? staleAt;
     if (_usePersistentCache) {
       final cached = _persistentCache.read(cacheKey, ttl: _catalogPageTtl);
+      staleAt = cached?['saved_at'] as DateTime?;
       stale = _readCatalogPayload(cached?['data']);
       if (stale != null && cached?['is_fresh'] == true && !forceRefresh) {
         _catalogCache[key] = _ProductCacheEntry(stale, _catalogPageTtl);
@@ -110,7 +112,10 @@ class ProductRepositoryImpl implements ProductRepository {
         }
         return result;
       } catch (_) {
-        if (stale != null) return stale;
+        if (stale != null) {
+          _persistentCache.markStale(cacheKey, staleAt);
+          return stale;
+        }
         rethrow;
       }
     });
@@ -149,8 +154,10 @@ class ProductRepositoryImpl implements ProductRepository {
 
     final cacheKey = 'products:detail:${id.trim()}';
     ProductItem? stale;
+    DateTime? staleAt;
     if (_usePersistentCache) {
       final cached = _persistentCache.read(cacheKey, ttl: _productDetailTtl);
+      staleAt = cached?['saved_at'] as DateTime?;
       final raw = cached?['data'];
       if (raw is Map) {
         try {
@@ -185,7 +192,10 @@ class ProductRepositoryImpl implements ProductRepository {
           if (_usePersistentCache) await _persistentCache.delete(cacheKey);
           return null;
         }
-        if (stale != null) return stale;
+        if (stale != null) {
+          _persistentCache.markStale(cacheKey, staleAt);
+          return stale;
+        }
         rethrow;
       } catch (_) {
         return stale;
@@ -208,8 +218,10 @@ class ProductRepositoryImpl implements ProductRepository {
 
     final cacheKey = 'products:categories:$key';
     List<CategoryItem>? stale;
+    DateTime? staleAt;
     if (_usePersistentCache) {
       final cached = _persistentCache.read(cacheKey, ttl: _categoriesTtl);
+      staleAt = cached?['saved_at'] as DateTime?;
       final raw = cached?['data'];
       if (raw is List) {
         stale = raw
@@ -237,7 +249,10 @@ class ProductRepositoryImpl implements ProductRepository {
         }
         return categories;
       } catch (_) {
-        if (stale != null) return stale;
+        if (stale != null) {
+          _persistentCache.markStale(cacheKey, staleAt);
+          return stale;
+        }
         rethrow;
       }
     });

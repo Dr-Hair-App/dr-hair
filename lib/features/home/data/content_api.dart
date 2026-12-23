@@ -130,7 +130,11 @@ class ContentApi {
     try {
       final response = await _dio.get(
         '${ApiEndpoints.content}/home',
-        queryParameters: {'platform': platform, 'surface': surface, 'locale': locale},
+        queryParameters: {
+          'platform': platform,
+          'surface': surface,
+          'locale': locale,
+        },
         options: forceRefresh
             ? Options(headers: const {'Cache-Control': 'no-cache'})
             : null,
@@ -141,13 +145,17 @@ class ContentApi {
           : const <String, dynamic>{};
       final revision = int.tryParse(payload['revision']?.toString() ?? '') ?? 0;
       if (revision <= 0) return null;
-      final sections = payload['sections'] is List ? payload['sections'] as List : const [];
+      final sections = payload['sections'] is List
+          ? payload['sections'] as List
+          : const [];
       final items = <ContentItem>[];
       for (final value in sections) {
         if (value is! Map) continue;
         final section = Map<String, dynamic>.from(value);
         final sectionType = section['type']?.toString() ?? '';
-        final sectionItems = section['items'] is List ? section['items'] as List : const [];
+        final sectionItems = section['items'] is List
+            ? section['items'] as List
+            : const [];
         for (final entry in sectionItems) {
           if (entry is! Map) continue;
           final item = Map<String, dynamic>.from(entry);
@@ -156,7 +164,13 @@ class ContentApi {
         }
       }
       final resolved = items.isEmpty
-          ? const [ContentItem(id: '__empty_home_layout__', type: '__empty_home_layout__', title: '')]
+          ? const [
+              ContentItem(
+                id: '__empty_home_layout__',
+                type: '__empty_home_layout__',
+                title: '',
+              ),
+            ]
           : items;
       _cache[memKey] = _ContentCacheEntry(resolved, _cacheTtl);
       if (_usePersistentCache) {
@@ -211,8 +225,10 @@ class ContentApi {
 
     final persistentKey = 'home_content:$key';
     List<ContentItem>? staleItems;
+    DateTime? staleAt;
     if (_usePersistentCache) {
       final cached = _persistentCache.read(persistentKey, ttl: _cacheTtl);
+      staleAt = cached?['saved_at'] as DateTime?;
       if (cached != null) {
         final raw = cached['data'];
         if (raw is List) {
@@ -248,6 +264,9 @@ class ContentApi {
         }
         return items;
       } catch (_) {
+        if (staleItems != null) {
+          _persistentCache.markStale(persistentKey, staleAt);
+        }
         return staleItems ?? const <ContentItem>[];
       }
     });

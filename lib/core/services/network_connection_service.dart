@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 
-typedef SocketLookupFunction = Future<List<InternetAddress>> Function(String host);
+typedef SocketLookupFunction = Future<List<InternetAddress>> Function(
+  String host,
+);
 typedef RawSocketConnectFunction = Future<Socket> Function(
   dynamic host,
   int port, {
@@ -34,12 +37,29 @@ class NetworkConnectionService {
     Connectivity? connectivity,
     SocketLookupFunction? lookup,
     RawSocketConnectFunction? socketConnect,
-  })  : _connectivity = connectivity ?? Connectivity(),
-        _lookup = lookup ?? InternetAddress.lookup,
-        _socketConnect = socketConnect ?? Socket.connect;
+  }) : _connectivity = connectivity ?? Connectivity(),
+       _lookup = lookup ?? InternetAddress.lookup,
+       _socketConnect = socketConnect ?? Socket.connect;
+
+  Future<bool> _firstSuccessfulProbe(List<Future<bool>> probes) {
+    if (probes.isEmpty) return Future.value(false);
+    final result = Completer<bool>();
+    var remaining = probes.length;
+    for (final probe in probes) {
+      probe.catchError((Object _) => false).then((success) {
+        remaining--;
+        if (!result.isCompleted && (success || remaining == 0)) {
+          result.complete(success);
+        }
+      });
+    }
+    return result.future;
+  }
 
   /// Returns true if an active network interface is connected AND can route packets.
-  Future<bool> hasInternet({Duration timeout = const Duration(seconds: 4)}) async {
+  Future<bool> hasInternet({
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
     try {
       // In Flutter headless test runner without native connectivity plugin:
       if (Platform.environment.containsKey('FLUTTER_TEST') &&
@@ -69,21 +89,16 @@ class NetworkConnectionService {
         'one.one.one.one',
       ];
 
-      for (final host in candidateHosts) {
-        try {
+      final resolved = await _firstSuccessfulProbe(
+        candidateHosts.map((host) async {
           final addresses = await _lookup(host).timeout(timeout);
-          if (addresses.isNotEmpty && addresses[0].rawAddress.isNotEmpty) {
-            return true;
-          }
-        } catch (_) {
-          // Continue to next host
-        }
-      }
+          return addresses.any((address) => address.rawAddress.isNotEmpty);
+        }).toList(),
+      );
+      if (resolved) return true;
 
-      // Fallback: raw TCP socket connection to public DNS IP (8.8.8.8 or 1.1.1.1 on port 53).
-      // Bypasses DNS resolution completely and tests direct IP packet routing.
-      for (final ip in ['8.8.8.8', '1.1.1.1']) {
-        try {
+      return await _firstSuccessfulProbe(
+        ['8.8.8.8', '1.1.1.1'].map((ip) async {
           final socket = await _socketConnect(
             ip,
             53,
@@ -91,12 +106,8 @@ class NetworkConnectionService {
           );
           socket.destroy();
           return true;
-        } catch (_) {
-          // Continue
-        }
-      }
-
-      return false;
+        }).toList(),
+      );
     } catch (_) {
       return false;
     }
