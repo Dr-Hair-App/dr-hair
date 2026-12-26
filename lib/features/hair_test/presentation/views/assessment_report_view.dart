@@ -602,6 +602,195 @@ class _AssessmentReportViewState extends State<AssessmentReportView> {
                                       state.isGeneratingRoutine,
                                   routineError: state.routineError,
                                 ),
+                                if (displayAiAssessment
+                                    .visualObservations
+                                    .findings
+                                    .isNotEmpty) ...[
+                                  const SizedBox(height: 16),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: horizontalPadding,
+                                    ),
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFFBEB),
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                          color: const Color(0xFFFDE68A),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                LucideIcons.scanEye,
+                                                color: Color(0xFFB45309),
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  displayAiAssessment
+                                                          .visualObservations
+                                                          .hasUnreportedFindings
+                                                      ? 'Spotted in Your Photos (Not in Questionnaire)'
+                                                      : 'Visual Observations From Your Photos',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFF92400E),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          if (displayAiAssessment
+                                              .visualObservations
+                                              .summary
+                                              .isNotEmpty) ...[
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              displayAiAssessment
+                                                  .visualObservations
+                                                  .summary,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                height: 1.4,
+                                                color: Color(0xFF78350F),
+                                              ),
+                                            ),
+                                          ],
+                                          const SizedBox(height: 10),
+                                          ...displayAiAssessment
+                                              .visualObservations
+                                              .findings
+                                              .map(
+                                                (finding) => Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        bottom: 8,
+                                                      ),
+                                                  child: Container(
+                                                    width: double.infinity,
+                                                    padding:
+                                                        const EdgeInsets.all(
+                                                          10,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: const Color(
+                                                          0xFFFEF3C7,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Text(
+                                                              finding.area,
+                                                              style:
+                                                                  const TextStyle(
+                                                                    fontSize:
+                                                                        12.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color: AppColors
+                                                                        .primaryDark,
+                                                                  ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 6,
+                                                            ),
+                                                            if (finding
+                                                                .notInQuestionnaire)
+                                                              Container(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          6,
+                                                                      vertical:
+                                                                          2,
+                                                                    ),
+                                                                decoration: BoxDecoration(
+                                                                  color: const Color(
+                                                                    0xFFFEF3C7,
+                                                                  ),
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        999,
+                                                                      ),
+                                                                ),
+                                                                child: const Text(
+                                                                  'Unreported',
+                                                                  style: TextStyle(
+                                                                    fontSize:
+                                                                        9.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color: Color(
+                                                                      0xFF92400E,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                        const SizedBox(height: 3),
+                                                        Text(
+                                                          finding.observation,
+                                                          style:
+                                                              const TextStyle(
+                                                                fontSize: 12,
+                                                                height: 1.35,
+                                                                color: AppColors
+                                                                    .primaryDark,
+                                                              ),
+                                                        ),
+                                                        if (finding
+                                                            .note
+                                                            .isNotEmpty) ...[
+                                                          const SizedBox(
+                                                            height: 3,
+                                                          ),
+                                                          Text(
+                                                            finding.note,
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color: AppColors
+                                                                      .primary,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: 16),
                                 Padding(
                                   padding: EdgeInsets.symmetric(

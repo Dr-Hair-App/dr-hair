@@ -14,7 +14,7 @@ adb reverse tcp:8787 tcp:8787
 flutter run --dart-define=APP_ENV=testing
 ```
 
-Testing builds load the bundled `assets/env.testing` file. To target a deployed testing Worker instead of local Wrangler, override it with `--dart-define=DRHAIR_BACKEND_URL=https://<testing-worker>.workers.dev`. Production builds continue to use the configured `.env` or `https://api.drhairindia.com` fallback; `DRHAIR_BACKEND_URL` remains available for explicit build-time overrides.
+Testing builds load the bundled `assets/env.testing` file. To target a deployed testing Worker instead of local Wrangler, override it with `--dart-define=DRHAIR_BACKEND_URL=https://<testing-worker>.workers.dev`. Production builds continue to use the configured `.env` or `https://api.drhairs.in` fallback; `DRHAIR_BACKEND_URL` remains available for explicit build-time overrides.
 
 ## API documentation
 

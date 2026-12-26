@@ -84,7 +84,7 @@ class NetworkConnectionService {
 
       // Check candidate hosts via DNS
       final candidateHosts = <String>[
-        'api.drhairindia.com',
+        'api.drhairs.in',
         'google.com',
         'one.one.one.one',
       ];

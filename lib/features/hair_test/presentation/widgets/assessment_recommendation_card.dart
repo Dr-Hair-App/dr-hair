@@ -55,10 +55,30 @@ class AssessmentRecommendationCard extends StatelessWidget {
   // 1. CRITICAL CASE: ONLY APPOINTMENT BOOKING IS SHOWN
   // ---------------------------------------------------------------------------
   Widget _buildCriticalAppointmentOnlyCard(BuildContext context) {
+    final bool isTransplant = aiAssessment.carePath == 'transplant_consultation';
     final reason = aiAssessment.nextStepReason.trim().isNotEmpty
         ? aiAssessment.nextStepReason.trim()
         : AssessmentTranslations.text(
-            'Your scalp symptoms or reported hair loss pattern require direct evaluation by a clinical trichologist.',
+            isTransplant
+                ? 'Based on your stage and scalp pattern, an in-person doctor or hair transplant consultation is recommended to evaluate restoration options.'
+                : 'Your scalp symptoms or reported hair loss pattern require direct evaluation by a clinical trichologist.',
+            language,
+          );
+    final String heading = isTransplant
+        ? AssessmentTranslations.text(
+            'Transplant & Doctor Consultation Recommended',
+            language,
+          )
+        : AssessmentTranslations.text(
+            'Doctor Consultation Required',
+            language,
+          );
+    final String buttonLabel = aiAssessment.bookingCta.label.trim().isNotEmpty
+        ? aiAssessment.bookingCta.label.trim()
+        : AssessmentTranslations.text(
+            isTransplant
+                ? 'Book Transplant & Doctor Consultation'
+                : 'Book In-Clinic Consultation',
             language,
           );
 
@@ -100,10 +120,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AssessmentTranslations.text(
-                        'Doctor Consultation Required',
-                        language,
-                      ),
+                      heading,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -172,10 +189,7 @@ class AssessmentRecommendationCard extends StatelessWidget {
           const SizedBox(height: 14),
           AppButton(
             height: 45,
-            text: AssessmentTranslations.text(
-              'Book In-Clinic Consultation',
-              language,
-            ),
+            text: buttonLabel,
             variant: AppButtonVariant.filled,
             backgroundColor: const Color(0xFFD97706),
             foregroundColor: Colors.white,
@@ -192,9 +206,27 @@ class AssessmentRecommendationCard extends StatelessWidget {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. NON-CRITICAL: SUITABLE PRODUCTS RECOMMENDED
+  // 2. NON-CRITICAL: SUITABLE PRODUCTS / CURATED KIT RECOMMENDED
   // ---------------------------------------------------------------------------
   Widget _buildProductsRecommendationCard(BuildContext context) {
+    final kit = aiAssessment.recommendedKit;
+    final hasKit = kit != null && kit.items.isNotEmpty;
+    final Map<String, Map<String, dynamic>> kitMetaById = hasKit
+        ? {
+            for (final item in kit.items)
+              if (item['id'] != null) item['id'].toString(): item,
+          }
+        : const {};
+    final kitTitle = hasKit
+        ? kit.kitName
+        : AssessmentTranslations.text('Suitable Formulations', language);
+    final kitSubtitle = hasKit && kit.summary.isNotEmpty
+        ? kit.summary
+        : AssessmentTranslations.text(
+            'Personalized for your scalp health score',
+            language,
+          );
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -216,55 +248,55 @@ class AssessmentRecommendationCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      LucideIcons.sparkles,
-                      color: AppColors.primary,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AssessmentTranslations.text(
-                          'Suitable Formulations',
-                          language,
-                        ),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primaryDark,
-                        ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
                       ),
-                      Text(
-                        AssessmentTranslations.text(
-                          'Personalized for your scalp health score',
-                          language,
-                        ),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      child: const Icon(
+                        LucideIcons.sparkles,
+                        color: AppColors.primary,
+                        size: 18,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            kitTitle,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                          Text(
+                            kitSubtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               TextButton(
                 onPressed: () => context.push(RouteNames.products),
                 child: Text(
                   AssessmentTranslations.text('Explore Shop', language),
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
@@ -274,15 +306,93 @@ class AssessmentRecommendationCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          ...recommendedProducts
-              .take(3)
-              .map((product) => _buildProductItemRow(context, product)),
+          ...recommendedProducts.take(3).map((product) {
+            final meta = kitMetaById[product.id];
+            return _buildProductItemRow(
+              context,
+              product,
+              kitRole: meta?['kit_role']?.toString(),
+              whyIncluded: meta?['why_included']?.toString(),
+            );
+          }),
+          if (hasKit && kit.totalPrice > 0) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDFA),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFF99F6E4)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${kit.itemCount}-Product Kit Total',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF115E59),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            '₹${kit.totalPrice.round()}',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                          if (kit.savings > 0) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              'Save ₹${kit.savings.round()}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF047857),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (onAddToCart != null)
+                    AppButton(
+                      height: 38,
+                      text: 'Add Full Kit',
+                      variant: AppButtonVariant.filled,
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      borderRadius: BorderRadius.circular(10),
+                      onPressed: () {
+                        for (final product in recommendedProducts.take(3)) {
+                          onAddToCart!(product);
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildProductItemRow(BuildContext context, ProductItem product) {
+  Widget _buildProductItemRow(
+    BuildContext context,
+    ProductItem product, {
+    String? kitRole,
+    String? whyIncluded,
+  }) {
     final image = product.images.isNotEmpty ? product.images.first : '';
     final plan = product.supplyPlans.isNotEmpty
         ? product.supplyPlans.first
@@ -322,6 +432,27 @@ class AssessmentRecommendationCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (kitRole != null && kitRole.trim().isNotEmpty) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      kitRole.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
                 Text(
                   product.name,
                   maxLines: 1,
@@ -334,7 +465,11 @@ class AssessmentRecommendationCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  product.category,
+                  (whyIncluded != null && whyIncluded.trim().isNotEmpty)
+                      ? whyIncluded
+                      : product.category,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textSecondary,

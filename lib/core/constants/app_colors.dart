@@ -3,24 +3,24 @@ import 'package:material_ui/material_ui.dart';
 class AppColors {
   AppColors._();
 
-  // Core Navy Brand Palette (from React Theme & UIColors)
+  // Core Navy Brand Palette (synced with web_app globals.css)
   static const Color primary = Color(0xFF1A365D);
   static const Color primary800 = Color(0xFF2E486D);
   static const Color primary700 = Color(0xFF435B7C);
   static const Color primary600 = Color(0xFF596E8C);
   static const Color primary500 = Color(0xFF6F819C);
   static const Color primary200 = Color(0xFFB4BFCD);
-  static const Color primary100 = Color(0xFFE2E8F0);
-  static const Color primary50 = Color(0xFFF1F5F9);
-  static const Color primary5 = Color(0xFFF8FAFC);
+  static const Color primary100 = Color(0xFFE8DCC8);
+  static const Color primary50 = Color(0xFFF5ECDD);
+  static const Color primary5 = Color(0xFFFFFCF6);
   static const Color secondary = Color(0xFF0D9488); // Teal accent
 
-  // Surface & Neutrals
-  static const Color background = Color(0xFFF8FAFC);
-  static const Color surface = Colors.white;
-  static const Color surfaceMuted = Color(0xFFF1F5F9);
-  static const Color card = Color(0xFFF1F5F9);
-  static const Color border = Color(0xFFE2E8F0);
+  // Warm Cream Surfaces & Neutrals (synced with web_app globals.css)
+  static const Color background = Color(0xFFFFF9EF);
+  static const Color surface = Color(0xFFFFFCF6);
+  static const Color surfaceMuted = Color(0xFFF5ECDD);
+  static const Color card = Color(0xFFF5ECDD);
+  static const Color border = Color(0xFFE8DCC8);
 
   // Neutrals Palette
   static const Color neutral50 = Color(0xFFF8FAFC);
@@ -34,11 +34,11 @@ class AppColors {
   static const Color neutral800 = Color(0xFF1E293B);
   static const Color neutral900 = Color(0xFF0F172A);
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFF1A365D);
-  static const Color primaryDark = Color(0xFF1A1C1C);
-  static const Color secondaryDark = Color(0xFF444655);
-  static const Color textSecondary = Color(0xFF596E8C);
+  // Text Colors (synced with web_app globals.css)
+  static const Color textPrimary = Color(0xFF162B4D);
+  static const Color primaryDark = Color(0xFF162B4D);
+  static const Color secondaryDark = Color(0xFF475569);
+  static const Color textSecondary = Color(0xFF475569);
   static const Color textMuted = Color(0xFF64748B);
 
   // Status & Brand Accents

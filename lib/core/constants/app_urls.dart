@@ -5,12 +5,12 @@ class AppUrls {
   /// NEVER share or expose this URL in patient-facing WhatsApp messages, UI widgets, or templates.
   static const String adminBaseUrl = String.fromEnvironment(
     'ADMIN_PANEL_URL',
-    defaultValue: 'https://admin.drhairindia.com',
+    defaultValue: 'https://admin.drhairs.in',
   );
 
   static const String websiteUrl = String.fromEnvironment(
     'WEBSITE_URL',
-    defaultValue: 'https://drhairindia.com',
+    defaultValue: 'https://drhairs.in',
   );
 
   /// App deep linking custom scheme.
@@ -25,7 +25,7 @@ class AppUrls {
   }
 
   /// Generates the universal link URL for an assessment:
-  /// e.g. https://drhairindia.com/assessment/:refNo
+  /// e.g. https://drhairs.in/assessment/:refNo
   static String assessmentUniversalLink(String referenceNo) {
     final cleanRef = referenceNo.trim();
     if (cleanRef.isEmpty) return '$websiteUrl/assessment';
@@ -57,7 +57,7 @@ class AppUrls {
     return adminBaseUrl;
   }
 
-  static const String privacyPolicy = 'https://admin.drhairindia.com/privacy';
+  static const String privacyPolicy = 'https://admin.drhairs.in/privacy';
 
-  static const String termsOfService = 'https://admin.drhairindia.com/terms';
+  static const String termsOfService = 'https://admin.drhairs.in/terms';
 }

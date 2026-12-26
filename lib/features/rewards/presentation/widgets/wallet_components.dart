@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,27 +48,16 @@ class WalletHeroBalanceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(RewardsTheme.cardRadius),
         child: Stack(
           children: [
-            Positioned(
-              top: -42,
-              right: -32,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF2DD4BF).withValues(alpha: 0.08),
-                ),
+            Positioned.fill(
+              child: SvgPicture.asset(
+                'assets/images/wallet-hero-bg.svg',
+                fit: BoxFit.cover,
               ),
             ),
-            Positioned(
-              bottom: -54,
-              left: -36,
-              child: Container(
-                width: 150,
-                height: 150,
+            Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: const Color(0xFF0F2342).withValues(alpha: 0.28),
                 ),
               ),
             ),

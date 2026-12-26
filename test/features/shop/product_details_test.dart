@@ -1074,7 +1074,7 @@ void main() {
         expect(fakePlatform.lastParams!.text, contains('Starting at ₹'));
         expect(
           fakePlatform.lastParams!.text,
-          contains('https://drhairindia.com'),
+          contains('https://drhairs.in'),
         );
       },
     );

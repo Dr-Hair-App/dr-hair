@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F2342" />
+      <stop offset="55%" stop-color="#1A365D" />
+      <stop offset="100%" stop-color="#0E6E68" />
+    </linearGradient>
+    <radialGradient id="glowR" cx="88%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowL" cx="12%" cy="82%" r="42%">
+      <stop offset="0%" stop-color="#0D9488" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#0D9488" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="coinGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="walletBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14B8A6" />
+      <stop offset="100%" stop-color="#0F766E" />
+    </linearGradient>
+    <linearGradient id="cardMint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#99F6E4" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+  </defs>
+
+  <!-- Base gradient -->
+  <rect width="1200" height="500" fill="url(#bg)" />
+  <rect width="1200" height="500" fill="url(#glowR)" />
+  <rect width="1200" height="500" fill="url(#glowL)" />
+
+  <!-- Soft cartoon wave hills at bottom -->
+  <path d="M-20,410 Q220,350 480,415 T980,395 T1230,375 L1230,520 L-20,520 Z" fill="#FFFFFF" fill-opacity="0.04" />
+  <path d="M-20,445 Q300,395 620,455 T1230,420 L1230,520 L-20,520 Z" fill="#2DD4BF" fill-opacity="0.07" />
+
+  <!-- Subtle floating clouds / bubbles -->
+  <circle cx="215" cy="95" r="24" fill="#FFFFFF" fill-opacity="0.05" />
+  <circle cx="242" cy="103" r="16" fill="#FFFFFF" fill-opacity="0.05" />
+  <circle cx="965" cy="395" r="34" fill="#FFFFFF" fill-opacity="0.05" />
+  <circle cx="1010" cy="382" r="18" fill="#5EEAD4" fill-opacity="0.08" />
+
+  <!-- LEFT SIDE: Playful cartoon coin stack + mini gift + botanical leaf -->
+  <g transform="translate(88, 128) rotate(-14)">
+    <rect x="-46" y="-26" width="92" height="52" rx="14" fill="url(#cardMint)" fill-opacity="0.9" />
+    <rect x="-46" y="-12" width="92" height="10" fill="#0F766E" fill-opacity="0.55" />
+    <rect x="-34" y="10" width="26" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.7" />
+  </g>
+
+  <!-- Floating left gold rupee coin -->
+  <g transform="translate(178, 226) rotate(-12)">
+    <circle r="38" fill="#B45309" opacity="0.55" transform="translate(4,5)" />
+    <circle r="38" fill="url(#coinGold)" />
+    <circle r="29" fill="none" stroke="#FEF3C7" stroke-width="3" stroke-opacity="0.75" />
+    <text x="0" y="13" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="36" font-weight="900" fill="#92400E">₹</text>
+  </g>
+
+  <!-- Cute mini gift box bottom-left -->
+  <g transform="translate(82, 316) rotate(8)">
+    <rect x="-28" y="-16" width="56" height="44" rx="8" fill="#FB7185" fill-opacity="0.92" />
+    <rect x="-32" y="-26" width="64" height="14" rx="5" fill="#F43F5E" />
+    <rect x="-6" y="-26" width="12" height="54" fill="#FEF08A" />
+    <path d="M-2,-26 C-20,-46 -26,-26 -6,-26 Z" fill="#FEF08A" />
+    <path d="M2,-26 C20,-46 26,-26 6,-26 Z" fill="#FEF08A" />
+  </g>
+
+  <!-- Small floating sparkle coins left -->
+  <circle cx="246" cy="148" r="7" fill="#FDE68A" fill-opacity="0.7" />
+  <circle cx="52" cy="238" r="6" fill="#5EEAD4" fill-opacity="0.6" />
+  <polygon points="145,62 150,74 162,79 150,84 145,96 140,84 128,79 140,74" fill="#FEF08A" fill-opacity="0.65" />
+
+  <!-- RIGHT SIDE: Stylized cartoon wallet + popping rupee coins -->
+  <g transform="translate(1070, 214) rotate(10)">
+    <!-- Shadow -->
+    <rect x="-78" y="-48" width="164" height="114" rx="24" fill="#061224" opacity="0.38" transform="translate(6,10)" />
+    <!-- Card peeking out top -->
+    <rect x="-56" y="-76" width="108" height="56" rx="12" fill="#FDE68A" transform="rotate(-10)" />
+    <rect x="-46" y="-62" width="38" height="7" rx="3.5" fill="#D97706" fill-opacity="0.6" transform="rotate(-10)" />
+    <!-- Wallet body -->
+    <rect x="-78" y="-48" width="164" height="114" rx="24" fill="url(#walletBody)" />
+    <rect x="-78" y="-48" width="164" height="114" rx="24" fill="none" stroke="#99F6E4" stroke-width="2.5" stroke-opacity="0.45" />
+    <!-- Wallet stitch line -->
+    <rect x="-66" y="-36" width="140" height="90" rx="18" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="6 6" stroke-opacity="0.3" />
+    <!-- Wallet clasp strap -->
+    <rect x="34" y="-12" width="60" height="42" rx="14" fill="#0D9488" stroke="#99F6E4" stroke-width="2" stroke-opacity="0.6" />
+    <circle cx="56" cy="9" r="9" fill="#FEF08A" />
+  </g>
+
+  <!-- Floating right rupee coins -->
+  <g transform="translate(972, 118) rotate(15)">
+    <circle r="30" fill="#B45309" opacity="0.45" transform="translate(3,4)" />
+    <circle r="30" fill="url(#coinGold)" />
+    <circle r="22" fill="none" stroke="#FEF3C7" stroke-width="2.5" stroke-opacity="0.75" />
+    <text x="0" y="10" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="28" font-weight="900" fill="#92400E">₹</text>
+  </g>
+
+  <g transform="translate(1118, 92) rotate(-18)">
+    <circle r="19" fill="url(#coinGold)" />
+    <text x="0" y="7" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="900" fill="#92400E">₹</text>
+  </g>
+
+  <!-- Confetti accents right -->
+  <circle cx="944" cy="238" r="7" fill="#FB7185" fill-opacity="0.75" />
+  <circle cx="1032" cy="346" r="8" fill="#FDE68A" fill-opacity="0.65" />
+  <polygon points="1096,304 1100,313 1109,317 1100,321 1096,330 1092,321 1083,317 1092,313" fill="#99F6E4" fill-opacity="0.7" />
+  <rect x="920" y="168" width="12" height="5" rx="2.5" fill="#5EEAD4" fill-opacity="0.65" transform="rotate(-35 920 168)" />
+  <rect x="268" y="346" width="14" height="5" rx="2.5" fill="#FDE68A" fill-opacity="0.55" transform="rotate(28 268 346)" />
+</svg>

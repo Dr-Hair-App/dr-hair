@@ -19,11 +19,11 @@ void main() {
       );
       expect(
         AppUrls.assessmentUniversalLink(ref),
-        'https://drhairindia.com/assessment/HT-2026-XYZ123',
+        'https://drhairs.in/assessment/HT-2026-XYZ123',
       );
       expect(
         AppUrls.patientAssessmentUrl(ref),
-        'https://drhairindia.com/assessment/HT-2026-XYZ123',
+        'https://drhairs.in/assessment/HT-2026-XYZ123',
       );
     });
 
@@ -36,11 +36,11 @@ void main() {
         );
         expect(
           AppUrls.assessmentUniversalLink('   '),
-          'https://drhairindia.com/assessment',
+          'https://drhairs.in/assessment',
         );
         expect(
           AppUrls.patientAssessmentUrl('   '),
-          'https://drhairindia.com/assessment',
+          'https://drhairs.in/assessment',
         );
       },
     );
@@ -55,12 +55,12 @@ void main() {
         final patientUrl = AppUrls.assessmentUniversalLink('HT-2026-XYZ123');
         final deepLink = AppUrls.assessmentAppDeepLink('HT-2026-XYZ123');
 
-        expect(adminUrl, contains('admin.drhairindia.com'));
-        expect(patientUrl, isNot(contains('admin.drhairindia.com')));
-        expect(deepLink, isNot(contains('admin.drhairindia.com')));
+        expect(adminUrl, contains('admin.drhairs.in'));
+        expect(patientUrl, isNot(contains('admin.drhairs.in')));
+        expect(deepLink, isNot(contains('admin.drhairs.in')));
         expect(
           patientUrl,
-          contains('drhairindia.com/assessment/HT-2026-XYZ123'),
+          contains('drhairs.in/assessment/HT-2026-XYZ123'),
         );
         expect(
           deepLink,
@@ -150,13 +150,13 @@ void main() {
       // Ensure the in-app assessment link is displayed
       expect(
         find.textContaining(
-          'App Assessment Link: https://drhairindia.com/assessment/$refNo',
+          'App Assessment Link: https://drhairs.in/assessment/$refNo',
         ),
         findsOneWidget,
       );
 
       // Verify admin URL is strictly NOT displayed
-      expect(find.textContaining('admin.drhairindia.com'), findsNothing);
+      expect(find.textContaining('admin.drhairs.in'), findsNothing);
       expect(find.textContaining('Direct Admin Link'), findsNothing);
     });
   });

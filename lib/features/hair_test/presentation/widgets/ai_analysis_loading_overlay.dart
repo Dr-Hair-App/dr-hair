@@ -71,7 +71,7 @@ class _AiAnalysisLoadingOverlayState extends State<AiAnalysisLoadingOverlay>
   Future<void> _contactClinic() async {
     final success = await WhatsAppLauncher.launch(
       message:
-          'Hello Dr. Hair Clinical Support, my assessment is taking longer than usual to prepare. Could you please assist me?\n• Portal: https://drhairindia.com',
+          'Hello Dr. Hair Clinical Support, my assessment is taking longer than usual to prepare. Could you please assist me?\n• Portal: https://drhairs.in',
     );
     if (!success && mounted) {
       AppToast.showError(

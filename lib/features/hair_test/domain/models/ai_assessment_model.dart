@@ -187,6 +187,164 @@ class AiRecommendedRegimen {
   };
 }
 
+class AiVisualFinding {
+  final String area;
+  final String observation;
+  final bool notInQuestionnaire;
+  final String severity;
+  final String note;
+
+  const AiVisualFinding({
+    required this.area,
+    required this.observation,
+    this.notInQuestionnaire = false,
+    this.severity = 'Moderate',
+    this.note = '',
+  });
+
+  factory AiVisualFinding.fromJson(Map<String, dynamic> json) {
+    return AiVisualFinding(
+      area: json['area']?.toString() ?? 'Scalp',
+      observation: json['observation']?.toString() ?? '',
+      notInQuestionnaire: json['not_in_questionnaire'] == true,
+      severity: json['severity']?.toString() ?? 'Moderate',
+      note: json['note']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'area': area,
+    'observation': observation,
+    'not_in_questionnaire': notInQuestionnaire,
+    'severity': severity,
+    'note': note,
+  };
+}
+
+class AiVisualObservations {
+  final String summary;
+  final bool hasUnreportedFindings;
+  final List<AiVisualFinding> findings;
+
+  const AiVisualObservations({
+    this.summary = '',
+    this.hasUnreportedFindings = false,
+    this.findings = const [],
+  });
+
+  factory AiVisualObservations.fromJson(Map<String, dynamic> json) {
+    final rawFindings = json['findings'];
+    final findings = rawFindings is List
+        ? rawFindings
+              .whereType<Map>()
+              .map(
+                (m) => AiVisualFinding.fromJson(Map<String, dynamic>.from(m)),
+              )
+              .where((f) => f.observation.trim().isNotEmpty)
+              .toList()
+        : const <AiVisualFinding>[];
+    return AiVisualObservations(
+      summary: json['summary']?.toString() ?? '',
+      hasUnreportedFindings:
+          json['has_unreported_findings'] == true ||
+          findings.any((f) => f.notInQuestionnaire),
+      findings: findings,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'summary': summary,
+    'has_unreported_findings': hasUnreportedFindings,
+    'findings': findings.map((f) => f.toJson()).toList(),
+  };
+}
+
+class AiBookingCta {
+  final bool enabled;
+  final String type;
+  final String label;
+  final String reason;
+
+  const AiBookingCta({
+    this.enabled = false,
+    this.type = '',
+    this.label = '',
+    this.reason = '',
+  });
+
+  factory AiBookingCta.fromJson(Map<String, dynamic> json) {
+    return AiBookingCta(
+      enabled: json['enabled'] == true,
+      type: json['type']?.toString() ?? '',
+      label: json['label']?.toString() ?? '',
+      reason: json['reason']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'type': type,
+    'label': label,
+    'reason': reason,
+  };
+}
+
+class AiRecommendedKit {
+  final String kitName;
+  final String carePath;
+  final int itemCount;
+  final double totalPrice;
+  final double totalCompareAtPrice;
+  final double savings;
+  final String summary;
+  final List<Map<String, dynamic>> items;
+
+  const AiRecommendedKit({
+    this.kitName = 'Personalized Hair Care Kit',
+    this.carePath = 'product_kit',
+    this.itemCount = 0,
+    this.totalPrice = 0,
+    this.totalCompareAtPrice = 0,
+    this.savings = 0,
+    this.summary = '',
+    this.items = const [],
+  });
+
+  factory AiRecommendedKit.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    final items = rawItems is List
+        ? rawItems
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .toList()
+        : const <Map<String, dynamic>>[];
+    return AiRecommendedKit(
+      kitName: json['kit_name']?.toString() ?? 'Personalized Hair Care Kit',
+      carePath: json['care_path']?.toString() ?? 'product_kit',
+      itemCount: int.tryParse(json['item_count']?.toString() ?? '') ??
+          items.length,
+      totalPrice: double.tryParse(json['total_price']?.toString() ?? '') ?? 0,
+      totalCompareAtPrice:
+          double.tryParse(json['total_compare_at_price']?.toString() ?? '') ??
+          0,
+      savings: double.tryParse(json['savings']?.toString() ?? '') ?? 0,
+      summary: json['summary']?.toString() ?? '',
+      items: items,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'kit_name': kitName,
+    'care_path': carePath,
+    'item_count': itemCount,
+    'total_price': totalPrice,
+    'total_compare_at_price': totalCompareAtPrice,
+    'savings': savings,
+    'summary': summary,
+    'items': items,
+  };
+}
+
 class AiAssessmentModel {
   final int? scalpHealthScore;
   final String stageClassification;
@@ -197,6 +355,10 @@ class AiAssessmentModel {
   final AiRecommendedRegimen recommendedRegimen;
   final String nextStepType;
   final String nextStepReason;
+  final String carePath;
+  final AiBookingCta bookingCta;
+  final AiVisualObservations visualObservations;
+  final AiRecommendedKit? recommendedKit;
   final bool isAvailable;
   final bool isCritical;
   final String? patientId;
@@ -222,6 +384,10 @@ class AiAssessmentModel {
     this.recommendedRegimen = const AiRecommendedRegimen(),
     this.nextStepType = '',
     this.nextStepReason = '',
+    this.carePath = 'product_kit',
+    this.bookingCta = const AiBookingCta(),
+    this.visualObservations = const AiVisualObservations(),
+    this.recommendedKit,
     this.isAvailable = true,
     this.isCritical = false,
     this.patientId,
@@ -324,6 +490,24 @@ class AiAssessmentModel {
       nextStepReason: nextStep is Map
           ? nextStep['reason']?.toString() ?? ''
           : '',
+      carePath: nextStep is Map && nextStep['care_path'] != null
+          ? nextStep['care_path'].toString()
+          : (requiresClinician ? 'doctor_consultation' : 'product_kit'),
+      bookingCta: nextStep is Map && nextStep['booking_cta'] is Map
+          ? AiBookingCta.fromJson(
+              Map<String, dynamic>.from(nextStep['booking_cta']),
+            )
+          : const AiBookingCta(),
+      visualObservations: json['visual_observations'] is Map
+          ? AiVisualObservations.fromJson(
+              Map<String, dynamic>.from(json['visual_observations']),
+            )
+          : const AiVisualObservations(),
+      recommendedKit: json['recommended_kit'] is Map
+          ? AiRecommendedKit.fromJson(
+              Map<String, dynamic>.from(json['recommended_kit']),
+            )
+          : null,
       isAvailable: isAvailable,
       isCritical: isCritical,
       patientId:
@@ -368,9 +552,13 @@ class AiAssessmentModel {
     'recommended_regimen': recommendedRegimen.toJson(),
     'next_step_recommendation': {
       'type': nextStepType,
+      'care_path': carePath,
       'is_critical': isCritical,
       'reason': nextStepReason,
+      'booking_cta': bookingCta.toJson(),
     },
+    'visual_observations': visualObservations.toJson(),
+    if (recommendedKit != null) 'recommended_kit': recommendedKit!.toJson(),
     'ai_status': requiresClinician ? 'clinician_review_required' : aiStatus,
     if (patientId != null) 'patient_id': patientId,
     if (patientCode != null) 'patient_code': patientCode,

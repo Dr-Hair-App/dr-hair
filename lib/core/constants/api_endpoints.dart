@@ -19,7 +19,7 @@ class ApiEndpoints {
   /// Priority:
   /// 1. dart-define flag (DRHAIR_BACKEND_URL), for explicit build overrides
   /// 2. flutter_dotenv (.env file: DRHAIR_BACKEND_URL or API_BASE_URL)
-  /// 3. Live production API custom domain (https://api.drhairindia.com)
+  /// 3. Live production API custom domain (https://api.drhairs.in)
   static const String _buildBackendUrl = String.fromEnvironment(
     'DRHAIR_BACKEND_URL',
   );
@@ -40,7 +40,7 @@ class ApiEndpoints {
       return envUrl.trim().replaceAll(RegExp(r'/+$'), '');
     }
     return kReleaseMode
-        ? 'https://api.drhairindia.com'
+        ? 'https://api.drhairs.in'
         : 'https://dr-hair-backend-testing.drhair-app.workers.dev';
   }
 

@@ -36,7 +36,7 @@ void main() {
       () async {
         final service = NetworkConnectionService(
           connectivity: _FakeConnectivity([ConnectivityResult.wifi]),
-          lookup: (host) => host == 'api.drhairindia.com'
+          lookup: (host) => host == 'api.drhairs.in'
               ? Completer<List<InternetAddress>>().future
               : Future.value([InternetAddress('1.1.1.1')]),
         );
