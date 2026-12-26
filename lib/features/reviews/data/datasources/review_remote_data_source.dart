@@ -153,14 +153,6 @@ class ReviewRemoteDataSource {
   Future<GoogleReviewsPayload> getGoogleReviews({
     bool forceRefresh = false,
   }) async {
-    const cacheKey = 'reviews:google:v1';
-    if (!forceRefresh && !_isCustomDio) {
-      final cached = _persistentCache.read(cacheKey, ttl: _cacheTtl);
-      final raw = cached?['data'];
-      if (raw is Map && cached?['is_fresh'] == true) {
-        return _parseGooglePayload(Map<String, dynamic>.from(raw));
-      }
-    }
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         ApiEndpoints.googleReviewsGet,
@@ -168,20 +160,10 @@ class ReviewRemoteDataSource {
       );
       final data = response.data?['data'];
       if (data is Map) {
-        final map = Map<String, dynamic>.from(data);
-        if (!_isCustomDio) {
-          await _persistentCache.write(cacheKey, map);
-        }
-        return _parseGooglePayload(map);
+        return _parseGooglePayload(Map<String, dynamic>.from(data));
       }
       return GoogleReviewsPayload.empty();
     } catch (_) {
-      if (!_isCustomDio) {
-        final stale = _persistentCache.read(cacheKey, ttl: _cacheTtl)?['data'];
-        if (stale is Map) {
-          return _parseGooglePayload(Map<String, dynamic>.from(stale));
-        }
-      }
       return GoogleReviewsPayload.empty();
     }
   }
